@@ -1,9 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SocManagement.Api.Auth;
 using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Data;
 using SocManagement.Api.DTOs;
 using SocManagement.Api.Models;
-using Microsoft.AspNetCore.Authorization;
 namespace SocManagement.Api.Controllers;
 
 // Vertelt ASP.NET dat dit een API-controller is.
@@ -28,6 +29,7 @@ public class CustomersController : ControllerBase
     // GET http://localhost:3001/api/customers
     // Geeft alle klanten terug.
     [HttpGet]
+    [Authorize(Policy = Permissions.Customers.Read)]
     public async Task<ActionResult<List<CustomerDto>>> GetCustomers()
     {
         // Select zet elke Customer om naar een CustomerDto.
@@ -47,6 +49,7 @@ public class CustomersController : ControllerBase
     // GET http://localhost:3001/api/customers/5
     // {id:int} = het getal uit de URL komt in de parameter id.
     [HttpGet("{id:int}")]
+    [Authorize(Policy = Permissions.Customers.Read)]
     public async Task<ActionResult<CustomerDto>> GetCustomer(int id)
     {
         // Zoek de klant met dit Id en zet hem om naar een CustomerDto.
@@ -73,6 +76,7 @@ public class CustomersController : ControllerBase
     // POST http://localhost:3001/api/customers
     // Maakt een nieuwe klant aan.
     [HttpPost]
+    [Authorize(Policy = Permissions.Customers.Create)]
     public async Task<ActionResult<CustomerDto>> CreateCustomer(CreateCustomerDto dto)
     {
         // Maak een nieuw Customer-model van de data uit de DTO.

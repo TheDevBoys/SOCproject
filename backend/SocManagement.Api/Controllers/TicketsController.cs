@@ -1,9 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SocManagement.Api.Auth;
 using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Data;
 using SocManagement.Api.DTOs;
 using SocManagement.Api.Models;
-using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims; // nodig om de ingelogde gebruikers te lezen.
 using System.Linq.Expressions; // nodig voor Expression
 
@@ -28,6 +29,7 @@ public class TicketsController : ControllerBase
     }
 
     [HttpGet]// dit is een get methode. deze methode wordt uitgevoerd als er een get request naar de route gestuurd wordt.
+    [Authorize(Policy = Permissions.Tickets.Read)] // alleen gebruikers met het recht ticket.read
     public async Task<ActionResult<List<TicketDto>>> GetTickets()
     {
         var tickets = await _context.Tickets // varaiable aanmaken waar bij _context.Tickets de tabel tickets uit de db haalt.
@@ -36,6 +38,7 @@ public class TicketsController : ControllerBase
         return Ok(tickets);// returnt de lijst met tickets in een ok response. dankzijn ActionResult<list..
     }
     [HttpGet("{id:int}")]
+    [Authorize(Policy = Permissions.Tickets.Read)]
     public async  Task<ActionResult<TicketDto>> GetTicket(int id){
         var ticket = await _context.Tickets
             .Where(t => t.Id == id) // where zoekt naar de ticket waar id gelijk is aan id
@@ -50,6 +53,7 @@ public class TicketsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = Permissions.Tickets.Create)]
    public async Task<ActionResult<TicketDto>> CreateTicket(CreateTicketDto dto)
     {
         
@@ -101,6 +105,8 @@ public class TicketsController : ControllerBase
     }
 
     [HttpPatch("{id:int}/status")]// patch dus deel van iets wijzigen.
+    // Tijdelijk het recht ticket.create. Later een eigen recht ticket.update (zie roadmap).
+    [Authorize(Policy = Permissions.Tickets.Create)]
     
     public async Task<ActionResult<TicketDto>> UpdateStatus(int id, UpdateTicketStatusDto dto)
     {
@@ -134,6 +140,8 @@ public class TicketsController : ControllerBase
         return Ok(await GetDtoAsync(ticket.Id));
     }
     [HttpPatch("{id:int}/assign")]
+    // Tijdelijk het recht ticket.create. Later een eigen recht ticket.assign (zie roadmap).
+    [Authorize(Policy = Permissions.Tickets.Create)]
     public async Task<ActionResult<TicketDto>> AssignTicket(int id, AssignTicketDto dto)
     {
         var ticket = await _context.Tickets.FindAsync(id);//  zoek ticket die we gaan wijzigen.
@@ -222,6 +230,7 @@ public class TicketsController : ControllerBase
             .FirstAsync(); // First = het ticket bestaat zeker, want we hebben het net opgeslagen
     }
     [HttpGet("{id:int}/history")]
+    [Authorize(Policy = Permissions.Tickets.Read)]
     public async Task<ActionResult<List<TicketHistoryDto>>> GetTicketHistory(int id)// <list< gebruiken als we meerdere objecten willen terug zien.
     {
         var ticketExists = await _context.Tickets.AnyAsync(t => t.Id == id);
