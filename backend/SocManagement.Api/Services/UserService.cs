@@ -26,7 +26,7 @@ public class UserService : IUserService
             .Select(u => new
             {
                 User = u,
-                CustomerCount = u.CustomerAccesses.Count
+                CustomerCount = u.TenantAccesses.Count
             })
             .ToListAsync();
 
@@ -41,7 +41,7 @@ public class UserService : IUserService
             .Select(u => new
             {
                 User = u,
-                CustomerCount = u.CustomerAccesses.Count
+                CustomerCount = u.TenantAccesses.Count
             })
             .FirstOrDefaultAsync();
 
@@ -113,9 +113,9 @@ public class UserService : IUserService
 
         // RRM: klantgebruikers krijgen geen KlantToegang.
         if (newRole == UserRole.Customer &&
-            await _context.CustomerAccesses.AnyAsync(t => t.UserId == id))
+            await _context.TenantAccesses.AnyAsync(t => t.UserId == id))
         {
-            return UserSaveResult.HasCustomerAccess;
+            return UserSaveResult.HasTenantAccess;
         }
 
         user.Email = email;

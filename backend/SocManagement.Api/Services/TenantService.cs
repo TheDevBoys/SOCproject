@@ -3,21 +3,21 @@ using SocManagement.Api.Data;
 
 namespace SocManagement.Api.Services;
 
-public class CustomerAccessService : ICustomerAccessService
+public class TenantService : ITenantService
 {
     private readonly SocDbContext _context;
 
-    public CustomerAccessService(SocDbContext context)
+    public TenantService(SocDbContext context)
     {
         _context = context;
     }
 
     public async Task<List<int>> GetAllowedCustomerIdsAsync(Guid userId)
     {
-        return await _context.CustomerAccesses
+        return await _context.TenantAccesses
             .AsNoTracking()
-            .Where(ca => ca.UserId == userId)
-            .Select(ca => ca.CustomerId)
+            .Where(ta => ta.UserId == userId)
+            .Select(ta => ta.CustomerId)
             .ToListAsync();
     }
 }

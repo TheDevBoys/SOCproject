@@ -1,6 +1,6 @@
 namespace SocManagement.Api.Services;
 
-public interface ICustomerAccessService
+public interface ITenantService
 {
     Task<List<int>> GetAllowedCustomerIdsAsync(Guid userId);
 }
