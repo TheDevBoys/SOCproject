@@ -15,6 +15,13 @@ public class Ticket
 
     public Guid? AssignedUserId { get; set; } 
     public User? AssignedUser { get; set; } 
+    // Op welk niveau (tier) het ticket ligt: 1, 2 of 3. Een nieuw ticket begint bij tier 1.
+    public int Tier { get; set; } = 1;
+
+    // Wie het ticket als laatste heeft geëscaleerd. Leeg als het nooit is geëscaleerd.
+    public Guid? EscalatedByUserId { get; set; }
+    public User? EscalatedBy { get; set; }
+
     public int? RetentionPolicyId { get; set; }
     public RetentionPolicy? RetentionPolicy { get; set; }
 

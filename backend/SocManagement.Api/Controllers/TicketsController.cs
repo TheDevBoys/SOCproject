@@ -22,7 +22,8 @@ public class TicketsController : ControllerBase
 {
     // verbinding met de database. private en readonly dit betekend dat dit alleen deze klasse er bij mag en na het instellen niet meer aangepast kan worden.
     private readonly SocDbContext _context;
-    private static readonly string[] AllowedStatuses = {"Open", "InProgress", "Closed"};
+    // De statussen van een case, precies zoals de frontend (types/case.ts) ze gebruikt.
+    private static readonly string[] AllowedStatuses = { "Investigating", "Containment", "Escalated", "Waiting on customer", "Closed" };
     public TicketsController(SocDbContext context)// constructor dependency injection
     {
         _context = context;
@@ -86,7 +87,7 @@ public class TicketsController : ControllerBase
         {
             Title = dto.Title,
             Description = dto.Description,
-            Status = "Open",              
+            Status = "Investigating",     // een nieuwe case begint met onderzoek
             Severity = dto.Severity,
             Priority = dto.Priority,
             CreatedAt = DateTime.UtcNow,   
@@ -105,14 +106,13 @@ public class TicketsController : ControllerBase
     }
 
     [HttpPatch("{id:int}/status")]// patch dus deel van iets wijzigen.
-    // Tijdelijk het recht ticket.create. Later een eigen recht ticket.update (zie roadmap).
-    [Authorize(Policy = Permissions.Tickets.Create)]
+    [Authorize(Policy = Permissions.Tickets.Update)] // recht ticket.update
     
     public async Task<ActionResult<TicketDto>> UpdateStatus(int id, UpdateTicketStatusDto dto)
     {
         if(!AllowedStatuses.Contains(dto.Status))
         {
-            return BadRequest("Status must be Open, InProgress or Closed.");
+            return BadRequest("Status must be Investigating, Containment, Escalated, Waiting on customer or Closed.");
         }
 
         var ticket = await _context.Tickets.FindAsync(id); // findasync op basis van id(pk), model word gebruikt geen dto
@@ -140,8 +140,7 @@ public class TicketsController : ControllerBase
         return Ok(await GetDtoAsync(ticket.Id));
     }
     [HttpPatch("{id:int}/assign")]
-    // Tijdelijk het recht ticket.create. Later een eigen recht ticket.assign (zie roadmap).
-    [Authorize(Policy = Permissions.Tickets.Create)]
+    [Authorize(Policy = Permissions.Tickets.Assign)] // recht ticket.assign
     public async Task<ActionResult<TicketDto>> AssignTicket(int id, AssignTicketDto dto)
     {
         var ticket = await _context.Tickets.FindAsync(id);//  zoek ticket die we gaan wijzigen.
@@ -216,12 +215,62 @@ public class TicketsController : ControllerBase
         // Max = de nieuwste tijd uit de geschiedenis.
         // (DateTime?) zorgt dat het null mag zijn als er geen geschiedenis is.
         // ?? = "als links null is, gebruik dan rechts".
-        LastUpdated = t.History.Max(h => (DateTime?)h.Timestamp) ?? t.CreatedAt
+        LastUpdated = t.History.Max(h => (DateTime?)h.Timestamp) ?? t.CreatedAt,
+
+        Tier = t.Tier,
+
+        // Niet geëscaleerd? Dan null, anders de naam van wie het deed.
+        EscalatedByName = t.EscalatedBy != null ? t.EscalatedBy.Name : null
     };
 
     // Haalt één ticket op als TicketDto, met alle velden uit de andere tabellen.
     // Dit gebruiken we na het opslaan in Create, UpdateStatus en AssignTicket.
     // Niet static, want hij heeft _context nodig.
+    // PATCH api/tickets/5/escalate
+    // Escaleert een case naar het volgende niveau (tier 1 -> 2 -> 3).
+    // De case komt dan zonder eigenaar terug, zodat iemand van het hogere niveau hem oppakt.
+    [HttpPatch("{id:int}/escalate")]
+    [Authorize(Policy = Permissions.Tickets.Update)]
+    public async Task<ActionResult<TicketDto>> EscalateTicket(int id)
+    {
+        var ticket = await _context.Tickets.FindAsync(id);
+
+        if (ticket == null)
+        {
+            return NotFound();
+        }
+
+        // Tier 3 is het hoogste niveau: hoger kan niet.
+        if (ticket.Tier >= 3)
+        {
+            return Conflict("Ticket is already at the highest tier.");
+        }
+
+        if (ticket.Status == "Closed")
+        {
+            return Conflict("A closed ticket cannot be escalated.");
+        }
+
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        _context.TicketHistories.Add(new TicketHistory
+        {
+            TicketId = ticket.Id,
+            UserId = userId,
+            Action = $"Escalated from tier {ticket.Tier} to tier {ticket.Tier + 1}",
+            Timestamp = DateTime.UtcNow
+        });
+
+        ticket.Tier++;                     // ++ = één omhoog
+        ticket.Status = "Escalated";
+        ticket.EscalatedByUserId = userId;
+        ticket.AssignedUserId = null;      // eigenaar weg: het hogere niveau pakt hem op
+
+        await _context.SaveChangesAsync();
+
+        return Ok(await GetDtoAsync(ticket.Id));
+    }
+
     private async Task<TicketDto> GetDtoAsync(int id)
     {
         return await _context.Tickets

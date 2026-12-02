@@ -35,6 +35,19 @@ public static class Permissions
     {
         public const string Read = "ticket.read";
         public const string Create = "ticket.create";
+        // Status wijzigen en escaleren.
+        public const string Update = "ticket.update";
+        // Een ticket aan een analist toewijzen.
+        public const string Assign = "ticket.assign";
+    }
+
+    public static class Alerts
+    {
+        public const string Read = "alert.read";
+        // Alerts binnenkrijgen (later doet de securitytooling dit).
+        public const string Create = "alert.create";
+        // Triage: toewijzen, promoten tot case, koppelen of afsluiten als vals alarm.
+        public const string Triage = "alert.triage";
     }
 
     public static IReadOnlyList<string> All { get; } = typeof(Permissions).GetNestedTypes()
