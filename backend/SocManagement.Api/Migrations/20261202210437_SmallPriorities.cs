@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -13,12 +13,6 @@ namespace SocManagement.Api.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<Guid>(
-                name: "EscalatedById",
-                table: "Tickets",
-                type: "uniqueidentifier",
-                nullable: true);
-
             migrationBuilder.AddColumn<Guid>(
                 name: "EscalatedByUserId",
                 table: "Tickets",
@@ -65,9 +59,9 @@ namespace SocManagement.Api.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Tickets_EscalatedById",
+                name: "IX_Tickets_EscalatedByUserId",
                 table: "Tickets",
-                column: "EscalatedById");
+                column: "EscalatedByUserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Alerts_AssignedUserId",
@@ -82,11 +76,15 @@ namespace SocManagement.Api.Migrations
                 principalColumn: "Id");
 
             migrationBuilder.AddForeignKey(
-                name: "FK_Tickets_Users_EscalatedById",
+                name: "FK_Tickets_Users_EscalatedByUserId",
                 table: "Tickets",
-                column: "EscalatedById",
+                column: "EscalatedByUserId",
                 principalTable: "Users",
                 principalColumn: "Id");
+
+            // Oude ticketstatussen omzetten naar de statussen die de frontend gebruikt.
+            // Open en InProgress bestaan niet meer: die tickets worden "Investigating".
+            migrationBuilder.Sql("UPDATE [Tickets] SET [Status] = N'Investigating' WHERE [Status] IN (N'Open', N'InProgress');");
         }
 
         /// <inheritdoc />
@@ -97,11 +95,11 @@ namespace SocManagement.Api.Migrations
                 table: "Alerts");
 
             migrationBuilder.DropForeignKey(
-                name: "FK_Tickets_Users_EscalatedById",
+                name: "FK_Tickets_Users_EscalatedByUserId",
                 table: "Tickets");
 
             migrationBuilder.DropIndex(
-                name: "IX_Tickets_EscalatedById",
+                name: "IX_Tickets_EscalatedByUserId",
                 table: "Tickets");
 
             migrationBuilder.DropIndex(
@@ -132,10 +130,6 @@ namespace SocManagement.Api.Migrations
                 table: "Permissions",
                 keyColumn: "Key",
                 keyValue: "ticket.update");
-
-            migrationBuilder.DropColumn(
-                name: "EscalatedById",
-                table: "Tickets");
 
             migrationBuilder.DropColumn(
                 name: "EscalatedByUserId",

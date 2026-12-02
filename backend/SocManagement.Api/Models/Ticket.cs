@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations.Schema; // nodig voor [ForeignKey]
+
 namespace SocManagement.Api.Models;
 
 public class Ticket
@@ -20,6 +22,10 @@ public class Ticket
 
     // Wie het ticket als laatste heeft geëscaleerd. Leeg als het nooit is geëscaleerd.
     public Guid? EscalatedByUserId { get; set; }
+
+    // [ForeignKey] vertelt EF welk veld bij deze navigation property hoort.
+    // Zonder dit zoekt EF op naam naar "EscalatedById" en maakt hij een extra kolom aan.
+    [ForeignKey(nameof(EscalatedByUserId))]
     public User? EscalatedBy { get; set; }
 
     public int? RetentionPolicyId { get; set; }

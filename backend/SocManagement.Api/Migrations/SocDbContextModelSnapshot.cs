@@ -392,9 +392,6 @@ namespace SocManagement.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<Guid?>("EscalatedById")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<Guid?>("EscalatedByUserId")
                         .HasColumnType("uniqueidentifier");
 
@@ -425,7 +422,7 @@ namespace SocManagement.Api.Migrations
 
                     b.HasIndex("CustomerId");
 
-                    b.HasIndex("EscalatedById");
+                    b.HasIndex("EscalatedByUserId");
 
                     b.HasIndex("RetentionPolicyId");
 
@@ -677,7 +674,7 @@ namespace SocManagement.Api.Migrations
 
                     b.HasOne("SocManagement.Api.Models.User", "EscalatedBy")
                         .WithMany()
-                        .HasForeignKey("EscalatedById");
+                        .HasForeignKey("EscalatedByUserId");
 
                     b.HasOne("SocManagement.Api.Models.RetentionPolicy", "RetentionPolicy")
                         .WithMany("Tickets")
