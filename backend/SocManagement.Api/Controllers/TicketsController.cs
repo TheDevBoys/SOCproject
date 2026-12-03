@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Data;
 using SocManagement.Api.DTOs;
 using SocManagement.Api.Models;
+using SocManagement.Api.Services;
 using System.Security.Claims; // nodig om de ingelogde gebruikers te lezen.
 using System.Linq.Expressions; // nodig voor Expression
 
@@ -24,16 +25,32 @@ public class TicketsController : ControllerBase
     private readonly SocDbContext _context;
     // De statussen van een case, precies zoals de frontend (types/case.ts) ze gebruikt.
     private static readonly string[] AllowedStatuses = { "Investigating", "Containment", "Escalated", "Waiting on customer", "Closed" };
-    public TicketsController(SocDbContext context)// constructor dependency injection
+    // Klantscheiding: welke klanten mag de ingelogde gebruiker zien.
+    private readonly ICustomerScope _customerScope;
+
+    public TicketsController(SocDbContext context, ICustomerScope customerScope)// constructor dependency injection
     {
         _context = context;
+        _customerScope = customerScope;
     }
 
     [HttpGet]// dit is een get methode. deze methode wordt uitgevoerd als er een get request naar de route gestuurd wordt.
     [Authorize(Policy = Permissions.Tickets.Read)] // alleen gebruikers met het recht ticket.read
     public async Task<ActionResult<List<TicketDto>>> GetTickets()
     {
-        var tickets = await _context.Tickets // varaiable aanmaken waar bij _context.Tickets de tabel tickets uit de db haalt.
+        // Welke klanten mag deze gebruiker zien? (null = alle)
+        var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
+
+        // IQueryable = een query die nog niet is uitgevoerd. We kunnen er dus nog een filter aan toevoegen.
+        IQueryable<Ticket> query = _context.Tickets;
+
+        if (allowed != null)
+        {
+            // Contains wordt in SQL: WHERE CustomerId IN (1, 4, 7)
+            query = query.Where(t => allowed.Contains(t.CustomerId));
+        }
+
+        var tickets = await query // de gefilterde tickets uit de db
         .Select(ToDto)
         .ToListAsync();// voert de query uit en zet het resultaat in een lijst.
         return Ok(tickets);// returnt de lijst met tickets in een ok response. dankzijn ActionResult<list..
@@ -46,7 +63,8 @@ public class TicketsController : ControllerBase
             .Select(ToDto) // select zet de ticket om naar ticket dto
             .FirstOrDefaultAsync(); // geef het eerste resultaat of null als er geen ticket bestaat
 
-        if(ticket == null)
+        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
+        if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))
         {
             return NotFound();
         }
@@ -64,6 +82,12 @@ public class TicketsController : ControllerBase
         if (!customerExists)
         {
             return BadRequest("Customer does not exist.");
+        }
+
+        // Je mag alleen tickets aanmaken voor klanten waar je toegang toe hebt.
+        if (!await _customerScope.CanAccessAsync(User, dto.CustomerId))
+        {
+            return NotFound("Customer does not exist.");
         }
 
         // Is er een gebruiker meegegeven? Dan moet die echt bestaan.
@@ -117,7 +141,8 @@ public class TicketsController : ControllerBase
 
         var ticket = await _context.Tickets.FindAsync(id); // findasync op basis van id(pk), model word gebruikt geen dto
 
-        if(ticket == null)
+        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
+        if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))
         {
             return NotFound();
         }
@@ -145,7 +170,7 @@ public class TicketsController : ControllerBase
     {
         var ticket = await _context.Tickets.FindAsync(id);//  zoek ticket die we gaan wijzigen.
 
-        if (ticket == null)// wanneer de ticket niet bestaat stuur je fout code
+        if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))// bestaat niet of geen toegang: 404
         {
             return NotFound();
         }
@@ -235,7 +260,7 @@ public class TicketsController : ControllerBase
     {
         var ticket = await _context.Tickets.FindAsync(id);
 
-        if (ticket == null)
+        if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))
         {
             return NotFound();
         }
@@ -282,9 +307,13 @@ public class TicketsController : ControllerBase
     [Authorize(Policy = Permissions.Tickets.Read)]
     public async Task<ActionResult<List<TicketHistoryDto>>> GetTicketHistory(int id)// <list< gebruiken als we meerdere objecten willen terug zien.
     {
-        var ticketExists = await _context.Tickets.AnyAsync(t => t.Id == id);
+        // We hebben de klant van het ticket nodig om de toegang te controleren.
+        var customerId = await _context.Tickets
+            .Where(t => t.Id == id)
+            .Select(t => (int?)t.CustomerId)   // int? = null als het ticket niet bestaat
+            .FirstOrDefaultAsync();
 
-        if (!ticketExists)
+        if (customerId == null || !await _customerScope.CanAccessAsync(User, customerId.Value))
         {
             return NotFound();
         }

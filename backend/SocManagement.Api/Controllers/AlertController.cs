@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Data;
 using SocManagement.Api.DTOs;
 using SocManagement.Api.Models;
+using SocManagement.Api.Services;
 using SocManagement.Api.Auth;
 using System.Security.Claims;
 
@@ -18,9 +19,13 @@ public class AlertController : ControllerBase
 {
     private readonly SocDbContext _context;
 
-    public AlertController(SocDbContext context)
+    // Klantscheiding: welke klanten mag de ingelogde gebruiker zien.
+    private readonly ICustomerScope _customerScope;
+
+    public AlertController(SocDbContext context, ICustomerScope customerScope)
     {
         _context = context;
+        _customerScope = customerScope;
     }
 
     // get api alerts
@@ -29,7 +34,17 @@ public class AlertController : ControllerBase
     [Authorize(Policy = Permissions.Alerts.Read)]
     public async Task<ActionResult<List<AlertDto>>> GetAlerts()
     {
-        var alerts = await _context.Alerts
+        // Welke klanten mag deze gebruiker zien? (null = alle)
+        var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
+
+        IQueryable<Alert> query = _context.Alerts;
+
+        if (allowed != null)
+        {
+            query = query.Where(a => allowed.Contains(a.CustomerId));
+        }
+
+        var alerts = await query
             // Hoogste score bovenaan; bij gelijke score de nieuwste eerst.
             .OrderByDescending(a => a.Score)
             .ThenByDescending(a => a.Timestamp)
@@ -49,7 +64,8 @@ public class AlertController : ControllerBase
             .Select(ToDto)
             .FirstOrDefaultAsync();
 
-        if (alert == null)
+        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
+        if (alert == null || !await _customerScope.CanAccessAsync(User, alert.CustomerId))
         {
             return NotFound();
         }
@@ -69,6 +85,12 @@ public class AlertController : ControllerBase
         if (!customerExists)
         {
             return BadRequest("Customer does not exist.");
+        }
+
+        // Je mag alleen alerts aanmaken voor klanten waar je toegang toe hebt.
+        if (!await _customerScope.CanAccessAsync(User, dto.CustomerId))
+        {
+            return NotFound("Customer does not exist.");
         }
 
         var alert = new Alert
@@ -120,7 +142,8 @@ public class AlertController : ControllerBase
     {
         var alert = await _context.Alerts.FindAsync(id);
 
-        if (alert == null)
+        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
+        if (alert == null || !await _customerScope.CanAccessAsync(User, alert.CustomerId))
         {
             return NotFound();
         }
@@ -171,7 +194,8 @@ public class AlertController : ControllerBase
     {
         var alert = await _context.Alerts.FindAsync(id);
 
-        if (alert == null)
+        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
+        if (alert == null || !await _customerScope.CanAccessAsync(User, alert.CustomerId))
         {
             return NotFound();
         }
@@ -216,7 +240,8 @@ public class AlertController : ControllerBase
     {
         var alert = await _context.Alerts.FindAsync(id);
 
-        if (alert == null)
+        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
+        if (alert == null || !await _customerScope.CanAccessAsync(User, alert.CustomerId))
         {
             return NotFound();
         }
@@ -247,7 +272,8 @@ public class AlertController : ControllerBase
     {
         var alert = await _context.Alerts.FindAsync(id);
 
-        if (alert == null)
+        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
+        if (alert == null || !await _customerScope.CanAccessAsync(User, alert.CustomerId))
         {
             return NotFound();
         }
