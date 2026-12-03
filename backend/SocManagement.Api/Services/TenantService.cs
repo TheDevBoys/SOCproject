@@ -24,6 +24,7 @@ public class TenantService : ITenantService
             .ToListAsync();
     }
 
+   
         // Klanten waartoe een gebruiker toegang heeft; null als de gebruiker niet bestaat.
     public async Task<List<CustomerDto>?> GetCustomersForUserAsync(Guid userId)
     {
