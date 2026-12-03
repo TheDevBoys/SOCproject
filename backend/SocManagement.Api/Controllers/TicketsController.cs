@@ -28,10 +28,8 @@ public class TicketsController : ControllerBase
         _context = context;
     }
 
-
     [HttpGet]// dit is een get methode. deze methode wordt uitgevoerd als er een get request naar de route gestuurd wordt.
     [Authorize(Policy = Permissions.Tickets.Read)] // alleen gebruikers met het recht ticket.read
-
     public async Task<ActionResult<List<TicketDto>>> GetTickets()
     {
         var tickets = await _context.Tickets // varaiable aanmaken waar bij _context.Tickets de tabel tickets uit de db haalt.
