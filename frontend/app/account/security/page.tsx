@@ -1,6 +1,6 @@
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
-import TextField from '../../../src/components/ui/TextField'
+import ChangePasswordForm from '../../../src/components/auth/ChangePasswordForm'
 import styles from './page.module.css'
 
 export const metadata = {
@@ -16,14 +16,7 @@ const sessions = [
 export default function SecurityPage() {
   return (
     <div className={styles.grid}>
-      <Card title="Change password" titleId="password-title">
-        <div className={styles.passwordFields}>
-          <TextField id="current-password" label="Current password" type="password" autoComplete="current-password" />
-          <TextField id="new-password" label="New password" type="password" autoComplete="new-password" />
-          <TextField id="repeat-password" label="Repeat new password" type="password" autoComplete="new-password" />
-        </div>
-        <Button variant="primary" type="button" className={styles.save} aria-disabled="true">Save password</Button>
-      </Card>
+      <ChangePasswordForm />
       <div className={styles.column}>
         <Card title="Two-factor authentication" titleId="two-factor-title" badge={<span className={styles.badge}>Active</span>}>
           <dl className={styles.details}>

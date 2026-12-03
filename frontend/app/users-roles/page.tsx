@@ -323,12 +323,13 @@ export default function UsersRolesPage() {
 
                   <tbody>
                     {users.map(user => {
+                      // role.manage is reserved for Superusers.
                       const protectedUser = user.role === 'Superuser'
-                      const canEdit = currentUser?.permissions.includes('user.update') && (!protectedUser || Boolean(catalog))
+                      const canEdit = currentUser?.permissions.includes('user.update') && (!protectedUser || currentUser.id === user.id)
                       const canEditAccess = Boolean(catalog) && !protectedUser
                       const canChangeStatus = Boolean(currentUser?.permissions.includes('user.update')) &&
                         currentUser?.id !== user.id && user.status !== 'Invited' &&
-                        (!protectedUser || (user.status === 'Inactive' && Boolean(catalog)))
+                        !protectedUser
                       const canDelete = currentUser?.permissions.includes('user.delete') && !protectedUser && currentUser.id !== user.id
 
                       return (

@@ -1,4 +1,4 @@
-import type { CurrentUser, LoginRequest, LoginResponse, MfaSetup } from '../types/auth'
+import type { CurrentUser, LoginRequest, LoginResponse, MfaSetup, ChangePasswordRequest } from '../types/auth'
 
 export async function login(request: LoginRequest): Promise<LoginResponse> {
   const response = await fetch('/api/auth/login', {
@@ -17,6 +17,24 @@ export async function login(request: LoginRequest): Promise<LoginResponse> {
   }
 
   throw new Error(`Login failed: ${response.status} ${response.statusText}`)
+}
+export async function changePassword(request: ChangePasswordRequest): Promise<boolean> {
+  const response = await fetch('/api/auth/change-password', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  })
+
+  if (response.ok) {
+    return true
+  }
+
+  if (response.status === 401 || response.status === 400) {
+    return false
+  }
+
+  throw new Error(`Change password failed: ${response.status} ${response.statusText}`)
 }
 
 export async function getMfaSetup(): Promise<MfaSetup | null> {
