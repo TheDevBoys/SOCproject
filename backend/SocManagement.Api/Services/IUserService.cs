@@ -1,4 +1,5 @@
 using SocManagement.Api.DTOs;
+using SocManagement.Api.Enums;
 
 namespace SocManagement.Api.Services;
 
@@ -8,16 +9,36 @@ public interface IUserService
 
     Task<UserDto?> GetByIdAsync(Guid id);
 
-    Task<UserDto?> CreateAsync(CreateUserDto request);
+    Task<(UserSaveResult Result, UserDto? User)> CreateAsync(CreateUserDto request);
 
-    Task<UserUpdateResult> UpdateAsync(Guid id, UpdateUserDto request);
+    Task<UserSaveResult> UpdateAsync(Guid id, UpdateUserDto request);
 
-    Task<bool> DeleteAsync(Guid id);
+    Task<UserDeleteResult> DeleteAsync(Guid id);
+
+    Task<UserStatusResult> SetStatusAsync(Guid id, UserStatus status);
 }
 
-public enum UserUpdateResult
+public enum UserStatusResult
 {
-    Updated,
+    Saved,
     NotFound,
-    EmailTaken
+    Protected,
+    NotActivated
+}
+
+public enum UserSaveResult
+{
+    Saved,
+    NotFound,
+    EmailTaken,
+    InvalidCustomerLink,
+    HasTenantAccess
+}
+
+public enum UserDeleteResult
+{
+    Deleted,
+    NotFound,
+    Protected,
+    HasTicketRecords
 }
