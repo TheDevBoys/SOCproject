@@ -1,44 +1,35 @@
-import type { CustomerAccess, AccessRequest } from '../types/customerAccess'
+export async function getCustomerAccess(userId: string): Promise<{ id: number, name: string }[]> {
+  const response = await fetch(`/api/users/${userId}/customers`, {
+    credentials: 'include',
+  })
 
-export async function getCustomerAccess(): Promise<CustomerAccess[]> {
-    const response = await fetch('/api/customer-access', {
-        method: 'GET',
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    });
+  if (!response.ok) {
+    throw new Error('Failed to fetch customer access')
+  }
 
-    if (!response.ok) {
-        throw new Error('Failed to fetch customer access information');
-    }
-
-    return response.json();
+  return response.json()
 }
 
-export async function grantAccess(request: AccessRequest): Promise<void> {
-    const response = await fetch('/api/customer-access/grant', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(request)
-    });
+export async function grantAccess(userId: string, customerId: number): Promise<void> {
+  const response = await fetch(`/api/users/${userId}/customers`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ customerId }),
+  })
 
-    if (!response.ok) {
-        throw new Error('Failed to grant customer access');
-    }
+  if (!response.ok) {
+    throw new Error('Failed to grant customer access')
+  }
 }
 
-export async function revokeAccess(userId: number, customer: string): Promise<void> {
-    const response = await fetch(`/api/customer-access/revoke`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ userId, customer })
-    });
+export async function revokeAccess(userId: string, customerId: number): Promise<void> {
+  const response = await fetch(`/api/users/${userId}/customers/${customerId}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  })
 
-    if (!response.ok) {
-        throw new Error('Failed to revoke customer access');
-    }
+  if (!response.ok) {
+    throw new Error('Failed to revoke customer access')
+  }
 }
