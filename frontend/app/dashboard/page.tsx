@@ -44,14 +44,55 @@ export default function HomePage() {
       </div>
 
       <div className={styles.dashboardCharts}>
-        <section className={styles.card}>
-          <h3>Open work per tier</h3>
-          <div className={styles.chart} />
+        <section className={styles.card} aria-labelledby="open-work-tier">
+          <header className={styles.cardHeader}>
+            <h3 id="open-work-tier">Open work per tier</h3>
+          </header>
+          <div className={styles.tierChart}>
+            <div className={styles.tierRow}>
+              <div className={styles.tierLabel}><span>Tier 1</span><strong>31 open</strong></div>
+              <div className={styles.progressTrack}><div className={styles.progressFill} style={{ width: '100%' }} /></div>
+            </div>
+            <div className={styles.tierRow}>
+              <div className={styles.tierLabel}><span>Tier 2</span><strong>12 open</strong></div>
+              <div className={styles.progressTrack}><div className={styles.progressFill} style={{ width: '39%' }} /></div>
+            </div>
+            <div className={styles.tierRow}>
+              <div className={styles.tierLabel}><span>Tier 3</span><strong>4 open</strong></div>
+              <div className={styles.progressTrack}><div className={styles.progressFill} style={{ width: '13%' }} /></div>
+            </div>
+            <p className={styles.chartNote}>New tickets always start at Tier 1 and move up a level when escalated.</p>
+          </div>
         </section>
 
-        <section className={styles.card}>
-          <h3>Open alerts by source</h3>
-          <div className={styles.chart} />
+        <section className={styles.card} aria-labelledby="open-alerts-source">
+          <header className={styles.cardHeader}>
+            <h3 id="open-alerts-source">Open alerts by source</h3>
+          </header>
+          <div className={styles.sourceChart}>
+            <div className={styles.stackedBar} aria-label="Open alerts: SIEM 61 percent, EDR 27 percent, NDR 12 percent">
+              <span className={styles.siemBar} style={{ width: '61%' }} />
+              <span className={styles.edrBar} style={{ width: '27%' }} />
+              <span className={styles.ndrBar} style={{ width: '12%' }} />
+            </div>
+            <div className={styles.sourceLegend}>
+              <div className={styles.sourceRow}>
+                <span className={styles.sourceName}><i className={styles.siemDot} />SIEM</span>
+                <strong>61%</strong>
+                <span className={styles.sourceCount}>7,613 alerts</span>
+              </div>
+              <div className={styles.sourceRow}>
+                <span className={styles.sourceName}><i className={styles.edrDot} />EDR</span>
+                <strong>27%</strong>
+                <span className={styles.sourceCount}>3,370 alerts</span>
+              </div>
+              <div className={styles.sourceRow}>
+                <span className={styles.sourceName}><i className={styles.ndrDot} />NDR</span>
+                <strong>12%</strong>
+                <span className={styles.sourceCount}>1,497 alerts</span>
+              </div>
+            </div>
+          </div>
         </section>
       </div>
     </div>
