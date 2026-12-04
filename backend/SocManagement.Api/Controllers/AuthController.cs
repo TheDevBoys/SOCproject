@@ -48,6 +48,14 @@ public class AuthController : ControllerBase
 
         return Ok(response);
     }
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto request)
+    {
+        var result = await _authService.ChangePasswordAsync(CurrentUserId(), request);
+
+        return result ? Ok() : Unauthorized();
+    }
 
     [HttpGet("mfa/setup")]
     [Authorize(AuthenticationSchemes = AuthSchemes.MfaPending)]

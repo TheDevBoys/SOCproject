@@ -16,6 +16,11 @@ export type MfaSetup = {
   secret: string
   qrCodeUri: string
 }
+export type ChangePasswordRequest = {
+  currentPassword: string
+  newPassword: string
+  confirmNewPassword: string
+}
 
 export type CurrentUser = {
   id: string
