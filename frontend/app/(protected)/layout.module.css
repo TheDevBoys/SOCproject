@@ -1,0 +1,24 @@
+.shell {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  min-height: 100svh;
+  background: #f4f6fa;
+}
+
+.collapsedShell {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.workspace {
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .shell {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+
+  .collapsedShell {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+}
