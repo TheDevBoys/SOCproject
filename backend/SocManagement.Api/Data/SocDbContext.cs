@@ -24,6 +24,7 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
     public DbSet<TenantAccess> TenantAccesses => Set<TenantAccess>();
     public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
     public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -190,6 +191,32 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
 
             // De pagina toont alleen open aanvragen: daar filteren we het vaakst op.
             entity.HasIndex(r => r.Status);
+        });
+
+        modelBuilder.Entity<AuditLog>(entity =>
+        {
+            entity.Property(a => a.UserName).HasMaxLength(100).IsRequired();
+            entity.Property(a => a.Action).HasMaxLength(100).IsRequired();
+            entity.Property(a => a.Target).HasMaxLength(200).IsRequired();
+            entity.Property(a => a.IpAddress).HasMaxLength(45).IsRequired();
+
+            entity.Property(a => a.Category)
+                .HasConversion<string>()
+                .HasMaxLength(30);
+
+            // SetNull: een audit-regel moet het verwijderen van een user of klant overleven.
+            entity.HasOne(a => a.User)
+                .WithMany()
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(a => a.Customer)
+                .WithMany()
+                .HasForeignKey(a => a.CustomerId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // De pagina sorteert en filtert altijd op tijd (nieuwste eerst, "Last 24 hours").
+            entity.HasIndex(a => a.OccurredAt);
         });
     }
 
