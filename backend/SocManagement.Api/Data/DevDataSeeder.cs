@@ -35,6 +35,7 @@ public static class DevDataSeeder
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
         await SeedUsersAsync(context, hasher, password);
         await SeedTenantAccessAsync(context);
+        await SeedAccessRequestsAsync(context);
 
         // Tickets en alerts verwijzen naar klanten én users, dus pas na de users.
         await SeedTicketsAndAlertsAsync(context, logger);
@@ -130,51 +131,64 @@ public static class DevDataSeeder
 
     // Welke analist bij welke klant mag. Gebaseerd op sampleAccess in
     // frontend/app/(protected)/customer-access/page.tsx.
-    private static readonly (string Email, string Customer)[] MockAccess =
+    // Niveau en verloop volgen frontend/app/(protected)/customer-access/page.tsx:
+    // engineer en account manager alleen lezen, één tijdelijke toegang.
+    // ExpiresInDays null = permanent.
+    private static readonly (string Email, string Customer, AccessLevel Level, int? ExpiresInDays)[] MockAccess =
     [
-        ("m.jansen@soc.example", "Bank Alpha"),
-        ("m.jansen@soc.example", "Retail Epsilon"),
-        ("m.jansen@soc.example", "Education Eta"),
-        ("m.jansen@soc.example", "Energy Zeta"),
-        ("s.bakker@soc.example", "Logistics Delta"),
-        ("s.bakker@soc.example", "Energy Zeta"),
-        ("s.bakker@soc.example", "Municipality Gamma"),
-        ("s.bakker@soc.example", "Retail Epsilon"),
-        ("r.visser@soc.example", "Bank Alpha"),
-        ("r.visser@soc.example", "Care Beta"),
-        ("r.visser@soc.example", "Municipality Gamma"),
-        ("r.visser@soc.example", "Logistics Delta"),
-        ("l.smit@soc.example", "Care Beta"),
-        ("l.smit@soc.example", "Insurer Theta"),
-        ("d.dejong@soc.example", "Logistics Delta"),
-        ("a.mulder@soc.example", "Bank Alpha"),
-        ("a.mulder@soc.example", "Care Beta"),
-        ("a.mulder@soc.example", "Insurer Theta"),
-        ("f.kok@soc.example", "Care Beta"),
+        ("m.jansen@soc.example", "Bank Alpha", AccessLevel.FullAccess, null),
+        ("m.jansen@soc.example", "Retail Epsilon", AccessLevel.FullAccess, null),
+        ("m.jansen@soc.example", "Education Eta", AccessLevel.FullAccess, null),
+        ("m.jansen@soc.example", "Energy Zeta", AccessLevel.FullAccess, null),
+        ("s.bakker@soc.example", "Logistics Delta", AccessLevel.FullAccess, null),
+        ("s.bakker@soc.example", "Energy Zeta", AccessLevel.FullAccess, null),
+        ("s.bakker@soc.example", "Municipality Gamma", AccessLevel.FullAccess, null),
+        ("s.bakker@soc.example", "Retail Epsilon", AccessLevel.FullAccess, null),
+        ("r.visser@soc.example", "Bank Alpha", AccessLevel.FullAccess, null),
+        ("r.visser@soc.example", "Care Beta", AccessLevel.FullAccess, null),
+        ("r.visser@soc.example", "Municipality Gamma", AccessLevel.FullAccess, null),
+        ("r.visser@soc.example", "Logistics Delta", AccessLevel.FullAccess, null),
+        ("l.smit@soc.example", "Care Beta", AccessLevel.FullAccess, null),
+        ("l.smit@soc.example", "Insurer Theta", AccessLevel.FullAccess, null),
+        ("d.dejong@soc.example", "Logistics Delta", AccessLevel.ReadOnly, null),
+        ("a.mulder@soc.example", "Bank Alpha", AccessLevel.ReadOnly, null),
+        ("a.mulder@soc.example", "Care Beta", AccessLevel.ReadOnly, null),
+        ("a.mulder@soc.example", "Insurer Theta", AccessLevel.ReadOnly, 23),
+        ("f.kok@soc.example", "Care Beta", AccessLevel.FullAccess, null),
     ];
+
+    // Alle mock-toegang is gegeven door de mock-Superuser.
+    private const string GrantedByEmail = "k.hendriks@soc.example";
 
     private static async Task SeedTenantAccessAsync(SocDbContext context)
     {
-        var emails = MockAccess.Select(a => a.Email).Distinct().ToList();
+        var emails = MockAccess.Select(a => a.Email).Append(GrantedByEmail).Distinct().ToList();
         var users = await context.Users
             .Where(u => emails.Contains(u.Email))
             .ToDictionaryAsync(u => u.Email, u => u.Id);
         var customers = await context.Customers.ToDictionaryAsync(c => c.Name, c => c.Id);
+        var grantedById = users[GrantedByEmail];
 
-        // Bestaande koppelingen als (UserId, CustomerId)-paren, om dubbelingen te voorkomen.
+        // Bestaande koppelingen van de mock-users, getrackt zodat we ze kunnen bijwerken.
         var userIds = users.Values.ToList();
-        var existing = (await context.TenantAccesses
-                .Where(ta => userIds.Contains(ta.UserId))
-                .Select(ta => new { ta.UserId, ta.CustomerId })
-                .ToListAsync())
-            .Select(ta => (ta.UserId, ta.CustomerId))
-            .ToHashSet();
+        var existing = await context.TenantAccesses
+            .Where(ta => userIds.Contains(ta.UserId))
+            .ToDictionaryAsync(ta => (ta.UserId, ta.CustomerId));
 
-        foreach (var (email, customerName) in MockAccess)
+        foreach (var (email, customerName, level, expiresInDays) in MockAccess)
         {
             var key = (users[email], customers[customerName]);
-            if (existing.Contains(key))
+            DateTime? expiresAt = expiresInDays is int days ? DateTime.UtcNow.AddDays(days) : null;
+
+            if (existing.TryGetValue(key, out var access))
             {
+                // Al geseed vóór deze migratie: GrantedById is dan nog leeg. Eén keer aanvullen.
+                if (access.GrantedById == null)
+                {
+                    access.AccessLevel = level;
+                    access.ExpiresAt = expiresAt;
+                    access.GrantedById = grantedById;
+                }
                 continue;
             }
 
@@ -182,7 +196,66 @@ public static class DevDataSeeder
             {
                 UserId = key.Item1,
                 CustomerId = key.Item2,
-                GrantedAt = DateTime.UtcNow
+                GrantedAt = DateTime.UtcNow,
+                AccessLevel = level,
+                ExpiresAt = expiresAt,
+                GrantedById = grantedById
+            });
+        }
+
+        await context.SaveChangesAsync();
+    }
+
+    // Uit de "Open access requests" op de customer-access-pagina, plus twee afgehandelde
+    // aanvragen als geschiedenis. Open aanvragers hebben nog géén toegang tot die klant.
+    private static readonly (string Email, string Customer, string Reason, int? Hours, string? Note,
+        AccessRequestStatus Status, int HoursAgo)[] MockAccessRequests =
+    [
+        ("d.dejong@soc.example", "Bank Alpha", "Investigate ingest error in alert parser", 2, null, AccessRequestStatus.Pending, 1),
+        ("s.bakker@soc.example", "Care Beta", "Cover for a sick colleague", 8, null, AccessRequestStatus.Pending, 3),
+        ("f.kok@soc.example", "Insurer Theta", "Forensic investigation CASE-2026-0149", null, "Until the case closes", AccessRequestStatus.Pending, 5),
+        ("m.jansen@soc.example", "Logistics Delta", "Weekend shift covering Logistics Delta", 48, null, AccessRequestStatus.Rejected, 72),
+        ("a.mulder@soc.example", "Insurer Theta", "Quarterly service review with the customer", null, "Until end of year", AccessRequestStatus.Approved, 120),
+    ];
+
+    private static async Task SeedAccessRequestsAsync(SocDbContext context)
+    {
+        var emails = MockAccessRequests.Select(r => r.Email).Append(GrantedByEmail).Distinct().ToList();
+        var users = await context.Users
+            .Where(u => emails.Contains(u.Email))
+            .ToDictionaryAsync(u => u.Email, u => u.Id);
+        var customers = await context.Customers.ToDictionaryAsync(c => c.Name, c => c.Id);
+
+        // Idempotent op de reden: elke mock-aanvraag heeft een unieke tekst.
+        var reasons = MockAccessRequests.Select(r => r.Reason).ToList();
+        var existing = (await context.AccessRequests
+                .Where(r => reasons.Contains(r.Reason))
+                .Select(r => r.Reason)
+                .ToListAsync())
+            .ToHashSet();
+
+        foreach (var (email, customerName, reason, hours, note, status, hoursAgo) in MockAccessRequests)
+        {
+            if (existing.Contains(reason))
+            {
+                continue;
+            }
+
+            var requestedAt = DateTime.UtcNow.AddHours(-hoursAgo);
+            var decided = status != AccessRequestStatus.Pending;
+
+            context.AccessRequests.Add(new AccessRequest
+            {
+                UserId = users[email],
+                CustomerId = customers[customerName],
+                Reason = reason,
+                DurationInHours = hours,
+                DurationNote = note,
+                Status = status,
+                RequestedAt = requestedAt,
+                // Afgehandeld: een half uur na de aanvraag, door de Superuser.
+                DecidedAt = decided ? requestedAt.AddMinutes(30) : null,
+                DecidedById = decided ? users[GrantedByEmail] : null
             });
         }
 
