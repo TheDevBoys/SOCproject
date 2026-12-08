@@ -59,6 +59,29 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<Customer>(entity =>
+        {
+            entity.Property(c => c.Name)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(c => c.Sector).HasMaxLength(100);
+            entity.Property(c => c.SlaProfile).HasMaxLength(50);
+            entity.Property(c => c.DataResidency).HasMaxLength(50);
+            entity.Property(c => c.ContactName).HasMaxLength(100);
+            entity.Property(c => c.ContactEmail).HasMaxLength(254);
+
+            // Enums als tekst opslaan, net als User.Status.
+            // 30 tekens: "SharedRowLevelSecurity" is 22 lang, met wat ruimte.
+            entity.Property(c => c.DataIsolation)
+                .HasConversion<string>()
+                .HasMaxLength(30);
+
+            entity.Property(c => c.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+        });
+
         modelBuilder.Entity<Role>(entity =>
         {
             entity.Property(role => role.Id).HasDefaultValueSql("NEWSEQUENTIALID()");
