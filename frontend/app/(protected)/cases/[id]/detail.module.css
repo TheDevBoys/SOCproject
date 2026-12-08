@@ -1,0 +1,100 @@
+/* Layout of the case detail page. Colours and cards come from ../page.module.css. */
+
+.back {
+  align-self: flex-start;
+  font-size: 13px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+
+  & h1 {
+    margin: 2px 0 10px;
+    color: #202731;
+    font-size: 22px;
+  }
+}
+
+.reference {
+  margin: 0;
+  color: #647184;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Description on the left, details on the right. Stacked on small screens. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 20px;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.description {
+  margin: 0;
+  padding: 16px;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 0;
+  padding: 16px;
+  font-size: 13px;
+
+  & dt {
+    color: #647184;
+  }
+
+  & dd {
+    margin: 0;
+    color: #202731;
+  }
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #eef2f7;
+    font-size: 13px;
+  }
+
+  & li:last-child {
+    border-bottom: 0;
+  }
+}

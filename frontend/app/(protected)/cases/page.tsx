@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import Button from '../../../src/components/ui/Button'
 import DropDown from '../../../src/components/ui/DropDown'
@@ -210,7 +211,10 @@ export default function CasesPage() {
                 <span className={[styles.pill, severityBadges[item.severity]].join(' ')}>{item.severity}</span>
                 <div className={styles.queueText}>
                   <p>
-                    <span className={styles.caseRef}>{caseReference(item)}</span> {item.title}
+                    <Link href={`/cases/${item.id}`} className={[styles.caseRef, styles.caseLink].join(' ')}>
+                      {caseReference(item)}
+                    </Link>{' '}
+                    {item.title}
                   </p>
                   <p className={styles.muted}>
                     {item.customerName} · tier {item.tier} · escalated by {item.escalatedByName} · last update {formatShortDateTime(item.lastUpdated, now)}
@@ -261,7 +265,9 @@ export default function CasesPage() {
               {visibleCases.map(item => (
                 <tr key={item.id}>
                   <td>
-                    <span className={styles.caseRef}>{caseReference(item)}</span>
+                    <Link href={`/cases/${item.id}`} className={[styles.caseRef, styles.caseLink].join(' ')}>
+                      {caseReference(item)}
+                    </Link>
                     <span className={styles.caseTitle}>{item.title}</span>
                   </td>
                   <td>

@@ -319,3 +319,8 @@
     padding: 16px;
   }
 }
+
+/* A case reference that opens the case detail page. */
+.caseRef.caseLink {
+  color: #4264e8;
+}
