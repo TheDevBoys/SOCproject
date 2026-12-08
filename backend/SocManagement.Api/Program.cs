@@ -124,6 +124,9 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+
+    // Mock data voor de frontend; alleen in Development.
+    await DevDataSeeder.SeedAsync(app.Services);
 }
 
 app.UseCors("Frontend");
