@@ -13,4 +13,7 @@ public class Customer
 
     // Customer 1 - 0..* User (klantgebruikers die namens deze klant inloggen)
     public List<User> Users { get; set; } = new();
+
+    // Customer 1 - 0..1 SLA-instellingen. Leeg = de standaard-SLA geldt.
+    public CustomerSlaSettings? SlaSettings { get; set; }
 }

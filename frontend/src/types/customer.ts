@@ -7,7 +7,6 @@ export type Customer = {
   name: string
   sector: string
   dataIsolation: DataIsolation
-  slaProfile: string
   retentionDays: number
   dataResidency: string
   contactName: string

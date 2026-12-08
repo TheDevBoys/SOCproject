@@ -20,6 +20,8 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
     public DbSet<Communication> Communications => Set<Communication>();
     public DbSet<TicketHistory> TicketHistories => Set<TicketHistory>();
     public DbSet<SLA> Slas => Set<SLA>();
+    public DbSet<CustomerSlaSettings> CustomerSlaSettings => Set<CustomerSlaSettings>();
+    public DbSet<SlaTarget> SlaTargets => Set<SlaTarget>();
     public DbSet<RetentionPolicy> RetentionPolicies => Set<RetentionPolicy>();
     public DbSet<TenantAccess> TenantAccesses => Set<TenantAccess>();
     public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
@@ -104,6 +106,42 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
             entity.HasOne(t => t.Customer)
                 .WithMany(c => c.TenantAccesses)
                 .HasForeignKey(t => t.CustomerId);
+        });
+
+        // SLA-instellingen per klant: maximaal één rij per klant, met de klant als sleutel.
+        modelBuilder.Entity<CustomerSlaSettings>(entity =>
+        {
+            entity.HasKey(s => s.CustomerId);
+
+            entity.HasOne(s => s.Customer)
+                .WithOne(c => c.SlaSettings)
+                .HasForeignKey<CustomerSlaSettings>(s => s.CustomerId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasMany(s => s.Targets)
+                .WithOne()
+                .HasForeignKey(t => t.CustomerId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Dagen als leesbare tekst opslaan: ["Monday","Tuesday",...].
+            entity.PrimitiveCollection(s => s.BusinessDays)
+                .ElementType(e => e.HasConversion<string>());
+        });
+
+        modelBuilder.Entity<SlaTarget>(entity =>
+        {
+            entity.HasKey(t => new { t.CustomerId, t.Priority });
+            entity.Property(t => t.Priority).HasConversion<string>().HasMaxLength(20);
+            entity.Property(t => t.Clock).HasConversion<string>().HasMaxLength(20);
+        });
+
+        // SLA-timers van een ticket.
+        modelBuilder.Entity<SLA>(entity =>
+        {
+            entity.Property(s => s.Priority).HasConversion<string>().HasMaxLength(20);
+            entity.Property(s => s.Clock).HasConversion<string>().HasMaxLength(20);
+            entity.PrimitiveCollection(s => s.BusinessDays)
+                .ElementType(e => e.HasConversion<string>());
         });
     }
 
@@ -201,6 +239,12 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 Key = Auth.Permissions.Alerts.Triage,
                 Name = "Triage alerts",
                 Description = "Assign alerts, promote them to a case, link them to an existing case or close them as false positive."
+            },
+            new()
+            {
+                Key = Auth.Permissions.Sla.Manage,
+                Name = "Manage SLA settings",
+                Description = "Change a customer's SLA settings: response and resolution times, clocks, business hours, warning threshold and target percentages. New values apply to new tickets only."
             }
         ];
 
