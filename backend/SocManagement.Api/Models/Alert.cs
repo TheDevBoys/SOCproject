@@ -11,6 +11,16 @@ public class Alert
     public DateTime Timestamp { get; set; }
     public string Status { get; set; } = string.Empty;
 
+    // Hoe ernstig de tool de alert inschat, van 0 tot 100. Gebruikt om de queue te sorteren.
+    public int Score { get; set; }
+
+    // Waar precies de alert vandaan komt, bijvoorbeeld een hostnaam of sensor ("BA-WKS-0412").
+    public string SourceDetail { get; set; } = string.Empty;
+
+    // Welke analist de alert in behandeling heeft. Leeg = nog niemand.
+    public Guid? AssignedUserId { get; set; }
+    public User? AssignedUser { get; set; }
+
     public int CustomerId { get; set; }
     public Customer Customer { get; set; } = null!;
 

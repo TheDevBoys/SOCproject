@@ -81,6 +81,39 @@ public class AuthService : IAuthService
             Message = "Login successful"
         }, user);
     }
+    public async Task<bool> ChangePasswordAsync(Guid userId, ChangePasswordDto request)
+    {
+        var user = await _context.Users.FindAsync(userId);
+
+        if (user == null || user.Status != UserStatus.Active || IsLocked(user))
+        {
+            return false;
+        }
+
+        var result = _passwordHasher.VerifyHashedPassword(
+            user,
+            user.PasswordHash,
+            request.CurrentPassword
+        );
+
+        if (result == PasswordVerificationResult.Failed)
+        {
+            await RegisterFailedAttemptAsync(user);
+            return false;
+        }
+
+        if (request.NewPassword != request.ConfirmNewPassword)
+        {
+            return false;
+        }
+
+        user.PasswordHash = _passwordHasher.HashPassword(user, request.NewPassword);
+        user.LastSignIn = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+
+        return true;
+    }
 
     public async Task<MfaSetupResponseDto?> GetMfaSetupAsync(Guid userId)
     {

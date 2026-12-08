@@ -1,0 +1,15 @@
+using System.Security.Claims;
+
+namespace SocManagement.Api.Services;
+
+// Rekent uit welke klanten de ingelogde gebruiker mag zien.
+// Zo zit de regel voor de klantscheiding op één plek, en niet in elke controller.
+public interface ICustomerScope
+{
+    // Geeft de Id's van de klanten die deze gebruiker mag zien.
+    // null = alle klanten (alleen voor Superusers).
+    Task<List<int>?> GetAllowedCustomerIdsAsync(ClaimsPrincipal user);
+
+    // Mag deze gebruiker bij deze ene klant?
+    Task<bool> CanAccessAsync(ClaimsPrincipal user, int customerId);
+}
