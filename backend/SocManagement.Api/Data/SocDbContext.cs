@@ -23,6 +23,7 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
     public DbSet<RetentionPolicy> RetentionPolicies => Set<RetentionPolicy>();
     public DbSet<TenantAccess> TenantAccesses => Set<TenantAccess>();
     public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
+    public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
     
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -145,6 +146,50 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
             entity.HasOne(t => t.Customer)
                 .WithMany(c => c.TenantAccesses)
                 .HasForeignKey(t => t.CustomerId);
+
+            entity.Property(t => t.AccessLevel)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+
+            // Tweede relatie naar Users. Restrict: SQL Server staat geen twee
+            // cascade-paden van Users naar TenantAccesses toe.
+            entity.HasOne(t => t.GrantedBy)
+                .WithMany()
+                .HasForeignKey(t => t.GrantedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AccessRequest>(entity =>
+        {
+            entity.Property(r => r.Reason)
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(r => r.DurationNote).HasMaxLength(100);
+
+            entity.Property(r => r.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+
+            // Aanvrager weg = aanvraag weg (Cascade). De andere twee relaties op Restrict,
+            // om meerdere cascade-paden naar AccessRequests te voorkomen.
+            entity.HasOne(r => r.User)
+                .WithMany()
+                .HasForeignKey(r => r.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(r => r.DecidedBy)
+                .WithMany()
+                .HasForeignKey(r => r.DecidedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.Customer)
+                .WithMany()
+                .HasForeignKey(r => r.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // De pagina toont alleen open aanvragen: daar filteren we het vaakst op.
+            entity.HasIndex(r => r.Status);
         });
     }
 
