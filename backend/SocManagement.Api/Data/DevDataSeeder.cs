@@ -21,6 +21,7 @@ public static class DevDataSeeder
         // Volgorde = foreign keys: eerst klanten, dan users (verwijzen naar klant),
         // dan TenantAccess (verwijst naar user én klant).
         await SeedCustomersAsync(context);
+        await SeedRetentionPoliciesAsync(context);
 
         // Het wachtwoord voor alle mock-users komt uit user-secrets, nooit uit Git:
         //   dotnet user-secrets set "DevSeed:Password" "<wachtwoord>"
@@ -38,6 +39,30 @@ public static class DevDataSeeder
         // Tickets en alerts verwijzen naar klanten én users, dus pas na de users.
         await SeedTicketsAndAlertsAsync(context, logger);
         await SeedHistoricalAlertsAsync(context, logger);
+    }
+
+    // Uit de policies-array in frontend/app/(protected)/retention-policy/page.tsx.
+    // "tone" (kleur in de UI) slaan we niet op: die leidt de frontend af uit het aantal dagen.
+    private static readonly RetentionPolicy[] MockRetentionPolicies =
+    [
+        new() { DataType = "Alerts, false positive", RetentionPeriodInDays = 30, CountedFrom = "Alert closed", CanOverride = true, WhenExpired = ExpiryAction.Delete },
+        new() { DataType = "Alerts, promoted to case", RetentionNote = "Follows the case", CountedFrom = "Case closed", CanOverride = false, WhenExpired = ExpiryAction.DeleteWithCase },
+        new() { DataType = "Closed cases (tasks, chat, timeline)", RetentionPeriodInDays = 90, CountedFrom = "Case closed", CanOverride = true, WhenExpired = ExpiryAction.Delete },
+        new() { DataType = "Evidence attachments", RetentionNote = "30 or 90 days", CountedFrom = "Label per file", CanOverride = true, WhenExpired = ExpiryAction.Delete },
+        new() { DataType = "Audit log", RetentionNote = "[to be decided]", CountedFrom = "Created", CanOverride = false, WhenExpired = ExpiryAction.Archive },
+    ];
+
+    private static async Task SeedRetentionPoliciesAsync(SocDbContext context)
+    {
+        // DataType is uniek, dus daarop checken we of een beleid al bestaat.
+        var existing = await context.RetentionPolicies
+            .Select(r => r.DataType)
+            .ToListAsync();
+
+        context.RetentionPolicies.AddRange(
+            MockRetentionPolicies.Where(p => !existing.Contains(p.DataType)));
+
+        await context.SaveChangesAsync();
     }
 
     // Namen komen uit de frontend-mocks (cases, alert-queue, audit-log, customer-access),
