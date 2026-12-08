@@ -37,6 +37,7 @@ public static class DevDataSeeder
 
         // Tickets en alerts verwijzen naar klanten én users, dus pas na de users.
         await SeedTicketsAndAlertsAsync(context, logger);
+        await SeedHistoricalAlertsAsync(context, logger);
     }
 
     // Namen komen uit de frontend-mocks (cases, alert-queue, audit-log, customer-access),
@@ -362,10 +363,39 @@ public static class DevDataSeeder
             });
         }
 
-        // Afgehandelde false positives over de afgelopen 14 dagen, zodat grafieken
-        // (dashboard, reports) spreiding in de tijd hebben zodra ze de API gebruiken.
+        await context.SaveChangesAsync();
+        logger.LogInformation("Mock tickets en alerts aangemaakt.");
+    }
+
+    // Afgehandelde false positives over de afgelopen 14 dagen, zodat grafieken
+    // (dashboard, reports) spreiding in de tijd hebben zodra ze de API gebruiken.
+    // Eigen guard: herkenbaar aan SourceDetail "historical".
+    private static async Task SeedHistoricalAlertsAsync(SocDbContext context, ILogger logger)
+    {
+        var mockNames = MockCustomers.Select(c => c.Name).ToList();
+        var customers = await context.Customers
+            .Where(c => mockNames.Contains(c.Name))
+            .ToDictionaryAsync(c => c.Name, c => c.Id);
+        var mockIds = customers.Values.ToList();
+
+        var historical = context.Alerts.Where(a => a.SourceDetail == "historical");
+
+        // Zelfherstel: een eerdere versie verdeelde deze alerts over álle klanten.
+        // Hangt er één aan een niet-mock-klant, dan gooien we de hele set weg en seeden opnieuw.
+        if (await historical.AnyAsync(a => !mockIds.Contains(a.CustomerId)))
+        {
+            // ExecuteDeleteAsync = één DELETE-query in de database, zonder eerst alles op te halen.
+            var deleted = await historical.ExecuteDeleteAsync();
+            logger.LogInformation("{Count} historische mock-alerts verwijderd voor herseeding.", deleted);
+        }
+        else if (await historical.AnyAsync())
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
         string[] noise = ["Failed login burst", "Blocked outbound connection", "Macro document quarantined", "Geo-impossible travel sign-in"];
-        var customerNames = customers.Keys.Order().ToArray();
+        var customerNames = mockNames.ToArray();
         for (var day = 1; day <= 14; day++)
         {
             var perDay = 2 + day % 4;
@@ -387,7 +417,7 @@ public static class DevDataSeeder
         }
 
         await context.SaveChangesAsync();
-        logger.LogInformation("Mock tickets en alerts aangemaakt.");
+        logger.LogInformation("Historische mock-alerts aangemaakt.");
     }
 
     private static int ScoreFor(Severity severity) => severity switch
