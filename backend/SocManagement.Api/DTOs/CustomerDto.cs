@@ -11,7 +11,6 @@ public class CustomerDto
     public string Name { get; set; } = string.Empty;
     public string Sector { get; set; } = string.Empty;
     public DataIsolation DataIsolation { get; set; }
-    public string SlaProfile { get; set; } = string.Empty;
     public int RetentionDays { get; set; }
     public string DataResidency { get; set; } = string.Empty;
     public string ContactName { get; set; } = string.Empty;
@@ -27,7 +26,6 @@ public class CustomerDto
         Name = c.Name,
         Sector = c.Sector,
         DataIsolation = c.DataIsolation,
-        SlaProfile = c.SlaProfile,
         RetentionDays = c.RetentionDays,
         DataResidency = c.DataResidency,
         ContactName = c.ContactName,

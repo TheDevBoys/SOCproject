@@ -94,7 +94,6 @@ public class CustomersController : ControllerBase
             Name = dto.Name,
             Sector = dto.Sector,
             DataIsolation = dto.DataIsolation,
-            SlaProfile = dto.SlaProfile,
             RetentionDays = dto.RetentionDays,
             DataResidency = dto.DataResidency,
             ContactName = dto.ContactName,

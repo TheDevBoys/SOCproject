@@ -70,7 +70,6 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 .IsRequired();
 
             entity.Property(c => c.Sector).HasMaxLength(100);
-            entity.Property(c => c.SlaProfile).HasMaxLength(50);
             entity.Property(c => c.DataResidency).HasMaxLength(50);
             entity.Property(c => c.ContactName).HasMaxLength(100);
             entity.Property(c => c.ContactEmail).HasMaxLength(254);
