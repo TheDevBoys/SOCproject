@@ -34,6 +34,9 @@ public static class DevDataSeeder
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
         await SeedUsersAsync(context, hasher, password);
         await SeedTenantAccessAsync(context);
+
+        // Tickets en alerts verwijzen naar klanten én users, dus pas na de users.
+        await SeedTicketsAndAlertsAsync(context, logger);
     }
 
     // Namen komen uit de frontend-mocks (cases, alert-queue, audit-log, customer-access),
@@ -106,6 +109,7 @@ public static class DevDataSeeder
         ("m.jansen@soc.example", "Bank Alpha"),
         ("m.jansen@soc.example", "Retail Epsilon"),
         ("m.jansen@soc.example", "Education Eta"),
+        ("m.jansen@soc.example", "Energy Zeta"),
         ("s.bakker@soc.example", "Logistics Delta"),
         ("s.bakker@soc.example", "Energy Zeta"),
         ("s.bakker@soc.example", "Municipality Gamma"),
@@ -206,4 +210,191 @@ public static class DevDataSeeder
         // Eén SaveChanges voor alles: één transactie, dus alles of niets.
         await context.SaveChangesAsync();
     }
+
+    // ---------- Tickets (cases) en alerts ----------
+
+    // Uit sampleCases in frontend/app/(protected)/cases/page.tsx.
+    // SlaMinutesLeft < 0 = deadline is al voorbij (gesloten cases).
+    private record MockCase(string Title, Severity Severity, string Customer, string Status,
+        string? OwnerEmail, int Tier, int SlaMinutesLeft, int AlertCount, int LastUpdateMinutesAgo,
+        string? EscalatedByEmail = null);
+
+    private static readonly MockCase[] MockCases =
+    [
+        new("Account compromise after phishing email", Severity.Critical, "Bank Alpha", "Containment", "r.visser@soc.example", 2, 31, 3, 6),
+        new("Unusual data export to external IP", Severity.Critical, "Energy Zeta", "Escalated", null, 2, 42, 5, 10, "s.bakker@soc.example"),
+        new("Suspicious sign-ins on admin portal", Severity.High, "Municipality Gamma", "Investigating", "s.bakker@soc.example", 1, 65, 2, 12),
+        new("Malware detected on file server", Severity.High, "Bank Alpha", "Investigating", "m.jansen@soc.example", 1, 108, 1, 4),
+        new("Backups being deleted on file server", Severity.High, "Care Beta", "Escalated", null, 2, 131, 2, 7, "m.jansen@soc.example"),
+        new("Suspected mailbox forwarding", Severity.High, "Insurer Theta", "Investigating", "l.smit@soc.example", 3, 150, 4, 23),
+        new("Exploit attempt on web application", Severity.High, "Insurer Theta", "Escalated", null, 2, 175, 1, 18, "s.bakker@soc.example"),
+        new("Credential stuffing on customer portal", Severity.Medium, "Retail Epsilon", "Investigating", "s.bakker@soc.example", 1, 312, 7, 20),
+        new("Phishing campaign targeting finance team", Severity.Medium, "Logistics Delta", "Waiting on customer", "r.visser@soc.example", 2, 460, 6, 34),
+        new("Outdated VPN client on laptops", Severity.Low, "Education Eta", "Waiting on customer", "m.jansen@soc.example", 1, 1265, 2, 51),
+        new("Port scan from external host", Severity.Low, "Logistics Delta", "Investigating", "s.bakker@soc.example", 1, 1338, 1, 69),
+        new("Brute force on RDP service", Severity.High, "Care Beta", "Closed", "l.smit@soc.example", 3, -60 * 20, 3, 60 * 20),
+        new("Malicious attachment blocked", Severity.Medium, "Bank Alpha", "Closed", "m.jansen@soc.example", 1, -60 * 22, 1, 60 * 22),
+    ];
+
+    // Uit de alerts-array in frontend/app/(protected)/alert-queue/page.tsx: nog niet aan een case gekoppeld.
+    private record MockAlert(string Title, Severity Severity, int Score, string Source, string SourceDetail,
+        string Customer, int MinutesAgo, string? AssignedEmail, string Status);
+
+    private static readonly MockAlert[] MockQueueAlerts =
+    [
+        new("Ransomware behaviour: mass file encryption", Severity.Critical, 98, "EDR", "BA-WKS-0412", "Bank Alpha", 41, "m.jansen@soc.example", "In triage"),
+        new("Outbound traffic to known C2 domain", Severity.Critical, 96, "NDR", "sensor ZB-NDR-02", "Care Beta", 34, null, "New"),
+        new("Brute-force attempts on VPN gateway (412×)", Severity.High, 84, "SIEM", "vpn-gw-01", "Municipality Gamma", 192, "s.bakker@soc.example", "In triage"),
+        new("Suspicious PowerShell run with encoded command", Severity.High, 79, "EDR", "BA-SRV-0120", "Bank Alpha", 167, null, "New"),
+        new("Phishing email reported by user", Severity.Medium, 61, "SIEM", "mailgateway", "Retail Epsilon", 355, null, "New"),
+        new("Unknown device on internal network segment", Severity.Medium, 52, "NDR", "sensor LD-NDR-01", "Logistics Delta", 260, null, "New"),
+        new("Repeated MFA denials for one account", Severity.Medium, 49, "SIEM", "IdP-logs", "Energy Zeta", 242, "m.jansen@soc.example", "In triage"),
+        new("Potentially unwanted program blocked", Severity.Low, 30, "EDR", "OE-LAP-0388", "Education Eta", 998, null, "New"),
+        new("Outdated TLS version on web server", Severity.Low, 14, "SIEM", "web-prod-03", "Insurer Theta", 110, null, "New"),
+        new("Port scan from external IP, low volume", Severity.Low, 11, "NDR", "sensor GG-NDR-01", "Municipality Gamma", 58, null, "New"),
+    ];
+
+    // Hoe lang een case mag duren per severity (voor de SLA-deadline).
+    private static int ResponseMinutes(Severity severity) => severity switch
+    {
+        Severity.Critical => 60,
+        Severity.High => 4 * 60,
+        Severity.Medium => 8 * 60,
+        _ => 24 * 60
+    };
+
+    private static string Priority(Severity severity) => severity switch
+    {
+        Severity.Critical => "P1",
+        Severity.High => "P2",
+        Severity.Medium => "P3",
+        _ => "P4"
+    };
+
+    private static readonly string[] Sources = ["SIEM", "EDR", "NDR"];
+
+    private static async Task SeedTicketsAndAlertsAsync(SocDbContext context, ILogger logger)
+    {
+        // Tickets, SLA's, history en alerts horen bij elkaar: we seeden ze als één blok.
+        // Bestaat de eerste mock-case al, dan is dit blok al eens gedraaid.
+        if (await context.Tickets.AnyAsync(t => t.Title == MockCases[0].Title))
+        {
+            return;
+        }
+
+        var users = await context.Users.ToDictionaryAsync(u => u.Email, u => u.Id);
+        var customers = await context.Customers.ToDictionaryAsync(c => c.Name, c => c.Id);
+        var fallbackUser = users["k.hendriks@soc.example"];
+        var now = DateTime.UtcNow;
+
+        Guid? UserOrNull(string? email) => email == null ? null : users[email];
+
+        foreach (var mock in MockCases)
+        {
+            // Terugrekenen vanaf de resterende SLA-tijd: deadline = nu + resterend,
+            // aangemaakt = deadline - toegestane responstijd.
+            var responseMinutes = ResponseMinutes(mock.Severity);
+            var deadline = now.AddMinutes(mock.SlaMinutesLeft);
+            var createdAt = deadline.AddMinutes(-responseMinutes);
+            var ageMinutes = (int)(now - createdAt).TotalMinutes;
+            var lastUpdate = now.AddMinutes(-Math.Min(mock.LastUpdateMinutesAgo, ageMinutes / 2));
+
+            var ticket = new Ticket
+            {
+                Title = mock.Title,
+                Description = $"Mock case: {mock.Title.ToLowerInvariant()} bij {mock.Customer}.",
+                Status = mock.Status,
+                Severity = mock.Severity,
+                Priority = Priority(mock.Severity),
+                CreatedAt = createdAt,
+                CustomerId = customers[mock.Customer],
+                AssignedUserId = UserOrNull(mock.OwnerEmail),
+                EscalatedByUserId = UserOrNull(mock.EscalatedByEmail),
+                Tier = mock.Tier,
+                Sla = new SLA { ResponseTimeInMinutes = responseMinutes, Deadline = deadline }
+            };
+
+            // History: hieruit leidt de API "last update" af.
+            var actor = UserOrNull(mock.OwnerEmail) ?? UserOrNull(mock.EscalatedByEmail) ?? fallbackUser;
+            ticket.History.Add(new TicketHistory { Action = "Case created", Timestamp = createdAt, UserId = actor });
+            ticket.History.Add(new TicketHistory
+            {
+                Action = mock.EscalatedByEmail != null
+                    ? $"Escalated from tier {mock.Tier - 1} to tier {mock.Tier}"
+                    : $"Status set to {mock.Status}",
+                Timestamp = lastUpdate,
+                UserId = actor
+            });
+
+            // De alerts waaruit deze case is ontstaan: de eerste is gepromoot, de rest gekoppeld.
+            for (var i = 0; i < mock.AlertCount; i++)
+            {
+                ticket.Alerts.Add(new Alert
+                {
+                    Title = i == 0 ? mock.Title : $"{mock.Title} (correlated signal {i})",
+                    Severity = mock.Severity,
+                    Score = Math.Max(10, ScoreFor(mock.Severity) - i * 3),
+                    Source = Sources[i % Sources.Length],
+                    SourceDetail = "correlated",
+                    Status = i == 0 ? "Promoted" : "Linked",
+                    Timestamp = createdAt.AddMinutes(-(i + 1) * 4),
+                    CustomerId = customers[mock.Customer],
+                    AssignedUserId = UserOrNull(mock.OwnerEmail)
+                });
+            }
+
+            context.Tickets.Add(ticket);
+        }
+
+        foreach (var mock in MockQueueAlerts)
+        {
+            context.Alerts.Add(new Alert
+            {
+                Title = mock.Title,
+                Severity = mock.Severity,
+                Score = mock.Score,
+                Source = mock.Source,
+                SourceDetail = mock.SourceDetail,
+                Status = mock.Status,
+                Timestamp = now.AddMinutes(-mock.MinutesAgo),
+                CustomerId = customers[mock.Customer],
+                AssignedUserId = UserOrNull(mock.AssignedEmail)
+            });
+        }
+
+        // Afgehandelde false positives over de afgelopen 14 dagen, zodat grafieken
+        // (dashboard, reports) spreiding in de tijd hebben zodra ze de API gebruiken.
+        string[] noise = ["Failed login burst", "Blocked outbound connection", "Macro document quarantined", "Geo-impossible travel sign-in"];
+        var customerNames = customers.Keys.Order().ToArray();
+        for (var day = 1; day <= 14; day++)
+        {
+            var perDay = 2 + day % 4;
+            for (var n = 0; n < perDay; n++)
+            {
+                var severity = n % 3 == 0 ? Severity.Medium : Severity.Low;
+                context.Alerts.Add(new Alert
+                {
+                    Title = noise[(day + n) % noise.Length],
+                    Severity = severity,
+                    Score = ScoreFor(severity) - n,
+                    Source = Sources[(day + n) % Sources.Length],
+                    SourceDetail = "historical",
+                    Status = "FalsePositive",
+                    Timestamp = now.AddDays(-day).AddHours(-(n * 3)),
+                    CustomerId = customers[customerNames[(day + n) % customerNames.Length]]
+                });
+            }
+        }
+
+        await context.SaveChangesAsync();
+        logger.LogInformation("Mock tickets en alerts aangemaakt.");
+    }
+
+    private static int ScoreFor(Severity severity) => severity switch
+    {
+        Severity.Critical => 95,
+        Severity.High => 80,
+        Severity.Medium => 55,
+        _ => 25
+    };
 }
