@@ -25,6 +25,8 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
     public DbSet<RetentionPolicy> RetentionPolicies => Set<RetentionPolicy>();
     public DbSet<TenantAccess> TenantAccesses => Set<TenantAccess>();
     public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
+    public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -59,6 +61,47 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 .WithMany(c => c.Users)
                 .HasForeignKey(u => u.CustomerId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Customer>(entity =>
+        {
+            entity.Property(c => c.Name)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(c => c.Sector).HasMaxLength(100);
+            entity.Property(c => c.SlaProfile).HasMaxLength(50);
+            entity.Property(c => c.DataResidency).HasMaxLength(50);
+            entity.Property(c => c.ContactName).HasMaxLength(100);
+            entity.Property(c => c.ContactEmail).HasMaxLength(254);
+
+            // Enums als tekst opslaan, net als User.Status.
+            // 30 tekens: "SharedRowLevelSecurity" is 22 lang, met wat ruimte.
+            entity.Property(c => c.DataIsolation)
+                .HasConversion<string>()
+                .HasMaxLength(30);
+
+            entity.Property(c => c.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+        });
+
+        modelBuilder.Entity<RetentionPolicy>(entity =>
+        {
+            entity.Property(r => r.DataType)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            // Eén beleid per soort data.
+            entity.HasIndex(r => r.DataType)
+                .IsUnique();
+
+            entity.Property(r => r.RetentionNote).HasMaxLength(100);
+            entity.Property(r => r.CountedFrom).HasMaxLength(100);
+
+            entity.Property(r => r.WhenExpired)
+                .HasConversion<string>()
+                .HasMaxLength(20);
         });
 
         modelBuilder.Entity<Role>(entity =>
@@ -106,6 +149,76 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
             entity.HasOne(t => t.Customer)
                 .WithMany(c => c.TenantAccesses)
                 .HasForeignKey(t => t.CustomerId);
+
+            entity.Property(t => t.AccessLevel)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+
+            // Tweede relatie naar Users. Restrict: SQL Server staat geen twee
+            // cascade-paden van Users naar TenantAccesses toe.
+            entity.HasOne(t => t.GrantedBy)
+                .WithMany()
+                .HasForeignKey(t => t.GrantedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AccessRequest>(entity =>
+        {
+            entity.Property(r => r.Reason)
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(r => r.DurationNote).HasMaxLength(100);
+
+            entity.Property(r => r.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+
+            // Aanvrager weg = aanvraag weg (Cascade). De andere twee relaties op Restrict,
+            // om meerdere cascade-paden naar AccessRequests te voorkomen.
+            entity.HasOne(r => r.User)
+                .WithMany()
+                .HasForeignKey(r => r.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(r => r.DecidedBy)
+                .WithMany()
+                .HasForeignKey(r => r.DecidedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.Customer)
+                .WithMany()
+                .HasForeignKey(r => r.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // De pagina toont alleen open aanvragen: daar filteren we het vaakst op.
+            entity.HasIndex(r => r.Status);
+        });
+
+        modelBuilder.Entity<AuditLog>(entity =>
+        {
+            entity.Property(a => a.UserName).HasMaxLength(100).IsRequired();
+            entity.Property(a => a.Action).HasMaxLength(100).IsRequired();
+            entity.Property(a => a.Target).HasMaxLength(200).IsRequired();
+            entity.Property(a => a.IpAddress).HasMaxLength(45).IsRequired();
+
+            entity.Property(a => a.Category)
+                .HasConversion<string>()
+                .HasMaxLength(30);
+
+            // SetNull: een audit-regel moet het verwijderen van een user of klant overleven.
+            entity.HasOne(a => a.User)
+                .WithMany()
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(a => a.Customer)
+                .WithMany()
+                .HasForeignKey(a => a.CustomerId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // De pagina sorteert en filtert altijd op tijd (nieuwste eerst, "Last 24 hours").
+            entity.HasIndex(a => a.OccurredAt);
         });
 
         // SLA-instellingen per klant: maximaal één rij per klant, met de klant als sleutel.
