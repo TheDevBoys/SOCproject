@@ -36,11 +36,8 @@ public class TenantService : ITenantService
             .AsNoTracking()
             .Where(ta => ta.UserId == userId)
             .OrderBy(ta => ta.Customer.Name)
-            .Select(ta => new CustomerDto
-            {
-                Id = ta.Customer.Id,
-                Name = ta.Customer.Name
-            })
+            .Select(ta => ta.Customer)
+            .Select(CustomerDto.Projection)
             .ToListAsync();
     }
 
