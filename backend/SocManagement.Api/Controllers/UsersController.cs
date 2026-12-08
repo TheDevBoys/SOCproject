@@ -105,8 +105,8 @@ public class UsersController : ControllerBase
         Guid id,
         [FromBody] UpdateUserDto request)
     {
-        if (!Permissions.IsSuperuser(User) &&
-            await IsSuperuserAsync(id))
+        // Only the account owner may edit a user with role.manage (reserved for Superusers).
+        if (CurrentUserId() != id && await IsSuperuserAsync(id))
         {
             return Forbid();
         }
@@ -205,7 +205,7 @@ public class UsersController : ControllerBase
             return BadRequest(new { message = "You cannot change the status of your own account." });
         }
 
-        if (!Permissions.IsSuperuser(User) && await IsSuperuserAsync(id))
+        if (await IsSuperuserAsync(id))
         {
             return Forbid();
         }

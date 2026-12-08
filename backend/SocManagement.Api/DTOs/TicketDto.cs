@@ -39,4 +39,10 @@ public class TicketDto
     // Laatste wijziging: de nieuwste regel uit de geschiedenis,
     // of de aanmaakdatum als er nog niets is gewijzigd.
     public DateTime LastUpdated { get; set; }
+
+    // Op welk niveau het ticket ligt (1, 2 of 3).
+    public int Tier { get; set; }
+
+    // Naam van wie het ticket heeft geëscaleerd, of null.
+    public string? EscalatedByName { get; set; }
 }

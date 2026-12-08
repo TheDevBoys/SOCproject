@@ -171,6 +171,36 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 Key = Auth.Permissions.Tickets.Create,
                 Name = "Create tickets",
                 Description = "Create tickets for existing customers and optionally assign them to an existing user."
+            },
+            new()
+            {
+                Key = Auth.Permissions.Tickets.Update,
+                Name = "Update tickets",
+                Description = "Change the status of a ticket and escalate it to the next tier."
+            },
+            new()
+            {
+                Key = Auth.Permissions.Tickets.Assign,
+                Name = "Assign tickets",
+                Description = "Assign a ticket to an analyst or remove the assignment."
+            },
+            new()
+            {
+                Key = Auth.Permissions.Alerts.Read,
+                Name = "View alerts",
+                Description = "View the alert queue and individual alert details."
+            },
+            new()
+            {
+                Key = Auth.Permissions.Alerts.Create,
+                Name = "Create alerts",
+                Description = "Submit new alerts, for example from security tooling."
+            },
+            new()
+            {
+                Key = Auth.Permissions.Alerts.Triage,
+                Name = "Triage alerts",
+                Description = "Assign alerts, promote them to a case, link them to an existing case or close them as false positive."
             }
         ];
 

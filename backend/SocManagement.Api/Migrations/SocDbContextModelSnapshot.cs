@@ -64,13 +64,23 @@ namespace SocManagement.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<Guid?>("AssignedUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Score")
                         .HasColumnType("int");
 
                     b.Property<int>("Severity")
                         .HasColumnType("int");
 
                     b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SourceDetail")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
@@ -89,6 +99,8 @@ namespace SocManagement.Api.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedUserId");
 
                     b.HasIndex("CustomerId");
 
@@ -237,6 +249,41 @@ namespace SocManagement.Api.Migrations
                             Description = "Create tickets for existing customers and optionally assign them to an existing user.",
                             IsAssignable = true,
                             Name = "Create tickets"
+                        },
+                        new
+                        {
+                            Key = "ticket.update",
+                            Description = "Change the status of a ticket and escalate it to the next tier.",
+                            IsAssignable = true,
+                            Name = "Update tickets"
+                        },
+                        new
+                        {
+                            Key = "ticket.assign",
+                            Description = "Assign a ticket to an analyst or remove the assignment.",
+                            IsAssignable = true,
+                            Name = "Assign tickets"
+                        },
+                        new
+                        {
+                            Key = "alert.read",
+                            Description = "View the alert queue and individual alert details.",
+                            IsAssignable = true,
+                            Name = "View alerts"
+                        },
+                        new
+                        {
+                            Key = "alert.create",
+                            Description = "Submit new alerts, for example from security tooling.",
+                            IsAssignable = true,
+                            Name = "Create alerts"
+                        },
+                        new
+                        {
+                            Key = "alert.triage",
+                            Description = "Assign alerts, promote them to a case, link them to an existing case or close them as false positive.",
+                            IsAssignable = true,
+                            Name = "Triage alerts"
                         });
                 });
 
@@ -345,6 +392,9 @@ namespace SocManagement.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<Guid?>("EscalatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Priority")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -359,6 +409,9 @@ namespace SocManagement.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("Tier")
+                        .HasColumnType("int");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -368,6 +421,8 @@ namespace SocManagement.Api.Migrations
                     b.HasIndex("AssignedUserId");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("EscalatedByUserId");
 
                     b.HasIndex("RetentionPolicyId");
 
@@ -535,6 +590,10 @@ namespace SocManagement.Api.Migrations
 
             modelBuilder.Entity("SocManagement.Api.Models.Alert", b =>
                 {
+                    b.HasOne("SocManagement.Api.Models.User", "AssignedUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedUserId");
+
                     b.HasOne("SocManagement.Api.Models.Customer", "Customer")
                         .WithMany("Alerts")
                         .HasForeignKey("CustomerId")
@@ -544,6 +603,8 @@ namespace SocManagement.Api.Migrations
                     b.HasOne("SocManagement.Api.Models.Ticket", "Ticket")
                         .WithMany("Alerts")
                         .HasForeignKey("TicketId");
+
+                    b.Navigation("AssignedUser");
 
                     b.Navigation("Customer");
 
@@ -611,6 +672,10 @@ namespace SocManagement.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("SocManagement.Api.Models.User", "EscalatedBy")
+                        .WithMany()
+                        .HasForeignKey("EscalatedByUserId");
+
                     b.HasOne("SocManagement.Api.Models.RetentionPolicy", "RetentionPolicy")
                         .WithMany("Tickets")
                         .HasForeignKey("RetentionPolicyId");
@@ -618,6 +683,8 @@ namespace SocManagement.Api.Migrations
                     b.Navigation("AssignedUser");
 
                     b.Navigation("Customer");
+
+                    b.Navigation("EscalatedBy");
 
                     b.Navigation("RetentionPolicy");
                 });
