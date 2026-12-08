@@ -40,6 +40,64 @@ public static class DevDataSeeder
         // Tickets en alerts verwijzen naar klanten én users, dus pas na de users.
         await SeedTicketsAndAlertsAsync(context, logger);
         await SeedHistoricalAlertsAsync(context, logger);
+        await SeedAuditLogAsync(context, logger);
+    }
+
+    // Uit de AuditLogs-array in frontend/app/(protected)/audit-log/page.tsx, plus twee regels
+    // die horen bij de afgehandelde mock-access-requests. Customer null = actie zonder klant.
+    private static readonly (int MinutesAgo, string Email, AuditCategory Category, string Action,
+        string Target, string? Customer, string Ip)[] MockAuditLog =
+    [
+        (15, "k.hendriks@soc.example", AuditCategory.UserManagement, "User role updated", "User M. Jansen", null, "192.168.1.10"),
+        (28, "r.visser@soc.example", AuditCategory.Evidence, "Evidence downloaded", "Case-123", "Bank Alpha", "192.168.1.24"),
+        (42, "m.jansen@soc.example", AuditCategory.Case, "Created a new case", "Case-124", "Retail Epsilon", "192.168.1.15"),
+        (55, "l.smit@soc.example", AuditCategory.Case, "Case escalated", "Case-122", "Care Beta", "192.168.1.31"),
+        (68, "s.bakker@soc.example", AuditCategory.Alert, "Alert closed as false positive", "Alert-458", "Logistics Delta", "192.168.1.18"),
+        (80, "k.hendriks@soc.example", AuditCategory.CustomerAccess, "Customer access granted", "Bank Alpha / R. Visser", "Bank Alpha", "192.168.1.10"),
+        (92, "a.mulder@soc.example", AuditCategory.Report, "Report viewed", "Care Beta / Monthly report", "Care Beta", "192.168.1.42"),
+        (105, "r.visser@soc.example", AuditCategory.Case, "Case closed", "Case-119", "Municipality Gamma", "192.168.1.24"),
+        (118, "k.hendriks@soc.example", AuditCategory.UserManagement, "User invited", "User N. Prins", null, "192.168.1.10"),
+        (130, "l.smit@soc.example", AuditCategory.AuditLog, "Audit log viewed", "Audit log", null, "192.168.1.31"),
+        (145, "m.jansen@soc.example", AuditCategory.Authentication, "Sign-in succeeded", "User M. Jansen", null, "192.168.1.15"),
+        (147, "m.jansen@soc.example", AuditCategory.Authentication, "Two-factor verification failed", "User M. Jansen", null, "192.168.1.15"),
+        // Zelfde tijdstip als DecidedAt in MockAccessRequests (72 en 120 uur geleden, + 30 min).
+        (72 * 60 - 30, "k.hendriks@soc.example", AuditCategory.CustomerAccess, "Access request rejected", "Logistics Delta / M. Jansen", "Logistics Delta", "192.168.1.10"),
+        (120 * 60 - 30, "k.hendriks@soc.example", AuditCategory.CustomerAccess, "Access request approved", "Insurer Theta / A. Mulder", "Insurer Theta", "192.168.1.10"),
+    ];
+
+    private static async Task SeedAuditLogAsync(SocDbContext context, ILogger logger)
+    {
+        // Blok-guard, net als bij de tickets: staat de eerste mock-regel er al, dan sla je alles over.
+        var first = MockAuditLog[0];
+        if (await context.AuditLogs.AnyAsync(a => a.Action == first.Action && a.Target == first.Target))
+        {
+            logger.LogInformation("Mock audit log bestaat al; overgeslagen.");
+            return;
+        }
+
+        var emails = MockAuditLog.Select(a => a.Email).Distinct().ToList();
+        var users = await context.Users
+            .Where(u => emails.Contains(u.Email))
+            .ToDictionaryAsync(u => u.Email);
+        var customers = await context.Customers.ToDictionaryAsync(c => c.Name, c => c.Id);
+
+        foreach (var (minutesAgo, email, category, action, target, customer, ip) in MockAuditLog)
+        {
+            var user = users[email];
+            context.AuditLogs.Add(new AuditLog
+            {
+                OccurredAt = DateTime.UtcNow.AddMinutes(-minutesAgo),
+                UserId = user.Id,
+                UserName = user.Name,
+                Category = category,
+                Action = action,
+                Target = target,
+                CustomerId = customer == null ? null : customers[customer],
+                IpAddress = ip
+            });
+        }
+
+        await context.SaveChangesAsync();
     }
 
     // Uit de policies-array in frontend/app/(protected)/retention-policy/page.tsx.
