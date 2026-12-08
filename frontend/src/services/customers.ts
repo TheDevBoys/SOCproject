@@ -1,11 +1,13 @@
-import { apiFetch } from './api'
+import type { CustomerSummary } from '../types/customer'
 
-// What the backend has for a customer today (DTOs/CustomerDto.cs).
-export type CustomerSummary = {
-  id: number
-  name: string
-}
+export async function getCustomers(): Promise<CustomerSummary[]> {
+  const response = await fetch('/api/customers', {
+    credentials: 'include',
+  })
 
-export function getCustomers() {
-  return apiFetch<CustomerSummary[]>('/customers')
+  if (!response.ok) {
+    throw new Error('Failed to fetch customers')
+  }
+
+  return response.json()
 }
