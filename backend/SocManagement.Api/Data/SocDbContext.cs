@@ -82,6 +82,24 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 .HasMaxLength(20);
         });
 
+        modelBuilder.Entity<RetentionPolicy>(entity =>
+        {
+            entity.Property(r => r.DataType)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            // Eén beleid per soort data.
+            entity.HasIndex(r => r.DataType)
+                .IsUnique();
+
+            entity.Property(r => r.RetentionNote).HasMaxLength(100);
+            entity.Property(r => r.CountedFrom).HasMaxLength(100);
+
+            entity.Property(r => r.WhenExpired)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+        });
+
         modelBuilder.Entity<Role>(entity =>
         {
             entity.Property(role => role.Id).HasDefaultValueSql("NEWSEQUENTIALID()");
