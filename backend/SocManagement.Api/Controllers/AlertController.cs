@@ -32,7 +32,7 @@ public class AlertController : ControllerBase
     // Sorteert zoals een alert queue: hoogste score bovenaan.
     [HttpGet]
     [Authorize(Policy = Permissions.Alerts.Read)]
-    public async Task<ActionResult<List<AlertDto>>> GetAlerts()
+    public async Task<ActionResult<AlertPageDto>> GetAlerts([FromQuery] AlertFilterDto filter)
     {
         // Welke klanten mag deze gebruiker zien? (null = alle)
         var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
@@ -44,14 +44,91 @@ public class AlertController : ControllerBase
             query = query.Where(a => allowed.Contains(a.CustomerId));
         }
 
+        if (filter.CustomerId.HasValue)
+        {
+            query = query.Where(a => a.CustomerId == filter.CustomerId.Value);
+        }
+
+        if (filter.Severity.HasValue)
+        {
+            query = query.Where(a => a.Severity == filter.Severity.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Source))
+        {
+            query = query.Where(a => a.Source == filter.Source);
+        }
+
+        if (filter.Status == "open")
+        {
+            query = query.Where(a => a.Status == "New" || a.Status == "In triage");
+        }
+        else if (!string.IsNullOrWhiteSpace(filter.Status))
+        {
+            query = query.Where(a => a.Status == filter.Status);
+        }
+
+        if (filter.From.HasValue)
+        {
+            query = query.Where(a => a.Timestamp >= filter.From.Value);
+        }
+
+        if (filter.To.HasValue)
+        {
+            query = query.Where(a => a.Timestamp <= filter.To.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var search = filter.Search.Trim();
+            // int.TryParse kijkt of de zoektekst een getal is, zodat je ook op alert id kunt zoeken
+            var isNumber = int.TryParse(search, out var searchId);
+
+            query = query.Where(a =>
+                a.Title.Contains(search) ||
+                a.SourceDetail.Contains(search) ||
+                (isNumber && a.Id == searchId));
+        }
+
+        var totalCount = await query.CountAsync();
+
+        // Math.Clamp houdt een getal tussen een minimum en maximum, dus nooit meer dan 50 per pagina
+        var pageSize = Math.Clamp(filter.PageSize, 1, 50);
+        var page = Math.Max(filter.Page, 1);
+
+        if (filter.Sort == "received")
+        {
+            query = query.OrderByDescending(a => a.Timestamp);
+        }
+        else if (filter.Sort == "sla")
+        {
+            query = query.OrderBy(a =>
+                a.Severity == Severity.Critical ? a.Timestamp.AddHours(1) :
+                a.Severity == Severity.High ? a.Timestamp.AddHours(4) :
+                a.Severity == Severity.Medium ? a.Timestamp.AddHours(8) :
+                a.Timestamp.AddHours(24));
+        }
+        else
+        {
+            query = query
+                .OrderByDescending(a => a.Score)
+                .ThenByDescending(a => a.Timestamp);
+        }
+
+        // Skip slaat de alerts van de vorige pagina's over en Take pakt alleen de alerts van deze pagina
         var alerts = await query
-            // Hoogste score bovenaan; bij gelijke score de nieuwste eerst.
-            .OrderByDescending(a => a.Score)
-            .ThenByDescending(a => a.Timestamp)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(ToDto)
             .ToListAsync();
-        
-        return Ok(alerts);
+
+        return Ok(new AlertPageDto
+        {
+            Items = alerts,
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        });
     }
      // GET api/alerts/{id}
     // Haal een alert op met dit id.
