@@ -324,6 +324,7 @@ export default function CaseDetailPage() {
             )}
             {canUpdate && otherStatuses.length > 0 && (
               <DropDown
+                className={styles.statusSelect}
                 aria-label={`Change status of ${caseReference(ticket.id)}`}
                 value=""
                 loading={busy}

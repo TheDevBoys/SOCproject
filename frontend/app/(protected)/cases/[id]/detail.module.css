@@ -3,10 +3,9 @@
 /* ===== Header ===== */
 
 .header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: 20px;
   padding: 20px;
   border: 1px solid #d7dee8;
@@ -21,7 +20,6 @@
 }
 
 .headerMain {
-  flex: 1;
   min-width: 0;
 }
 
@@ -38,6 +36,15 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+
+  & button {
+    white-space: nowrap;
+  }
+}
+
+/* Same height as the buttons next to it. */
+.statusSelect {
+  min-height: 40px;
 }
 
 .hint {
@@ -49,7 +56,7 @@
 /* ===== SLA countdown ===== */
 
 .sla {
-  min-width: 180px;
+  min-width: 200px;
   text-align: right;
 }
 
@@ -69,6 +76,7 @@
   font-weight: 700;
 
   & span {
+    display: inline-block;
     margin-left: 8px;
     color: #647184;
     font-size: 12px;
@@ -99,9 +107,10 @@
 
 .tabs {
   display: flex;
-  flex-wrap: wrap;
   gap: 4px;
+  overflow-x: auto;
   border-bottom: 1px solid #d7dee8;
+  scrollbar-width: thin;
 
   & button {
     padding: 10px 12px;
@@ -110,6 +119,7 @@
     background: none;
     color: #334155;
     font-size: 13px;
+    white-space: nowrap;
     cursor: pointer;
   }
 }
@@ -152,6 +162,7 @@
 
 .count {
   margin-left: auto;
+  white-space: nowrap;
   font-family: Consolas, 'Courier New', monospace;
   font-size: 13px;
 }
@@ -209,6 +220,14 @@
     height: 100%;
     background: #1d6b3d;
   }
+}
+
+/* The rows below look at the width of their card (container query),
+   so they also stack when the card is narrow on a wide screen. */
+.taskList,
+.alertList,
+.timeline {
+  container-type: inline-size;
 }
 
 .taskList {
@@ -395,5 +414,73 @@
     padding: 10px 16px;
     border-bottom: 1px solid #eef2f7;
     font-size: 13px;
+  }
+}
+/* ===== Smaller screens ===== */
+
+/* Tablet: the SLA box moves under the title and actions. */
+@media (max-width: 1100px) {
+  .header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sla {
+    min-width: 0;
+    padding-top: 16px;
+    border-top: 1px solid #eef2f7;
+    text-align: left;
+  }
+}
+
+/* Phone: less padding, full-width actions and stacked rows. */
+@media (max-width: 640px) {
+  .header {
+    padding: 16px;
+
+    & h1 {
+      font-size: 18px;
+    }
+  }
+
+  .actions > * {
+    flex: 1 1 140px;
+  }
+
+  .actions button,
+  .statusSelect {
+    width: 100%;
+  }
+
+  .chatOptions {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
+/* Narrow card: owner and time go under the task title. */
+@container (max-width: 560px) {
+  .taskList li {
+    grid-template-columns: 20px minmax(0, 1fr);
+    row-gap: 2px;
+
+    & span:nth-of-type(2),
+    & span:nth-of-type(3) {
+      grid-column: 2;
+      color: #647184;
+      font-size: 12px;
+    }
+  }
+
+  .alertList li {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    & > span:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .timeline li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
 }
