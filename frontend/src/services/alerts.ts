@@ -1,3 +1,4 @@
+import { apiFetch } from './api'
 import type { Alert, AlertFilters, AlertPage } from '../types/alert'
 
 export async function getAlerts(filters: AlertFilters): Promise<AlertPage> {
@@ -50,4 +51,10 @@ export function linkAlert(id: number, ticketId: number) {
 
 export function closeAlertAsFalsePositive(id: number) {
   return changeAlert(`${id}/false-positive`, 'PATCH')
+}
+
+// The alerts linked to one case, for the case detail page.
+export async function getAlertsForTicket(ticketId: number): Promise<Alert[]> {
+  const page = await apiFetch<AlertPage>(`/alerts?ticketId=${ticketId}&pageSize=50`)
+  return page.items
 }
