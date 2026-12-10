@@ -1,12 +1,12 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import Button from '../../../src/components/ui/Button'
-import { deleteUser, setUserStatus, updateUser } from '../../../src/services/users'
-import type { User } from '../../../src/types/user'
+import Button from '../../../../src/components/ui/Button'
+import { deleteUser, setUserStatus, updateUser } from '../../../../src/services/users'
+import type { User } from '../../../../src/types/user'
 
 import UserDialog from './UserDialog'
-import styles from './page.module.css'
+import styles from '../page.module.css'
 
 export default function UserActionDialog({ user, action, onCancel, onSaved }: {
   user: User

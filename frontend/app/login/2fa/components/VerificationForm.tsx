@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import Button from '../ui/Button'
-import AuthCard from './AuthCard'
-import CodeInput, { CODE_LENGTH, emptyCode } from './CodeInput'
-import FormError from './FormError'
+import Button from '../../../../src/components/ui/Button'
+import AuthCard from '../../../../src/components/auth/AuthCard'
+import CodeInput, { CODE_LENGTH, emptyCode } from '../../components/CodeInput'
+import FormError from '../../../../src/components/auth/FormError'
 import styles from './VerificationForm.module.css'
-import { getMfaSetup, verifyMfa } from '../../services/auth'
+import { getMfaSetup, verifyMfa } from '../../../../src/services/auth'
 
 export default function VerificationForm() {
   const router = useRouter()

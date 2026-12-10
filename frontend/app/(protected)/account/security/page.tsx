@@ -1,6 +1,6 @@
 import Button from '../../../../src/components/ui/Button'
 import Card from '../../../../src/components/ui/Card'
-import ChangePasswordForm from '../../../../src/components/auth/ChangePasswordForm'
+import ChangePasswordForm from './components/ChangePasswordForm'
 import styles from './page.module.css'
 
 export const metadata = {

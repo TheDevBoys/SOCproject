@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import Card from '../ui/Card'
+import Card from '../../../../src/components/ui/Card'
 import styles from './CaseTable.module.css'
 
 const cases = [

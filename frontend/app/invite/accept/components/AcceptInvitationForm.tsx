@@ -3,13 +3,13 @@
 import { useEffect, useState, type SubmitEvent } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import TextField from '../ui/TextField'
-import Button from '../ui/Button'
-import AuthCard from './AuthCard'
-import FormError from './FormError'
+import TextField from '../../../../src/components/ui/TextField'
+import Button from '../../../../src/components/ui/Button'
+import AuthCard from '../../../../src/components/auth/AuthCard'
+import FormError from '../../../../src/components/auth/FormError'
 import styles from './AcceptInvitationForm.module.css'
-import { acceptInvitation, validateInvitation } from '../../services/invitation'
-import type { ValidateInvitationResponse } from '../../types/invitation'
+import { acceptInvitation, validateInvitation } from '../../../../src/services/invitation'
+import type { ValidateInvitationResponse } from '../../../../src/types/invitation'
 
 const MIN_PASSWORD_LENGTH = 12
 

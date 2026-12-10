@@ -1,5 +1,5 @@
 import AuthLayout from '../../../src/components/auth/AuthLayout'
-import VerificationForm from '../../../src/components/auth/VerificationForm'
+import VerificationForm from './components/VerificationForm'
 import styles from '../../../src/components/auth/AuthLayout.module.css'
 
 export const metadata = {
