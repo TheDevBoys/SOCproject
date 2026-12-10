@@ -13,6 +13,9 @@ const paths = {
   user: 'M20 21v-2a8 8 0 0 0-16 0v2 M16 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   collapse: 'M11 5l-7 7 7 7 M20 5l-7 7 7 7',
   plus: 'M12 5v14 M5 12h14',
+  monitor: 'M3 4h18v12H3z M8 20h8 M12 16v4',
+  phone: 'M7 2h10v20H7z M11 18h2',
+  tablet: 'M4 3h16v18H4z M11 17h2',
 }
 
 export type IconName = keyof typeof paths

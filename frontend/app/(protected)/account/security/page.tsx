@@ -2,16 +2,11 @@ import Button from '../../../../src/components/ui/Button'
 import Card from '../../../../src/components/ui/Card'
 import ChangePasswordForm from './components/ChangePasswordForm'
 import styles from './page.module.css'
+import ActiveSessions from './components/ActiveSessions'
 
 export const metadata = {
   title: 'Security | DevBoys',
 }
-
-const sessions = [
-  { device: 'Windows, Chrome', location: 'Netherlands', lastActive: 'now (this session)', current: true },
-  { device: 'Windows, Edge', location: 'Netherlands', lastActive: 'yesterday 17:52', current: false },
-  { device: 'Android, app', location: 'Netherlands', lastActive: '03-10 21:14', current: false },
-]
 
 export default function SecurityPage() {
   return (
@@ -30,30 +25,7 @@ export default function SecurityPage() {
           </div>
           <p className={styles.note}>Two-factor authentication cannot be turned off. If you lose your phone, a superuser helps you link a new one.</p>
         </Card>
-        <Card title="Active sessions" titleId="sessions-title" flush>
-          <div className={styles.tableScroll} role="region" aria-label="Active sessions table" tabIndex={0}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Device</th>
-                  <th scope="col">Location</th>
-                  <th scope="col">Last active</th>
-                  <th scope="col"><span className={styles.visuallyHidden}>Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {sessions.map(session => (
-                  <tr key={session.device}>
-                    <td>{session.device}</td>
-                    <td>{session.location}</td>
-                    <td>{session.lastActive}</td>
-                    <td>{!session.current && <button type="button" className={styles.signOut} aria-disabled="true" aria-label={`Sign out ${session.device}`}>Sign out</button>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <ActiveSessions />
       </div>
     </div>
   )
