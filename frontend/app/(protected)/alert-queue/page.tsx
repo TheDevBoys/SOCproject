@@ -1,36 +1,22 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useTopbarTitle } from '../../../src/components/layout/PageTopbar'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import SearchField from '../../../src/components/ui/SearchField'
 import DropDown from '../../../src/components/ui/DropDown'
 import styles from './page.module.css'
+import { getAlerts } from '../../../src/services/alerts'
+import { getCustomers } from '../../../src/services/customers'
+import type { Alert, AlertFilters, AlertSeverity, AlertStatus } from '../../../src/types/alert'
+import type { CustomerSummary } from '../../../src/types/customer'
 
 /* =========================
    Types
 ========================= */
 
-type Severity = 'Critical' | 'High' | 'Medium' | 'Low'
-type Source = 'SIEM' | 'EDR' | 'NDR'
-type Status = 'New' | 'In triage'
 type Verdict = 'malicious' | 'internal' | 'suspicious'
-
-type Alert = {
-  id: string
-  severity: Severity
-  score: number
-  title: string
-  source: Source
-  sourceDetail: string
-  customer: string
-  receivedTime: string
-  receivedMinutesAgo: number
-  slaRemaining: string // HH:MM:SS
-  assigned: string | null
-  status: Status
-}
 
 type Observable = {
   type: string
@@ -53,27 +39,8 @@ type AlertDetail = {
    Sample data (replace with API data later)
 ========================= */
 
-// TODO: the total comes from the API once the frontend is connected to the backend.
-const totalOpenAlerts = 12480
-
-const alerts: Alert[] = [
-  { id: 'ALR-884213', severity: 'Critical', score: 98, title: 'Ransomware behaviour: mass file encryption', source: 'EDR', sourceDetail: 'BA-WKS-0412', customer: 'Bank Alpha', receivedTime: '09:41', receivedMinutesAgo: 41, slaRemaining: '00:18:42', assigned: 'M. Jansen', status: 'In triage' },
-  { id: 'ALR-884219', severity: 'Critical', score: 96, title: 'Outbound traffic to known C2 domain', source: 'NDR', sourceDetail: 'sensor ZB-NDR-02', customer: 'Care Beta', receivedTime: '09:48', receivedMinutesAgo: 34, slaRemaining: '00:26:10', assigned: null, status: 'New' },
-  { id: 'ALR-884102', severity: 'High', score: 84, title: 'Brute-force attempts on VPN gateway (412×)', source: 'SIEM', sourceDetail: 'vpn-gw-01', customer: 'Municipality Gamma', receivedTime: '07:10', receivedMinutesAgo: 3 * 60 + 12, slaRemaining: '00:48:05', assigned: 'S. Bakker', status: 'In triage' },
-  { id: 'ALR-884117', severity: 'High', score: 79, title: 'Suspicious PowerShell run with encoded command', source: 'EDR', sourceDetail: 'BA-SRV-0120', customer: 'Bank Alpha', receivedTime: '07:35', receivedMinutesAgo: 2 * 60 + 47, slaRemaining: '01:12:33', assigned: null, status: 'New' },
-  { id: 'ALR-884031', severity: 'Medium', score: 61, title: 'Phishing email reported by user', source: 'SIEM', sourceDetail: 'mailgateway', customer: 'Retail Epsilon', receivedTime: '04:27', receivedMinutesAgo: 5 * 60 + 55, slaRemaining: '02:05:19', assigned: null, status: 'New' },
-  { id: 'ALR-884064', severity: 'Medium', score: 52, title: 'Unknown device on internal network segment', source: 'NDR', sourceDetail: 'sensor LD-NDR-01', customer: 'Logistics Delta', receivedTime: '06:02', receivedMinutesAgo: 4 * 60 + 20, slaRemaining: '03:40:00', assigned: null, status: 'New' },
-  { id: 'ALR-884071', severity: 'Medium', score: 49, title: 'Repeated MFA denials for one account', source: 'SIEM', sourceDetail: 'IdP-logs', customer: 'Energy Zeta', receivedTime: '06:20', receivedMinutesAgo: 4 * 60 + 2, slaRemaining: '03:58:12', assigned: 'M. Jansen', status: 'In triage' },
-  { id: 'ALR-883912', severity: 'Low', score: 30, title: 'Potentially unwanted program blocked', source: 'EDR', sourceDetail: 'OE-LAP-0388', customer: 'Education Eta', receivedTime: 'yesterday 17:44', receivedMinutesAgo: 16 * 60 + 38, slaRemaining: '07:21:44', assigned: null, status: 'New' },
-  { id: 'ALR-884155', severity: 'Low', score: 14, title: 'Outdated TLS version on web server', source: 'SIEM', sourceDetail: 'web-prod-03', customer: 'Insurer Theta', receivedTime: '08:32', receivedMinutesAgo: 1 * 60 + 50, slaRemaining: '22:10:30', assigned: null, status: 'New' },
-  { id: 'ALR-884201', severity: 'Low', score: 11, title: 'Port scan from external IP, low volume', source: 'NDR', sourceDetail: 'sensor GG-NDR-01', customer: 'Municipality Gamma', receivedTime: '09:24', receivedMinutesAgo: 58, slaRemaining: '23:02:09', assigned: null, status: 'New' },
-]
-
-const customers = Array.from(new Set(alerts.map(alert => alert.customer))).sort()
-
-// Only ALR-884213 has full sample details for now.
 const alertDetails: Record<string, AlertDetail> = {
-  'ALR-884213': {
+  'Ransomware behaviour: mass file encryption': {
     summary: [
       { label: 'Title', value: 'Ransomware behaviour: mass file encryption' },
       { label: 'Time', value: '2026-10-06 09:41:12 (UTC+2)', mono: true },
@@ -130,20 +97,70 @@ const verdictLabels: Record<Verdict, string> = {
   suspicious: 'Suspicious',
 }
 
-const severityClass: Record<Severity, string> = {
+const severityClass: Record<AlertSeverity, string> = {
   Critical: styles.critical,
   High: styles.high,
   Medium: styles.medium,
   Low: styles.low,
 }
 
-const statusClass: Record<Status, string> = {
+const statusClass: Record<AlertStatus, string> = {
   New: styles.new,
   'In triage': styles.triage,
+  Promoted: styles.low,
+  Linked: styles.low,
+  FalsePositive: styles.new,
 }
 
-// SLA under one hour is shown as urgent
-const isSlaUrgent = (sla: string) => Number(sla.slice(0, 2)) < 1
+const statusLabels: Record<AlertStatus, string> = {
+  New: 'New',
+  'In triage': 'In triage',
+  Promoted: 'Promoted to case',
+  Linked: 'Linked to case',
+  FalsePositive: 'False positive',
+}
+
+const slaHours: Record<AlertSeverity, number> = {
+  Critical: 1,
+  High: 4,
+  Medium: 8,
+  Low: 24,
+}
+
+const defaultFilters: AlertFilters = {
+  customerId: 'all',
+  severity: 'all',
+  source: 'all',
+  status: 'open',
+  search: '',
+  sort: 'priority',
+  page: 1,
+}
+
+const alertCode = (id: number) => `ALR-${id}`
+
+const toDate = (timestamp: string) => new Date(timestamp.endsWith('Z') ? timestamp : `${timestamp}Z`)
+
+const minutesAgo = (timestamp: string, now: number) =>
+  Math.max(0, Math.floor((now - toDate(timestamp).getTime()) / 60000))
+
+const formatTime = (timestamp: string) =>
+  toDate(timestamp).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
+
+const isOpen = (alert: Alert) => alert.status === 'New' || alert.status === 'In triage'
+
+const slaSecondsLeft = (alert: Alert, now: number) => {
+  const deadline = toDate(alert.timestamp).getTime() + slaHours[alert.severity] * 3600000
+  return Math.max(0, Math.floor((deadline - now) / 1000))
+}
+
+// 4342 -> "01:12:22"
+const formatSla = (seconds: number) => {
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const rest = seconds % 60
+  return [hours, minutes, rest].map(part => String(part).padStart(2, '0')).join(':')
+}
 
 // 192 -> "3 h 12 min ago"
 const formatAgo = (minutes: number) => {
@@ -157,17 +174,23 @@ const formatAgo = (minutes: number) => {
 ========================= */
 
 export default function AlertQueuePage() {
-  const [openAlertId, setOpenAlertId] = useState<string | null>(null)
+  const [openAlert, setOpenAlert] = useState<Alert | null>(null)
+  const [filters, setFilters] = useState<AlertFilters>(defaultFilters)
+  const [now, setNow] = useState(Date.now())
 
-  const openAlert = alerts.find(alert => alert.id === openAlertId)
-  useTopbarTitle(openAlert ? `Alert queue / ${openAlert.id}` : null)
+  useTopbarTitle(openAlert ? `Alert queue / ${alertCode(openAlert.id)}` : null)
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
 
   return (
     <main className={styles.main}>
       {openAlert ? (
-        <AlertDetailView alert={openAlert} onBack={() => setOpenAlertId(null)} />
+        <AlertDetailView alert={openAlert} now={now} onBack={() => setOpenAlert(null)} />
       ) : (
-        <AlertListView onOpen={setOpenAlertId} />
+        <AlertListView filters={filters} setFilters={setFilters} now={now} onOpen={setOpenAlert} />
       )}
     </main>
   )
@@ -177,35 +200,58 @@ export default function AlertQueuePage() {
    Screen 1: alert list
 ========================= */
 
-function AlertListView({ onOpen }: { onOpen: (id: string) => void }) {
-  const [search, setSearch] = useState('')
-  const [customer, setCustomer] = useState('all')
-  const [severity, setSeverity] = useState('all')
-  const [source, setSource] = useState('all')
-  const [status, setStatus] = useState('open')
-  const [sort, setSort] = useState('priority')
-  const [selected, setSelected] = useState<string[]>([])
+type AlertListViewProps = {
+  filters: AlertFilters
+  setFilters: (filters: AlertFilters) => void
+  now: number
+  onOpen: (alert: Alert) => void
+}
 
-  const query = search.trim().toLowerCase()
+function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps) {
+  const [alerts, setAlerts] = useState<Alert[]>([])
+  const [totalCount, setTotalCount] = useState(0)
+  const [pageSize, setPageSize] = useState(50)
+  const [customers, setCustomers] = useState<CustomerSummary[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [lastUpdate, setLastUpdate] = useState('')
+  const [selected, setSelected] = useState<number[]>([])
 
-  const visibleAlerts = alerts
-    .filter(alert =>
-      !query ||
-      alert.title.toLowerCase().includes(query) ||
-      alert.id.toLowerCase().includes(query) ||
-      alert.sourceDetail.toLowerCase().includes(query),
-    )
-    .filter(alert => customer === 'all' || alert.customer === customer)
-    .filter(alert => severity === 'all' || alert.severity === severity)
-    .filter(alert => source === 'all' || alert.source === source)
-    .filter(alert => status === 'open' || alert.status === status)
-    .sort((a, b) => {
-      if (sort === 'sla') return a.slaRemaining.localeCompare(b.slaRemaining)
-      if (sort === 'received') return a.receivedMinutesAgo - b.receivedMinutesAgo
-      return b.score - a.score
-    })
+  useEffect(() => {
+    getCustomers()
+      .then(setCustomers)
+      .catch(() => setCustomers([]))
+  }, [])
 
-  const toggleSelected = (id: string) => {
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      try {
+        const result = await getAlerts({ ...filters, search: filters.search.trim() })
+        setAlerts(result.items)
+        setTotalCount(result.totalCount)
+        setPageSize(result.pageSize)
+        setLastUpdate(new Date().toLocaleTimeString('nl-NL'))
+        setSelected([])
+        setError('')
+      } catch {
+        setError('Could not load alerts. Try again later.')
+      } finally {
+        setLoading(false)
+      }
+    }, 300)
+
+    return () => clearTimeout(timer)
+  }, [filters])
+
+  const changeFilter = (key: Exclude<keyof AlertFilters, 'page'>, value: string) => {
+    setFilters({ ...filters, [key]: value, page: 1 })
+  }
+
+  const firstShown = totalCount === 0 ? 0 : (filters.page - 1) * pageSize + 1
+  const lastShown = (filters.page - 1) * pageSize + alerts.length
+  const hasNextPage = filters.page * pageSize < totalCount
+
+  const toggleSelected = (id: number) => {
     setSelected(current =>
       current.includes(id) ? current.filter(item => item !== id) : [...current, id],
     )
@@ -217,14 +263,13 @@ function AlertListView({ onOpen }: { onOpen: (id: string) => void }) {
         <div>
           <h1>Alert queue</h1>
           <p>
-            {totalOpenAlerts.toLocaleString('en-US')} open alerts, sorted by priority: severity and remaining SLA
-            time set the order, not arrival time.
+            {totalCount.toLocaleString('en-US')} {filters.status === 'open' ? 'open alerts' : 'alerts'}, sorted by
+            priority: severity and remaining SLA time set the order, not arrival time.
           </p>
         </div>
-        {/* TODO: show the real time of the last update once alerts are loaded from the backend */}
         <span className={styles.live}>
           <span className={styles.liveDot} aria-hidden="true" />
-          Live, last update 10:22:04
+          {lastUpdate ? `Live, last update ${lastUpdate}` : 'Loading'}
         </span>
       </div>
 
@@ -233,35 +278,38 @@ function AlertListView({ onOpen }: { onOpen: (id: string) => void }) {
           id="alert-search"
           label="Search"
           placeholder="IP, hash, domain or title"
-          value={search}
-          onChange={event => setSearch(event.target.value)}
+          value={filters.search}
+          onChange={event => changeFilter('search', event.target.value)}
           containerClassName={styles.searchFilter}
         />
-        <DropDown id="alert-customer" label="Customer" value={customer} onChange={event => setCustomer(event.target.value)}>
+        <DropDown id="alert-customer" label="Customer" value={filters.customerId} onChange={event => changeFilter('customerId', event.target.value)}>
           <option value="all">All assigned ({customers.length})</option>
-          {customers.map(name => (
-            <option key={name} value={name}>{name}</option>
+          {customers.map(customer => (
+            <option key={customer.id} value={customer.id}>{customer.name}</option>
           ))}
         </DropDown>
-        <DropDown id="alert-severity" label="Severity" value={severity} onChange={event => setSeverity(event.target.value)}>
+        <DropDown id="alert-severity" label="Severity" value={filters.severity} onChange={event => changeFilter('severity', event.target.value)}>
           <option value="all">All</option>
           <option value="Critical">Critical</option>
           <option value="High">High</option>
           <option value="Medium">Medium</option>
           <option value="Low">Low</option>
         </DropDown>
-        <DropDown id="alert-source" label="Source" value={source} onChange={event => setSource(event.target.value)}>
+        <DropDown id="alert-source" label="Source" value={filters.source} onChange={event => changeFilter('source', event.target.value)}>
           <option value="all">SIEM, EDR, NDR</option>
           <option value="SIEM">SIEM</option>
           <option value="EDR">EDR</option>
           <option value="NDR">NDR</option>
         </DropDown>
-        <DropDown id="alert-status" label="Status" value={status} onChange={event => setStatus(event.target.value)}>
+        <DropDown id="alert-status" label="Status" value={filters.status} onChange={event => changeFilter('status', event.target.value)}>
           <option value="open">Open (new + in triage)</option>
           <option value="New">New</option>
           <option value="In triage">In triage</option>
+          <option value="Promoted">Promoted to case</option>
+          <option value="Linked">Linked to case</option>
+          <option value="FalsePositive">False positive</option>
         </DropDown>
-        <DropDown id="alert-sort" label="Sort" value={sort} onChange={event => setSort(event.target.value)}>
+        <DropDown id="alert-sort" label="Sort" value={filters.sort} onChange={event => changeFilter('sort', event.target.value)}>
           <option value="priority">Priority</option>
           <option value="sla">SLA remaining</option>
           <option value="received">Newest first</option>
@@ -295,7 +343,7 @@ function AlertListView({ onOpen }: { onOpen: (id: string) => void }) {
               </tr>
             </thead>
             <tbody>
-              {visibleAlerts.map(alert => (
+              {alerts.map(alert => (
                 <tr key={alert.id} className={selected.includes(alert.id) ? styles.selectedRow : undefined}>
                   <td>
                     <input
@@ -313,30 +361,36 @@ function AlertListView({ onOpen }: { onOpen: (id: string) => void }) {
                     </span>
                   </td>
                   <td>
-                    <button type="button" className={styles.alertLink} onClick={() => onOpen(alert.id)}>
+                    <button type="button" className={styles.alertLink} onClick={() => onOpen(alert)}>
                       {alert.title}
                     </button>
-                    <span className={styles.subText}>{alert.source} · {alert.sourceDetail}</span>
+                    <span className={styles.subText}>{alertCode(alert.id)} · {alert.source} · {alert.sourceDetail}</span>
                   </td>
-                  <td>{alert.customer}</td>
+                  <td>{alert.customerName}</td>
                   <td>
-                    {alert.receivedTime}
-                    <span className={styles.subText}>{formatAgo(alert.receivedMinutesAgo)}</span>
+                    {formatTime(alert.timestamp)}
+                    <span className={styles.subText}>{formatAgo(minutesAgo(alert.timestamp, now))}</span>
                   </td>
                   <td>
-                    <span className={[styles.slaPill, isSlaUrgent(alert.slaRemaining) && styles.slaUrgent].filter(Boolean).join(' ')}>
-                      {alert.slaRemaining}
-                    </span>
+                    {isOpen(alert) ? (
+                      <span className={[styles.slaPill, slaSecondsLeft(alert, now) < 3600 && styles.slaUrgent].filter(Boolean).join(' ')}>
+                        {formatSla(slaSecondsLeft(alert, now))}
+                      </span>
+                    ) : (
+                      <span className={styles.unassigned}>Done</span>
+                    )}
                   </td>
-                  <td className={alert.assigned ? undefined : styles.unassigned}>{alert.assigned ?? 'Unassigned'}</td>
+                  <td className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
                   <td>
-                    <span className={`${styles.pill} ${statusClass[alert.status]}`}>{alert.status}</span>
+                    <span className={`${styles.pill} ${statusClass[alert.status]}`}>{statusLabels[alert.status]}</span>
                   </td>
                 </tr>
               ))}
-              {visibleAlerts.length === 0 && (
+              {(loading || error || alerts.length === 0) && (
                 <tr>
-                  <td colSpan={8} className={styles.emptyRow}>No alerts match these filters.</td>
+                  <td colSpan={8} className={styles.emptyRow}>
+                    {loading ? 'Loading alerts...' : error || 'No alerts match these filters.'}
+                  </td>
                 </tr>
               )}
             </tbody>
@@ -344,12 +398,25 @@ function AlertListView({ onOpen }: { onOpen: (id: string) => void }) {
         </div>
         <footer className={styles.tableFooter}>
           <span>
-            Showing 1–{visibleAlerts.length} of {totalOpenAlerts.toLocaleString('en-US')} open alerts
+            Showing {firstShown}–{lastShown} of {totalCount.toLocaleString('en-US')} alerts
           </span>
-          {/* TODO: real pagination once alerts are loaded from the backend */}
           <div className={styles.pagination}>
-            <Button variant="secondary" className={styles.smallButton}>Previous</Button>
-            <Button variant="secondary" className={styles.smallButton}>Next</Button>
+            <Button
+              variant="secondary"
+              className={styles.smallButton}
+              disabled={filters.page === 1}
+              onClick={() => setFilters({ ...filters, page: filters.page - 1 })}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="secondary"
+              className={styles.smallButton}
+              disabled={!hasNextPage}
+              onClick={() => setFilters({ ...filters, page: filters.page + 1 })}
+            >
+              Next
+            </Button>
           </div>
         </footer>
       </section>
@@ -366,15 +433,16 @@ function AlertListView({ onOpen }: { onOpen: (id: string) => void }) {
    Screen 2: alert detail
 ========================= */
 
-function AlertDetailView({ alert, onBack }: { alert: Alert; onBack: () => void }) {
+function AlertDetailView({ alert, now, onBack }: { alert: Alert; now: number; onBack: () => void }) {
   const [copied, setCopied] = useState(false)
-  const detail = alertDetails[alert.id]
+  const detail = alertDetails[alert.title]
   const payloadText = detail ? JSON.stringify(detail.rawPayload, null, 2) : ''
 
   const properties = [
-    { label: 'Customer', value: alert.customer },
-    { label: 'Assigned', value: alert.assigned ?? 'Unassigned' },
-    { label: 'Received', value: `${alert.receivedTime} (${formatAgo(alert.receivedMinutesAgo)})` },
+    { label: 'Customer', value: alert.customerName },
+    { label: 'Assigned', value: alert.assignedUserName ?? 'Unassigned' },
+    { label: 'Received', value: `${formatTime(alert.timestamp)} (${formatAgo(minutesAgo(alert.timestamp, now))})` },
+    { label: 'Case', value: alert.ticketId ? `Case ${alert.ticketId}` : 'Not linked to a case' },
     ...(detail
       ? [
           { label: 'SLA profile', value: detail.slaProfile },
@@ -405,15 +473,13 @@ function AlertDetailView({ alert, onBack }: { alert: Alert; onBack: () => void }
         <div className={styles.alertHeaderTop}>
           <div className={styles.alertMeta}>
             <span className={`${styles.pill} ${severityClass[alert.severity]}`}>{alert.severity}</span>
-            <span className={`${styles.pill} ${statusClass[alert.status]}`}>{alert.status}</span>
-            <span className={styles.mono}>{alert.id}</span>
-            <span>{alert.customer} · source: {alert.source}</span>
+            <span className={`${styles.pill} ${statusClass[alert.status]}`}>{statusLabels[alert.status]}</span>
+            <span className={styles.mono}>{alertCode(alert.id)}</span>
+            <span>{alert.customerName} · source: {alert.source} · {alert.sourceDetail}</span>
           </div>
           <div className={styles.sla}>
             <span>SLA remaining</span>
-            {/* TODO: make this a live countdown once the frontend is connected to the backend.
-                Calculate it from the alert's SLA deadline and update it every second with useEffect + setInterval. */}
-            <strong>{alert.slaRemaining}</strong>
+            <strong>{isOpen(alert) ? formatSla(slaSecondsLeft(alert, now)) : 'Done'}</strong>
           </div>
         </div>
         <h1 id="alert-title">{alert.title}</h1>
@@ -498,8 +564,7 @@ function AlertDetailView({ alert, onBack }: { alert: Alert; onBack: () => void }
           ) : (
             <Card title="Details" titleId="details-title">
               <p className={styles.emptyText}>
-                The summary, observables and raw payload for {alert.id} are not in the sample data yet. They will
-                load from the backend.
+                The summary, observables and raw payload for {alertCode(alert.id)} are not in the database yet.
               </p>
             </Card>
           )}
