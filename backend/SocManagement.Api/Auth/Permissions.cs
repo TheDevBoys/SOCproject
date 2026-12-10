@@ -50,6 +50,13 @@ public static class Permissions
         public const string Triage = "alert.triage";
     }
 
+    public static class Sla
+    {
+        // SLA-instellingen van een klant wijzigen. Volgens de standaard-SLA mag dat alleen
+        // een Security Coordinator of systeembeheerder: geef dit recht alleen aan die rollen.
+        public const string Manage = "sla.manage";
+    }
+
     public static IReadOnlyList<string> All { get; } = typeof(Permissions).GetNestedTypes()
         .SelectMany(group => group.GetFields(BindingFlags.Public | BindingFlags.Static))
         .Where(field => field.IsLiteral && field.FieldType == typeof(string))

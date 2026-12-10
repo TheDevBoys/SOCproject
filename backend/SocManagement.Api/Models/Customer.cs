@@ -13,9 +13,6 @@ public class Customer
     // Hoe de data van deze klant gescheiden is (opgeslagen als tekst, zie SocDbContext).
     public DataIsolation DataIsolation { get; set; } = DataIsolation.SharedRowLevelSecurity;
 
-    // Naam van het SLA-profiel, bijvoorbeeld "Gold". Bewust geen enum: profielen kunnen veranderen.
-    public string SlaProfile { get; set; } = string.Empty;
-
     // Hoeveel dagen data van deze klant bewaard wordt.
     public int RetentionDays { get; set; }
 
@@ -37,4 +34,7 @@ public class Customer
 
     // Customer 1 - 0..* User (klantgebruikers die namens deze klant inloggen)
     public List<User> Users { get; set; } = new();
+
+    // Customer 1 - 0..1 SLA-instellingen. Leeg = de standaard-SLA geldt.
+    public CustomerSlaSettings? SlaSettings { get; set; }
 }

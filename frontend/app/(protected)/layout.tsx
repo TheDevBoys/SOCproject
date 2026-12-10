@@ -10,7 +10,7 @@ import styles from './layout.module.css'
 const pages: Record<string, { title: string; sampleData: boolean }> = {
   '/dashboard': { title: 'Dashboard', sampleData: true },
   '/alert-queue': { title: 'Workspace / Alert queue', sampleData: true },
-  '/cases': { title: 'Workspace / Cases', sampleData: true },
+  '/cases': { title: 'Workspace / Cases', sampleData: false },
   '/customers': { title: 'Management / Customers', sampleData: true },
   '/users-roles': { title: 'Management / Users & roles', sampleData: false },
   '/customer-access': { title: 'Management / Customer access', sampleData: true },
