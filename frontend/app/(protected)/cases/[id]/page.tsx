@@ -128,6 +128,16 @@ const verdictBadges: Record<Verdict, string> = {
   Affected: listStyles.low,
 }
 
+// Shorter names in the "Change status" dropdown, so it stays narrow.
+// The value sent to the backend stays the full status.
+const statusOptionLabels: Record<TicketStatus, string> = {
+  New: 'New',
+  Open: 'Open',
+  'Waiting on customer': 'Waiting',
+  Resolved: 'Resolved',
+  Closed: 'Closed',
+}
+
 // The SLA timers change on the server, so reload the case every minute.
 const refreshMs = 60_000
 
@@ -332,7 +342,7 @@ export default function CaseDetailPage() {
               >
                 <option value="" disabled>Change status</option>
                 {otherStatuses.map(status => (
-                  <option key={status} value={status}>{status}</option>
+                  <option key={status} value={status}>{statusOptionLabels[status]}</option>
                 ))}
               </DropDown>
             )}
@@ -343,9 +353,12 @@ export default function CaseDetailPage() {
             )}
           </div>
 
-          <p className={styles.hint}>
-            Escalating moves the case to the queue of the next tier. It is logged in the timeline.
-          </p>
+          {/* Only show the explanation when the escalate button is there. */}
+          {canEscalate && (
+            <p className={styles.hint}>
+              Escalating moves the case to the queue of the next tier. It is logged in the timeline.
+            </p>
+          )}
         </div>
 
         <SlaCountdown ticket={ticket} now={now} />

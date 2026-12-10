@@ -30,6 +30,16 @@ const statusBadges: Record<TicketStatus, string> = {
   Closed: styles.closed,
 }
 
+// Shorter names in the "Change status" dropdown, so it stays narrow.
+// The value sent to the backend stays the full status.
+const statusOptionLabels: Record<TicketStatus, string> = {
+  New: 'New',
+  Open: 'Open',
+  'Waiting on customer': 'Waiting',
+  Resolved: 'Resolved',
+  Closed: 'Closed',
+}
+
 const pageSize = 8
 
 // Business-hours SLA times come from the server, so refresh the list every minute.
@@ -280,7 +290,22 @@ export default function CasesPage() {
                   <td>
                     <span className={[styles.pill, statusBadges[item.status]].join(' ')}>{item.status}</span>
                   </td>
-                  <td>{ownerLabel(item)}</td>
+                  <td>
+                    {/* No owner yet: you can pick the case up right here. */}
+                    <div className={styles.owner}>
+                      <span>{ownerLabel(item)}</span>
+                      {canAssign && item.assignedUserId === null && !isFinished(item) && (
+                        <button
+                          type="button"
+                          className={styles.pickUp}
+                          disabled={busyId === item.id}
+                          onClick={() => pickUp(item)}
+                        >
+                          Pick up
+                        </button>
+                      )}
+                    </div>
+                  </td>
                   <td>
                     <SlaBadge sla={item.sla} now={now} />
                   </td>
@@ -289,11 +314,6 @@ export default function CasesPage() {
                   {showActions && (
                     <td>
                       <div className={styles.rowActions}>
-                        {canAssign && item.assignedUserId === null && !isFinished(item) && (
-                          <Button type="button" variant="secondary" loading={busyId === item.id} onClick={() => pickUp(item)}>
-                            Pick up
-                          </Button>
-                        )}
                         {canUpdate && item.nextStatuses.length > 0 && (
                           <DropDown
                             aria-label={`Change status of ${caseReference(item)}`}
@@ -303,7 +323,7 @@ export default function CasesPage() {
                           >
                             <option value="" disabled>Change status</option>
                             {item.nextStatuses.map(status => (
-                              <option key={status} value={status}>{status}</option>
+                              <option key={status} value={status}>{statusOptionLabels[status]}</option>
                             ))}
                           </DropDown>
                         )}
