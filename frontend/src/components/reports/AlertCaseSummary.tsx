@@ -1,27 +1,33 @@
 import Card from '../ui/Card'
 import styles from './AlertCaseSummary.module.css'
+import type { Report } from '../../types/stats'
 
-const statistics = [
-  { label: 'Alerts received', value: '312k' },
-  { label: 'Closed as false positive', value: '247k' },
-  { label: 'Promoted to case', value: '287' },
-  { label: 'Escalated to Tier 2', value: '44' },
-  { label: 'Escalated to Tier 3', value: '9' }
-]
+type AlertCaseSummaryProps = {
+  report: Report
+}
 
-export default function AlertCaseSummary() {
+const formatNumber = (value: number) => value.toLocaleString('en-US')
+
+export default function AlertCaseSummary({ report }: AlertCaseSummaryProps) {
+  const statistics = [
+    { label: 'Alerts received', value: report.alertsReceived },
+    { label: 'Closed as false positive', value: report.alertsFalsePositive },
+    { label: 'Cases created', value: report.casesCreated },
+    { label: 'Escalated to Tier 2', value: report.escalatedToTier2 },
+    { label: 'Escalated to Tier 3', value: report.escalatedToTier3 },
+  ]
+
   return (
     <Card title="From alert to case" titleId="alert-case-summary" flush>
       <div className={styles.content}>
         {statistics.map((statistic) => (
           <div key={statistic.label} className={styles.row}>
             <span>{statistic.label}</span>
-            <strong>{statistic.value}</strong>
+            <strong>{formatNumber(statistic.value)}</strong>
           </div>
         ))}
-
         <p className={styles.description}>
-          Duplicate and informational alerts are not shown separately.
+          Counted over the selected period and the customers in the filter.
         </p>
       </div>
     </Card>

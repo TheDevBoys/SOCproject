@@ -1,31 +1,32 @@
 import Card from '../ui/Card'
 import styles from './DailyAlertsCharts.module.css'
 
-const alerts = [
-  40, 31, 27, 24, 23, 31, 52, 68, 82, 92,
-  85, 73, 59, 62, 72, 82, 70, 64, 55, 48,
-  41, 35, 30, 27, 25, 22, 20, 19, 17, 15
-]
+type DailyAlertsChartProps = {
+  // 24 numbers: the oldest hour first, the current hour last.
+  perHour: number[]
+}
 
-export default function DailyAlertsChart() {
+export default function DailyAlertsChart({ perHour }: DailyAlertsChartProps) {
+  const total = perHour.reduce((sum, value) => sum + value, 0)
+  const peak = Math.max(0, ...perHour)
+  const average = perHour.length === 0 ? 0 : total / perHour.length
+
   return (
     <Card title="Incoming Alerts, Last 24 Hours" titleId="alerts-per-day" flush>
       <div className={styles.content}>
         <div className={styles.chart}>
-
-
           <div className={styles.plot}>
-
             <div className={styles.bars}>
-              {alerts.map((value, index) => (
+              {perHour.map((value, index) => (
                 <div
                   key={index}
                   className={[
                     styles.bar,
-                    index === alerts.length - 1 && styles.highlight
+                    index === perHour.length - 1 && styles.highlight
                   ].filter(Boolean).join(' ')}
-                  style={{ height: `${value}%` }}
-                  title={`${value}k alerts`}
+                  // Height relative to the busiest hour. A small minimum keeps empty hours visible.
+                  style={{ height: `${peak === 0 ? 2 : Math.max((value / peak) * 100, 2)}%` }}
+                  title={`${perHour.length - 1 - index === 0 ? 'This hour' : `${perHour.length - 1 - index} h ago`}: ${value} alerts`}
                 />
               ))}
             </div>
@@ -40,7 +41,7 @@ export default function DailyAlertsChart() {
           <span>now</span>
         </div>
         <p>
-          Peak: <strong>5.1k alerts/hour</strong> · average 3.2k/hour
+          Peak: <strong>{peak} alerts/hour</strong> · average {average.toFixed(1)}/hour · {total} in total
         </p>
       </div>
     </Card>

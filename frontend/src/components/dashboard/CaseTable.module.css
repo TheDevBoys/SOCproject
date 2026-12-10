@@ -93,3 +93,10 @@
   font-size: 12px;
   font-weight: 700;
 }
+
+.empty {
+  margin: 0;
+  padding: 16px;
+  color: #647184;
+  font-size: 12px;
+}

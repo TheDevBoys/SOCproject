@@ -223,6 +223,11 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
             entity.HasIndex(a => a.OccurredAt);
         });
 
+        modelBuilder.Entity<Ticket>(entity =>
+        {
+            entity.Property(t => t.LegalHoldReason).HasMaxLength(300);
+        });
+
         // Case-detail: taken, sporen en bewijs. Ticket weg = alles van die case weg (Cascade).
         // Relaties naar Users op Restrict: SQL Server staat geen meerdere cascade-paden toe,
         // en een gebruiker met werk in een case mag niet stilletjes verdwijnen.
@@ -372,6 +377,12 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
             },
             new()
             {
+                Key = Auth.Permissions.Customers.Update,
+                Name = "Edit customers",
+                Description = "Change customer details and status, including deactivating a customer."
+            },
+            new()
+            {
                 Key = Auth.Permissions.Tickets.Read,
                 Name = "View tickets",
                 Description = "View the ticket list and individual ticket details."
@@ -429,6 +440,12 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 Key = Auth.Permissions.Retention.Read,
                 Name = "View retention policy",
                 Description = "View how long alerts, cases and logs are kept per customer."
+            },
+            new()
+            {
+                Key = Auth.Permissions.Retention.Manage,
+                Name = "Manage legal holds",
+                Description = "Set and lift legal holds on cases, so they are excluded from automatic deletion."
             },
             new()
             {

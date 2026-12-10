@@ -9,24 +9,9 @@ import { getCustomers } from '../../../src/services/customers'
 import { getCustomerAccess, grantAccess, revokeAccess } from '../../../src/services/customerAccess'
 import type { User } from '../../../src/types/user'
 import type { CustomerSummary } from '../../../src/types/customer'
-import type { AccessLevel, AccessRequest } from '../../../src/types/customerAccess'
-
-const sampleUsers = [
-  { id: 1, name: 'M. Jansen', role: 'Tier 1 analyst' },
-  { id: 2, name: 'S. Bakker', role: 'Tier 1 analyst' },
-  { id: 3, name: 'R. Visser', role: 'Tier 2 analyst' },
-  { id: 4, name: 'L. Smit', role: 'Tier 3 analyst' },
-  { id: 5, name: 'P. de Wit', role: 'Engineer' },
-  { id: 6, name: 'A. Mulder', role: 'Account manager' },
-  { id: 7, name: 'K. Hendriks', role: 'Superuser' },
-  { id: 8, name: 'N. Prins', role: 'Forensic analyst' },
-]
-
-const sampleRequests: AccessRequest[] = [
-  { id: 1, userId: 5, customer: 'Bank Alpha', reason: 'investigate ingest error in alert parser', duration: '2 hours' },
-  { id: 2, userId: 2, customer: 'Retail Epsilon', reason: 'cover for a sick colleague', duration: '8 hours' },
-  { id: 3, userId: 8, customer: 'Care Beta', reason: 'forensic investigation CASE-2026-0149', duration: 'until the case closes' },
-]
+import type { AccessLevel, OpenAccessRequest } from '../../../src/types/customerAccess'
+import { approveAccessRequest, getAccessRequests, rejectAccessRequest } from '../../../src/services/accessRequests'
+import { roleLabel } from '../../../src/types/roleLabels'
 
 const accessLabels: Record<AccessLevel, string> = {
   NoAccess: 'No access',
@@ -44,7 +29,8 @@ export default function CustomerAccessPage() {
   const [users, setUsers] = useState<User[]>([])
   const [customers, setCustomers] = useState<CustomerSummary[]>([])
   const [accessList, setAccessList] = useState<CustomerSummary[]>([])
-  const [requests, setRequests] = useState<AccessRequest[]>(sampleRequests)
+  const [requests, setRequests] = useState<OpenAccessRequest[]>([])
+  const [busyRequestId, setBusyRequestId] = useState<number | null>(null)
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
   const [editingCustomer, setEditingCustomer] = useState<number | null>(null)
   const [search, setSearch] = useState('')
@@ -56,11 +42,12 @@ export default function CustomerAccessPage() {
   useEffect(() => {
     async function loadData() {
       try {
-        const [userData, customerData] = await Promise.all([getUsers(), getCustomers()])
+        const [userData, customerData, requestData] = await Promise.all([getUsers(), getCustomers(), getAccessRequests()])
         const employees = userData.filter(user => user.role !== 'Customer')
 
         setUsers(employees)
         setCustomers(customerData)
+        setRequests(requestData)
 
         if (employees.length > 0) {
           setSelectedUserId(employees[0].id)
@@ -87,10 +74,6 @@ export default function CustomerAccessPage() {
       console.error('Failed to load customer access:', error)
       setError('Could not load customer access.')
     }
-  }
-
-  function findUser(userId: number) {
-    return sampleUsers.find(user => user.id === userId)
   }
 
   function hasAccess(customerId: number) {
@@ -123,8 +106,35 @@ export default function CustomerAccessPage() {
     setEditingCustomer(null)
   }
 
-  function removeRequest(request: AccessRequest) {
-    setRequests(requests.filter(item => item.id !== request.id))
+  // "2 hours", "Until end of year" or "Not specified".
+  function durationText(request: OpenAccessRequest) {
+    if (request.durationInHours !== null) {
+      return `${request.durationInHours} hour${request.durationInHours === 1 ? '' : 's'}`
+    }
+    return request.durationNote ?? 'Not specified'
+  }
+
+  // Approve or reject, then reload the requests. After approving, the access list of the
+  // selected user may have changed too, so that is reloaded as well.
+  async function decide(request: OpenAccessRequest, approve: boolean) {
+    setBusyRequestId(request.id)
+    setError(null)
+    try {
+      if (approve) {
+        await approveAccessRequest(request.id)
+      } else {
+        await rejectAccessRequest(request.id)
+      }
+      setRequests(await getAccessRequests())
+      if (selectedUserId) {
+        await loadAccess(selectedUserId)
+      }
+    } catch (error) {
+      console.error('Failed to decide on the access request:', error)
+      setError(error instanceof Error ? error.message : 'Could not decide on the access request.')
+    } finally {
+      setBusyRequestId(null)
+    }
   }
 
   return (
@@ -147,24 +157,20 @@ export default function CustomerAccessPage() {
           <p className={styles.empty}>No open access requests.</p>
         ) : (
           <ul className={styles.requestList}>
-            {requests.map(request => {
-              const user = findUser(request.userId)
-
-              return (
-                <li key={request.id} className={styles.request}>
-                  <div>
-                    <p>
-                      <strong>{user.name}</strong> <span className={styles.muted}>({user.role})</span> requests access to <strong>{request.customer}</strong>
-                    </p>
-                    <p className={styles.reason}>Reason: {request.reason} · Duration: {request.duration}</p>
-                  </div>
-                  <div className={styles.actions}>
-                    <Button type="button" onClick={() => removeRequest(request)}>Approve</Button>
-                    <Button type="button" variant="secondary" onClick={() => removeRequest(request)}>Reject</Button>
-                  </div>
-                </li>
-              )
-            })}
+            {requests.map(request => (
+              <li key={request.id} className={styles.request}>
+                <div>
+                  <p>
+                    <strong>{request.userName}</strong> <span className={styles.muted}>({roleLabel(request.userRole)})</span> requests access to <strong>{request.customerName}</strong>
+                  </p>
+                  <p className={styles.reason}>Reason: {request.reason} · Duration: {durationText(request)}</p>
+                </div>
+                <div className={styles.actions}>
+                  <Button type="button" loading={busyRequestId === request.id} onClick={() => decide(request, true)}>Approve</Button>
+                  <Button type="button" variant="secondary" disabled={busyRequestId === request.id} onClick={() => decide(request, false)}>Reject</Button>
+                </div>
+              </li>
+            ))}
           </ul>
         )}
       </section>

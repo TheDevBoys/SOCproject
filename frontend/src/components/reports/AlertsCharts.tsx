@@ -1,59 +1,67 @@
 import Card from '../ui/Card'
+import { parseApiDate } from '../../utils/dates'
 import styles from './AlertsCharts.module.css'
 
-const alerts = [
-  10.2, 10.7, 10.9, 10.5, 10.1, 8.0, 7.6,
-  10.4, 10.8, 11.0, 10.7, 10.2, 8.1, 7.7,
-  10.5, 13.1, 12.0, 11.0, 10.5, 8.0, 7.7,
-  10.7, 10.9, 11.2, 10.8, 10.2, 8.2, 7.8,
-  10.6, 10.1
-]
+type AlertsChartProps = {
+  // Alerts per day, the oldest day first.
+  alertsPerDay: number[]
+  // First day of the period (UTC, from the backend).
+  from: string
+}
 
-export default function AlertsChart() {
+const dayMs = 24 * 60 * 60 * 1000
+
+function dayLabel(start: number, index: number) {
+  return new Date(start + index * dayMs).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
+
+export default function AlertsChart({ alertsPerDay, from }: AlertsChartProps) {
+  const days = alertsPerDay.length
+  const start = parseApiDate(from)
+  const peak = Math.max(0, ...alertsPerDay)
+  const peakIndex = alertsPerDay.indexOf(peak)
+  const total = alertsPerDay.reduce((sum, value) => sum + value, 0)
+
+  // Five labels spread evenly over the period, the last one on the final day.
+  const labelIndexes = days <= 1 ? [0] : [0, 1, 2, 3, 4].map(step => Math.round((step * (days - 1)) / 4))
+
   return (
-    <Card title="Alerts per day" titleId="alerts-per-day" subtitle="thousands, last 30 days" flush>
+    <Card title="Alerts per day" titleId="alerts-per-day" subtitle={`last ${days} days`} flush>
       <div className={styles.content}>
         <div className={styles.chart}>
           <div className={styles.yAxis}>
-            <span>15k</span>
-            <span>7.5k</span>
+            <span>{peak}</span>
+            <span>{Math.round(peak / 2)}</span>
             <span>0</span>
           </div>
-
           <div className={styles.plot}>
             <div className={styles.gridLines}>
               <span />
               <span />
               <span />
             </div>
-
             <div className={styles.bars}>
-              {alerts.map((value, index) => (
+              {alertsPerDay.map((value, index) => (
                 <div
                   key={index}
                   className={[
                     styles.bar,
-                    index === 15 && styles.highlight
+                    peak > 0 && index === peakIndex && styles.highlight
                   ].filter(Boolean).join(' ')}
-                  style={{ height: `${(value / 15) * 100}%` }}
-                  title={`${value}k alerts`}
+                  style={{ height: `${peak === 0 ? 0 : (value / peak) * 100}%` }}
+                  title={`${dayLabel(start, index)}: ${value} alerts`}
                 />
               ))}
             </div>
           </div>
         </div>
-
         <div className={styles.xAxis}>
-          <span>7 Sep</span>
-          <span>14 Sep</span>
-          <span>21 Sep</span>
-          <span>28 Sep</span>
-          <span>6 Oct</span>
+          {labelIndexes.map((index, position) => <span key={position}>{dayLabel(start, index)}</span>)}
         </div>
-
         <p className={styles.description}>
-          Peak on 22 September: <strong>13.1k alerts</strong> caused by a
-          phishing campaign; weekends sit around 8k.
+          {peak === 0
+            ? 'No alerts in this period.'
+            : <>Peak on {dayLabel(start, peakIndex)}: <strong>{peak} alerts</strong>; {total} alerts in total.</>}
         </p>
       </div>
     </Card>

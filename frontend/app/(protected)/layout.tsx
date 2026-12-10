@@ -11,17 +11,17 @@ import { canOpenPage, requiredPermission } from '../../src/utils/pageAccess'
 import styles from './layout.module.css'
 
 const pages: Record<string, { title: string; sampleData: boolean }> = {
-  '/dashboard': { title: 'Dashboard', sampleData: true },
-  '/alert-queue': { title: 'Workspace / Alert queue', sampleData: true },
+  '/dashboard': { title: 'Dashboard', sampleData: false },
+  '/alert-queue': { title: 'Workspace / Alert queue', sampleData: false },
   '/cases': { title: 'Workspace / Cases', sampleData: false },
-  '/customers': { title: 'Management / Customers', sampleData: true },
+  '/customers': { title: 'Management / Customers', sampleData: false },
   '/users-roles': { title: 'Management / Users & roles', sampleData: false },
-  '/customer-access': { title: 'Management / Customer access', sampleData: true },
-  '/retention-policy': { title: 'Management / Retention policy', sampleData: true },
-  '/audit-log': { title: 'Management / Audit log', sampleData: true },
-  '/reports': { title: 'Reporting / SOC reports', sampleData: true },
+  '/customer-access': { title: 'Management / Customer access', sampleData: false },
+  '/retention-policy': { title: 'Management / Retention policy', sampleData: false },
+  '/audit-log': { title: 'Management / Audit log', sampleData: false },
+  '/reports': { title: 'Reporting / SOC reports', sampleData: false },
   '/account': { title: 'My account / Profile', sampleData: false },
-  '/account/security': { title: 'My account / Security', sampleData: true },
+  '/account/security': { title: 'My account / Security', sampleData: false },
 }
 
 export default function ProtectedLayout({ children }: { children: ReactNode }) {

@@ -29,12 +29,21 @@ public class TicketsController : ControllerBase
     // SLA: start de timers van nieuwe tickets.
     private readonly ISlaService _slaService;
 
-    public TicketsController(SocDbContext context, ICustomerScope customerScope, ISlaService slaService)// constructor dependency injection
+    // Belangrijke acties op een case (aanmaken, status, escaleren) komen in de audit log.
+    private readonly IAuditService _audit;
+
+    public TicketsController(SocDbContext context, ICustomerScope customerScope, ISlaService slaService, IAuditService audit)// constructor dependency injection
     {
         _context = context;
         _customerScope = customerScope;
         _slaService = slaService;
+        _audit = audit;
     }
+
+    // Een regel in de audit log over deze case. Opslaan doet de aanroeper.
+    private Task AuditAsync(Ticket ticket, string action) =>
+        _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(), Enums.AuditCategory.Case,
+            action, $"CASE-{ticket.Id:D4}", ticket.CustomerId);
 
     [HttpGet]// dit is een get methode. deze methode wordt uitgevoerd als er een get request naar de route gestuurd wordt.
     [Authorize(Policy = Permissions.Tickets.Read)] // alleen gebruikers met het recht ticket.read
@@ -144,6 +153,10 @@ public class TicketsController : ControllerBase
 
         await _context.SaveChangesAsync();// savechangesasync slaat het echt op in de database daarna heeft ticket.id de waarde die de database heeft gekozen.
 
+        // Na het opslaan, want dan heeft het ticket een Id voor de audit-regel.
+        await AuditAsync(ticket, "Created a new case");
+        await _context.SaveChangesAsync();
+
         var result = await GetDtoAsync(ticket.Id);
         // CreatedAtAction = statuscode 201 (aangemaakt) en in de header
         // staat de URL van het nieuwe ticket (verwijst naar GetTicket).
@@ -209,6 +222,7 @@ public class TicketsController : ControllerBase
             SlaTimers.ApplyStatusChange(ticket.Sla, ticket.Status, dto.Status, now);
         }
 
+        await AuditAsync(ticket, dto.Status == TicketStatuses.Closed ? "Case closed" : $"Case status changed to {dto.Status}");
         ticket.Status = dto.Status;// past de status aan, ef core ziet zelf dat het ticket is veranderd.
 
         await _context.SaveChangesAsync();// slaat alles ineen keer op.
@@ -346,6 +360,7 @@ public class TicketsController : ControllerBase
             Timestamp = DateTime.UtcNow
         });
 
+        await AuditAsync(ticket, "Case escalated");
         ticket.Tier++;                     // ++ = één omhoog
         // De status blijft gelijk: escalatie is een ander tier, geen status,
         // en volgens de standaard-SLA pauzeert escalatie de timer niet.

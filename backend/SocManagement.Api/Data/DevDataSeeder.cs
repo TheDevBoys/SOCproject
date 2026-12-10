@@ -45,6 +45,7 @@ public static class DevDataSeeder
 
         // Werk binnen de cases (taken, sporen, chat, bewijs): pas als de tickets er zijn.
         await SeedCaseWorkAsync(context, logger);
+        await SeedLegalHoldsAsync(context, logger);
         await RepairAssignmentHistoryAsync(context, logger);
     }
 
@@ -629,6 +630,37 @@ public static class DevDataSeeder
 
         await context.SaveChangesAsync();
         logger.LogInformation("Historische mock-alerts aangemaakt.");
+    }
+
+    // Twee afgehandelde mock-cases onder legal hold, voor de retention-pagina.
+    // Eenmalig: staat er nergens een hold en is er nooit een opgeheven, dan zetten we ze.
+    // Zo komt een hold die iemand bewust heeft opgeheven niet terug bij de volgende start.
+    private static async Task SeedLegalHoldsAsync(SocDbContext context, ILogger logger)
+    {
+        if (await context.Tickets.AnyAsync(t => t.LegalHoldSince != null) ||
+            await context.AuditLogs.AnyAsync(a => a.Action == "Legal hold lifted"))
+        {
+            return;
+        }
+
+        (string Title, string Reason, int DaysAgo)[] holds =
+        [
+            ("Brute force on RDP service", "Regulator investigation", 12),
+            ("Malicious attachment blocked", "Legal dispute with a supplier", 5),
+        ];
+
+        foreach (var (title, reason, daysAgo) in holds)
+        {
+            var ticket = await context.Tickets.FirstOrDefaultAsync(t => t.Title == title);
+            if (ticket != null)
+            {
+                ticket.LegalHoldReason = reason;
+                ticket.LegalHoldSince = DateTime.UtcNow.AddDays(-daysAgo);
+            }
+        }
+
+        await context.SaveChangesAsync();
+        logger.LogInformation("Mock legal holds gezet.");
     }
 
     // Naam van een mock-user op e-mailadres, voor leesbare regels in de geschiedenis.

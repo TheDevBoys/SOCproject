@@ -25,12 +25,21 @@ public class AlertController : ControllerBase
     // SLA: start de timers van het ticket dat uit een alert ontstaat.
     private readonly ISlaService _slaService;
 
-    public AlertController(SocDbContext context, ICustomerScope customerScope, ISlaService slaService)
+    // Triage-acties (promoten, koppelen, vals alarm, toewijzen) komen in de audit log.
+    private readonly IAuditService _audit;
+
+    public AlertController(SocDbContext context, ICustomerScope customerScope, ISlaService slaService, IAuditService audit)
     {
         _context = context;
         _customerScope = customerScope;
         _slaService = slaService;
+        _audit = audit;
     }
+
+    // Een regel in de audit log voor een triage-actie op deze alert. Opslaan doet de aanroeper.
+    private Task AuditAsync(Alert alert, string action) =>
+        _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(), Enums.AuditCategory.Alert,
+            action, $"ALR-{alert.Id}", alert.CustomerId);
 
     // get api alerts
     // Sorteert zoals een alert queue: hoogste score bovenaan.
@@ -263,9 +272,18 @@ public class AlertController : ControllerBase
         alert.Ticket = ticket;
         alert.Status = "Promoted";
 
+        // Eerste regel in de geschiedenis van de nieuwe case, met wie hem aanmaakte.
+        ticket.History.Add(new TicketHistory
+        {
+            Action = $"Case created from alert ALR-{alert.Id}",
+            Timestamp = ticket.CreatedAt,
+            UserId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!)
+        });
+
         // Eén keer opslaan: EF slaat eerst het ticket op, krijgt het Id,
         // en vult dat daarna in bij alert.TicketId.
         _context.Tickets.Add(ticket);
+        await AuditAsync(alert, "Alert promoted to case");
         await _context.SaveChangesAsync();
 
         var result = await _context.Alerts
@@ -312,6 +330,7 @@ public class AlertController : ControllerBase
         alert.TicketId = ticket.Id;
         alert.Status = "Linked";
 
+        await AuditAsync(alert, $"Alert linked to CASE-{dto.TicketId:D4}");
         await _context.SaveChangesAsync();
 
         var result = await _context.Alerts
@@ -344,6 +363,7 @@ public class AlertController : ControllerBase
 
         alert.Status = "FalsePositive";
 
+        await AuditAsync(alert, "Alert closed as false positive");
         await _context.SaveChangesAsync();
 
         var result = await _context.Alerts
@@ -386,6 +406,7 @@ public class AlertController : ControllerBase
             alert.Status = "In triage";
         }
 
+        await AuditAsync(alert, dto.AssignedUserId.HasValue ? "Alert assigned" : "Alert assignment removed");
         await _context.SaveChangesAsync();
 
         var result = await _context.Alerts

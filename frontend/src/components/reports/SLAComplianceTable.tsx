@@ -1,31 +1,21 @@
 import Card from '../ui/Card'
 import styles from './SLAComplianceTable.module.css'
+import type { CustomerSlaRow } from '../../types/stats'
 
-const customers = [
-  {
-    name: 'Care Beta',
-    cases: 96,
-    withinSLA: 90,
-    compliance: 93.8,
-    resolution: '2 h 41 min'
-  },
-  {
-    name: 'Insurer Theta',
-    cases: 63,
-    withinSLA: 62,
-    compliance: 98.4,
-    resolution: '2 h 18 min'
-  },
-  {
-    name: 'Bank Alpha',
-    cases: 128,
-    withinSLA: 127,
-    compliance: 99.2,
-    resolution: '1 h 47 min'
-  }
-]
+type SLAComplianceTableProps = {
+  // Lowest compliance first (the backend sorts).
+  rows: CustomerSlaRow[]
+}
 
-export default function SLAComplianceTable() {
+// "2 h 41 min" or "35 min".
+function formatDuration(minutes: number) {
+  const whole = Math.round(minutes)
+  const hours = Math.floor(whole / 60)
+  const rest = whole % 60
+  return hours > 0 ? `${hours} h ${rest} min` : `${rest} min`
+}
+
+export default function SLAComplianceTable({ rows }: SLAComplianceTableProps) {
   return (
     <Card
       title="SLA compliance per customer"
@@ -38,50 +28,44 @@ export default function SLAComplianceTable() {
           <thead>
             <tr>
               <th>Customer</th>
-              <th>Cases</th>
+              <th>Cases resolved</th>
               <th>Within SLA</th>
               <th>Compliance</th>
               <th>Avg. resolution time</th>
             </tr>
           </thead>
-
           <tbody>
-            {customers.map((customer) => (
-              <tr key={customer.name}>
+            {rows.map((row) => (
+              <tr key={row.customerId}>
                 <td className={styles.customerName}>
-                  {customer.name}
+                  {row.customerName}
                 </td>
-
-                <td>{customer.cases}</td>
-
-                <td>{customer.withinSLA}</td>
-
+                <td>{row.casesResolved}</td>
+                <td>{row.withinSla}</td>
                 <td>
                   <div className={styles.compliance}>
                     <div className={styles.progress}>
                       <div
                         className={[
                           styles.progressFill,
-                          customer.compliance < 95 && styles.warning
+                          row.compliancePercent < 95 && styles.warning
                         ].filter(Boolean).join(' ')}
-                        style={{ width: `${customer.compliance}%` }}
+                        style={{ width: `${row.compliancePercent}%` }}
                       />
                     </div>
-
-                    <strong>{customer.compliance}%</strong>
+                    <strong>{row.compliancePercent}%</strong>
                   </div>
                 </td>
-
-                <td>{customer.resolution}</td>
+                <td>{formatDuration(row.avgResolutionMinutes)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-
       <p className={styles.footer}>
-        Only customers you have access to. An account manager never sees
-        figures of other customers.
+        {rows.length === 0
+          ? 'No cases were resolved in this period.'
+          : 'Only customers you have access to. An account manager never sees figures of other customers.'}
       </p>
     </Card>
   )

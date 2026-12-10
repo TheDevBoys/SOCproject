@@ -29,6 +29,8 @@ public static class Permissions
     {
         public const string Read = "customer.read";
         public const string Create = "customer.create";
+        // Gegevens van een klant wijzigen, ook de status (deactiveren).
+        public const string Update = "customer.update";
     }
 
     public static class Tickets
@@ -67,6 +69,8 @@ public static class Permissions
     public static class Retention
     {
         public const string Read = "retention.read";
+        // Legal hold zetten en opheffen.
+        public const string Manage = "retention.manage";
     }
 
     public static class Reports
