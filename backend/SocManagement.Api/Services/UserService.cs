@@ -12,11 +12,13 @@ public class UserService : IUserService
 {
     private readonly SocDbContext _context;
     private readonly IPasswordHasher<User> _passwordHasher;
+    private readonly ISessionService _sessionService;
 
-    public UserService(SocDbContext context, IPasswordHasher<User> passwordHasher)
+    public UserService(SocDbContext context, IPasswordHasher<User> passwordHasher, ISessionService sessionService)
     {
         _context = context;
         _passwordHasher = passwordHasher;
+        _sessionService = sessionService;
     }
 
         public async Task<List<UserDto>> GetAllAsync()
@@ -190,6 +192,11 @@ public class UserService : IUserService
         if (user.Status == UserStatus.Invited)
         {
             return UserStatusResult.NotActivated;
+        }
+
+        if (status == UserStatus.Inactive)
+        {
+            await _sessionService.RevokeAllAsync(id);
         }
 
         user.Status = status;

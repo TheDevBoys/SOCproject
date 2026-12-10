@@ -1,8 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import DailyAlertsChart from '../../../src/components/dashboard/DailyAlertsCharts'
-import CaseTable from '../../../src/components/dashboard/CaseTable'
+import DailyAlertsChart from './components/DailyAlertsCharts'
+import CaseTable from './components/CaseTable'
 import { useNow } from '../../../src/hooks/useNow'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { getAlertStats } from '../../../src/services/stats'

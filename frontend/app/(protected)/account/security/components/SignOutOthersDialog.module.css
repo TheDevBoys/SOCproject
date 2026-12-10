@@ -1,0 +1,96 @@
+.dialog {
+  width: min(calc(100% - 40px), 440px);
+  max-height: calc(100svh - 40px);
+  padding: 0;
+  margin: auto;
+  overflow-y: auto;
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  background: #fff;
+  color: #202731;
+
+  &::backdrop {
+    background: rgb(32 39 49 / 55%);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid #dce2eb;
+}
+
+.title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #d7dee8;
+  border-radius: 5px;
+  background: #fff;
+  color: #647184;
+  font-size: 18px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: #f8fafc;
+    color: #202731;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #647184;
+    outline-offset: 2px;
+  }
+}
+
+.body {
+  margin: 0;
+  padding: 20px 24px;
+  color: #475467;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 0 24px 20px;
+}
+
+.actions .danger {
+  border-color: #a52222;
+  background: #a52222;
+
+  &:hover:not(:disabled) {
+    border-color: #8a1c1c;
+    background: #8a1c1c;
+  }
+}
+
+@media (max-width: 500px) {
+  .header,
+  .body {
+    padding: 16px;
+  }
+
+  .actions {
+    padding: 0 16px 16px;
+  }
+}

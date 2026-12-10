@@ -30,18 +30,22 @@ builder.Services.AddDbContext<SocDbContext>(options =>
         builder.Configuration.GetConnectionString("SocDb"),
         sqlOptions => sqlOptions.EnableRetryOnFailure()));
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ISessionService, SessionService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITenantService, TenantService>();
 // Klantscheiding: welke klanten mag de ingelogde gebruiker zien.
 builder.Services.AddScoped<ICustomerScope, CustomerScope>();
 builder.Services.AddScoped<IAuditService, AuditService>();
+builder.Services.AddScoped<IReportsService, ReportsService>();
 builder.Services.AddScoped<IMfaService, MfaService>();
 builder.Services.AddScoped<IInvitationService, InvitationService>();
 // SLA: instellingen per klant en de timers van tickets.
 builder.Services.AddScoped<ISlaService, SlaService>();
 builder.Services.AddHttpClient<IEmailService, EmailService>();
 
+
+var sessionRenewalKey = new object();
 
 builder.Services
     .AddAuthentication(AuthSchemes.Session)
@@ -51,13 +55,31 @@ builder.Services
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
         ConfigureApiCookie(options);
+        options.Events.OnCheckSlidingExpiration = context =>
+        {
+            if (context.ShouldRenew)
+            {
+                context.HttpContext.Items[sessionRenewalKey] = true;
+            }
+
+            return Task.CompletedTask;
+        };
         options.Events.OnValidatePrincipal = async context =>
         {
             var userId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
-            var authService = context.HttpContext.RequestServices.GetRequiredService<IAuthService>();
-            var user = Guid.TryParse(userId, out var id) ? await authService.GetUserAsync(id) : null;
+            var hasSession = Guid.TryParse(context.Principal?.FindFirstValue(AuthSchemes.SessionIdClaim), out var sessionId);
+            var services = context.HttpContext.RequestServices;
+            var authService = services.GetRequiredService<IAuthService>();
+            var sessionService = services.GetRequiredService<ISessionService>();
+            var user = hasSession && Guid.TryParse(userId, out var id)
+                ? await authService.GetUserAsync(id)
+                : null;
+            DateTime? renewedExpiresAt = context.HttpContext.Items.ContainsKey(sessionRenewalKey)
+                ? (context.Options.TimeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime.Add(context.Options.ExpireTimeSpan)
+                : null;
 
-            if (user is null)
+            if (user is null ||
+                !await sessionService.ValidateAsync(sessionId, user.Id, renewedExpiresAt, context.HttpContext.RequestAborted))
             {
                 context.RejectPrincipal();
                 await context.HttpContext.SignOutAsync(AuthSchemes.Session);
@@ -65,7 +87,10 @@ builder.Services
             }
 
             var identity = new ClaimsIdentity(
-                [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString())],
+                [
+                    new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                    new Claim(AuthSchemes.SessionIdClaim, sessionId.ToString())
+                ],
                 AuthSchemes.Session);
             identity.AddClaim(new Claim(Permissions.RoleClaimType, user.AccessRole.Key));
             identity.AddClaims(Permissions.ForUser(user)

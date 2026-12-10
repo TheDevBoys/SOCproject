@@ -18,7 +18,6 @@ namespace SocManagement.Api.Migrations
                 values: new object[,]
                 {
                     { "audit.read", "View the audit log: sign-ins, changes to users, roles and customer access, and other recorded actions.", true, "View audit log" },
-                    { "report.read", "View SOC reports with alert, case and SLA figures for the customers you have access to.", true, "View SOC reports" },
                     { "retention.read", "View how long alerts, cases and logs are kept per customer.", true, "View retention policy" }
                 });
         }
@@ -30,11 +29,6 @@ namespace SocManagement.Api.Migrations
                 table: "Permissions",
                 keyColumn: "Key",
                 keyValue: "audit.read");
-
-            migrationBuilder.DeleteData(
-                table: "Permissions",
-                keyColumn: "Key",
-                keyValue: "report.read");
 
             migrationBuilder.DeleteData(
                 table: "Permissions",

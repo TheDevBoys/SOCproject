@@ -1,4 +1,4 @@
-import LoginForm from '../../src/components/auth/LoginForm'
+import LoginForm from './components/LoginForm'
 import AuthLayout from '../../src/components/auth/AuthLayout'
 import styles from '../../src/components/auth/AuthLayout.module.css'
 

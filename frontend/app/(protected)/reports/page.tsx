@@ -4,89 +4,63 @@ import { useEffect, useState } from 'react'
 import styles from './page.module.css'
 import DropDown from '../../../src/components/ui/DropDown'
 import Button from '../../../src/components/ui/Button'
-import AlertsChart from '../../../src/components/reports/AlertsCharts'
-import AlertCaseSummary from '../../../src/components/reports/AlertCaseSummary'
-import SLAComplianceTable from '../../../src/components/reports/SLAComplianceTable'
-import { getCustomers } from '../../../src/services/customers'
-import { getReport } from '../../../src/services/stats'
-import type { CustomerSummary } from '../../../src/types/customer'
-import type { Report } from '../../../src/types/stats'
+import { usePermission } from '../../../src/hooks/usePermission'
+import { getReport } from '../../../src/services/reports'
+import type { Report, ReportCustomer, ReportPeriod } from '../../../src/types/reports'
+import ReportFilters from './components/ReportFilters'
+import ReportMetrics from './components/ReportMetrics'
+import ReportSkeleton from './components/ReportSkeleton'
+import ReportBreakdown from './components/ReportBreakdown'
+import AlertsChart from './components/AlertsChart'
+import AlertCaseSummary from './components/AlertCaseSummary'
+import CustomerActivityTable from './components/CustomerActivityTable'
+import SLAComplianceTable from './components/SLAComplianceTable'
+import { formatDateTime, formatPeriodRange } from './format'
 
-const periods = [7, 30, 90]
+const periods: { value: ReportPeriod; label: string }[] = [
+  { value: 7, label: 'Last 7 days' },
+  { value: 30, label: 'Last 30 days' },
+  { value: 90, label: 'Last 90 days' },
+]
 
-// "35 min" or "2 h 41 min"; "-" when there is nothing to average.
-function formatMinutes(minutes: number | null) {
-  if (minutes === null) return '-'
-  const whole = Math.round(minutes)
-  const hours = Math.floor(whole / 60)
-  return hours > 0 ? `${hours} h ${whole % 60} min` : `${whole} min`
-}
+const sourceLimit = 8
 
 export default function ReportsPage() {
-  const [days, setDays] = useState(30)
-  // '' = all customers the user has access to.
-  const [customerId, setCustomerId] = useState('')
-  const [customers, setCustomers] = useState<CustomerSummary[]>([])
+  const canReadReports = usePermission('report.read')
+  const [period, setPeriod] = useState<ReportPeriod>(30)
+  const [customerId, setCustomerId] = useState<number | null>(null)
+  const [customers, setCustomers] = useState<ReportCustomer[]>([])
   const [report, setReport] = useState<Report | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    getCustomers()
-      .then(setCustomers)
-      .catch(err => setError(err instanceof Error ? err.message : 'Could not load customers.'))
-  }, [])
+    if (!canReadReports) return
 
-  // Reload when the period or the customer filter changes.
-  useEffect(() => {
-    let cancelled = false
+    const controller = new AbortController()
     setLoading(true)
-    getReport(days, customerId === '' ? undefined : Number(customerId))
+    setError(null)
+
+    getReport({ period, customerId }, controller.signal)
       .then(data => {
-        if (!cancelled) {
-          setReport(data)
-          setError(null)
-        }
+        if (controller.signal.aborted) return
+        setReport(data)
+        setCustomers(data.customers)
       })
-      .catch(err => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load the report.')
+      .catch((requestError: unknown) => {
+        if (controller.signal.aborted) return
+        setReport(null)
+        setError(requestError instanceof Error ? requestError.message : 'Could not load the report. Try again in a moment.')
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       })
-    return () => {
-      cancelled = true
-    }
-  }, [days, customerId])
 
-  const falsePositivePercent = report && report.alertsReceived > 0
-    ? Math.round((report.alertsFalsePositive / report.alertsReceived) * 100)
-    : null
+    return () => controller.abort()
+  }, [canReadReports, period, customerId, attempt])
 
-  const metrics = report
-    ? [
-        {
-          label: 'SLA compliance',
-          value: report.slaCompliancePercent === null ? '-' : `${report.slaCompliancePercent}%`,
-          detail: `${report.resolvedWithinSla} of ${report.casesResolved} cases within SLA`,
-        },
-        {
-          label: 'Average first response',
-          value: formatMinutes(report.avgFirstResponseMinutes),
-          detail: `time until a case was opened, last ${report.days} days`,
-        },
-        {
-          label: 'Average time to resolve critical',
-          value: formatMinutes(report.avgCriticalResolutionMinutes),
-          detail: 'target: within 4 hours',
-        },
-        {
-          label: 'Alerts closed as false positive',
-          value: falsePositivePercent === null ? '-' : `${falsePositivePercent}%`,
-          detail: `of ${report.alertsReceived.toLocaleString('en-US')} alerts`,
-        },
-      ]
-    : []
+  const selectedCustomer = customers.find(customer => customer.id === report?.customerId)
 
   return (
     <main className={styles.main}>
@@ -95,40 +69,102 @@ export default function ReportsPage() {
           <h1>SOC reports</h1>
           <p>How the SOC performs over a longer period. The dashboard shows what is happening now; this page shows the trend.</p>
         </div>
-        <DropDown aria-label="Reporting period" value={days} onChange={event => setDays(Number(event.target.value))}>
-          {periods.map(period => <option key={period} value={period}>Last {period} days</option>)}
-        </DropDown>
-      </div>
-      <div className={styles.reportsFilter}>
-        <DropDown aria-label="Customer filter" value={customerId} onChange={event => setCustomerId(event.target.value)}>
-          <option value="">All customers with access ({customers.length})</option>
-          {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-        </DropDown>
-        {/* The browser's print dialog can save the page as a PDF. */}
-        <Button variant="secondary" type="button" disabled={!report} onClick={() => window.print()}>Export (PDF)</Button>
-      </div>
-      {error && <p role="alert" className={styles.error}>{error}</p>}
-      {loading && !report && <p className={styles.loading}>Loading report…</p>}
-      {report && (
-        <>
-          <dl className={styles.cardContainer}>
-            {metrics.map(metric => (
-              <div key={metric.label} className={styles.metric}>
-                <dt>{metric.label}</dt>
-                <dd>
-                  <strong>{metric.value}</strong>
-                  <span>{metric.detail}</span>
-                </dd>
-              </div>
+        {canReadReports && (
+          <DropDown
+            aria-label="Reporting period"
+            className={styles.noPrint}
+            value={String(period)}
+            onChange={event => setPeriod(Number(event.target.value) as ReportPeriod)}
+          >
+            {periods.map(option => (
+              <option key={option.value} value={option.value}>{option.label}</option>
             ))}
-          </dl>
-          <div className={styles.reportsOverview}>
-            <AlertsChart alertsPerDay={report.alertsPerDay} from={report.from} />
-            <AlertCaseSummary report={report} />
-          </div>
-          <div className={styles.reportsTable}>
-            <SLAComplianceTable rows={report.perCustomer} />
-          </div>
+          </DropDown>
+        )}
+      </div>
+
+      {!canReadReports ? (
+        <p className={styles.message} role="alert">You do not have permission to view reports.</p>
+      ) : (
+        <>
+          <ReportFilters
+            customers={customers}
+            customerId={customerId}
+            onCustomerChange={setCustomerId}
+            onExport={() => window.print()}
+            exportDisabled={loading || !report}
+          />
+
+          {loading ? (
+            <ReportSkeleton />
+          ) : error || !report ? (
+            <div className={styles.message} role="alert">
+              <p>{error ?? 'Could not load the report. Try again in a moment.'}</p>
+              <Button variant="secondary" type="button" onClick={() => setAttempt(value => value + 1)}>Try again</Button>
+            </div>
+          ) : report.customers.length === 0 ? (
+            <p className={styles.message}>You do not have access to any customers yet, so there is no report data to show.</p>
+          ) : (
+            <>
+              <p className={styles.periodSummary}>
+                <strong>{selectedCustomer ? selectedCustomer.name : `All authorized customers (${report.customers.length})`}</strong>
+                <span>Reporting period: {formatPeriodRange(report.from, report.to)}</span>
+                <span>Generated {formatDateTime(report.generatedAt)}</span>
+              </p>
+
+              <ReportMetrics report={report} />
+
+              <div className={styles.reportsOverview}>
+                <AlertsChart perDay={report.alerts.perDay} period={report.period} />
+                <AlertCaseSummary alerts={report.alerts} cases={report.cases} />
+              </div>
+
+              <div className={styles.breakdowns}>
+                <ReportBreakdown
+                  title="Alerts per severity"
+                  titleId="alerts-per-severity"
+                  items={report.alerts.perSeverity.map(item => ({ key: item.severity, label: item.severity, count: item.count }))}
+                  emptyText="No alerts were received in this period."
+                />
+                <ReportBreakdown
+                  title="Alerts per source"
+                  titleId="alerts-per-source"
+                  subtitle="most alerts first"
+                  items={report.alerts.perSource.map(item => ({ key: item.source, label: item.source || 'Unknown source', count: item.count }))}
+                  emptyText="No alerts were received in this period."
+                  limit={sourceLimit}
+                />
+                <ReportBreakdown
+                  title="Cases per severity"
+                  titleId="cases-per-severity"
+                  subtitle="cases created in this period"
+                  items={report.cases.perSeverity.map(item => ({ key: item.severity, label: item.severity, count: item.count }))}
+                  emptyText="No cases were created in this period."
+                />
+                <ReportBreakdown
+                  title="Cases per tier"
+                  titleId="cases-per-tier"
+                  subtitle="current tier of cases created in this period"
+                  items={report.cases.perTier.map(item => ({ key: String(item.tier), label: `Tier ${item.tier}`, count: item.count }))}
+                  emptyText="No cases were created in this period."
+                />
+              </div>
+
+              {report.customerId === null && (
+                <div className={styles.reportsTable}>
+                  <CustomerActivityTable
+                    customers={report.customers}
+                    alertsPerCustomer={report.alerts.perCustomer}
+                    casesPerCustomer={report.cases.perCustomer}
+                  />
+                </div>
+              )}
+
+              <div className={styles.reportsTable}>
+                <SLAComplianceTable sla={report.sla} />
+              </div>
+            </>
+          )}
         </>
       )}
     </main>
