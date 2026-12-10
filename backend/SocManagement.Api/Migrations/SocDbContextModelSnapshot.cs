@@ -215,6 +215,51 @@ namespace SocManagement.Api.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.CaseTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid?>("AssignedUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CompletedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DueAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedUserId");
+
+                    b.HasIndex("CompletedById");
+
+                    b.HasIndex("TicketId");
+
+                    b.ToTable("CaseTasks");
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.Communication", b =>
                 {
                     b.Property<int>("Id")
@@ -225,6 +270,9 @@ namespace SocManagement.Api.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsInternal")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Message")
                         .IsRequired()
@@ -319,6 +367,98 @@ namespace SocManagement.Api.Migrations
                     b.ToTable("CustomerSlaSettings");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.EvidenceFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("RetentionDays")
+                        .HasColumnType("int");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UploadedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TicketId");
+
+                    b.HasIndex("UploadedById");
+
+                    b.ToTable("EvidenceFiles");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.Observable", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Context")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Verdict")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("TicketId");
+
+                    b.ToTable("Observables");
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.Permission", b =>
                 {
                     b.Property<string>("Key")
@@ -401,6 +541,13 @@ namespace SocManagement.Api.Migrations
                         },
                         new
                         {
+                            Key = "customer.update",
+                            Description = "Change customer details and status, including deactivating a customer.",
+                            IsAssignable = true,
+                            Name = "Edit customers"
+                        },
+                        new
+                        {
                             Key = "ticket.read",
                             Description = "View the ticket list and individual ticket details.",
                             IsAssignable = true,
@@ -468,6 +615,13 @@ namespace SocManagement.Api.Migrations
                             Description = "View how long alerts, cases and logs are kept per customer.",
                             IsAssignable = true,
                             Name = "View retention policy"
+                        },
+                        new
+                        {
+                            Key = "retention.manage",
+                            Description = "Set and lift legal holds on cases, so they are excluded from automatic deletion.",
+                            IsAssignable = true,
+                            Name = "Manage legal holds"
                         },
                         new
                         {
@@ -692,6 +846,13 @@ namespace SocManagement.Api.Migrations
 
                     b.Property<Guid?>("EscalatedByUserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LegalHoldReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("LegalHoldSince")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Priority")
                         .IsRequired()
@@ -1014,6 +1175,31 @@ namespace SocManagement.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.CaseTask", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.User", "AssignedUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SocManagement.Api.Models.User", "CompletedBy")
+                        .WithMany()
+                        .HasForeignKey("CompletedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SocManagement.Api.Models.Ticket", "Ticket")
+                        .WithMany("Tasks")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssignedUser");
+
+                    b.Navigation("CompletedBy");
+
+                    b.Navigation("Ticket");
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.Communication", b =>
                 {
                     b.HasOne("SocManagement.Api.Models.Ticket", "Ticket")
@@ -1042,6 +1228,43 @@ namespace SocManagement.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.EvidenceFile", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.Ticket", "Ticket")
+                        .WithMany("Evidence")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SocManagement.Api.Models.User", "UploadedBy")
+                        .WithMany()
+                        .HasForeignKey("UploadedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Ticket");
+
+                    b.Navigation("UploadedBy");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.Observable", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SocManagement.Api.Models.Ticket", "Ticket")
+                        .WithMany("Observables")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Ticket");
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.SLA", b =>
@@ -1222,9 +1445,15 @@ namespace SocManagement.Api.Migrations
 
                     b.Navigation("Communications");
 
+                    b.Navigation("Evidence");
+
                     b.Navigation("History");
 
+                    b.Navigation("Observables");
+
                     b.Navigation("Sla");
+
+                    b.Navigation("Tasks");
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.User", b =>
