@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import styles from './page.module.css'
+import styles from '../page.module.css'
 
 export default function UserDialog({ title, description, busy = false, onClose, children }: {
   title: string
