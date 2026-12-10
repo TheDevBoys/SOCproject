@@ -66,3 +66,18 @@
   color: #64748b;
   font-size: 12px;
 }
+.unavailable {
+  padding: 18px 16px;
+  color: #647184;
+  font-size: 13px;
+  line-height: 1.5;
+
+  & strong {
+    color: #202731;
+  }
+
+  & p {
+    max-width: 720px;
+    margin: 6px 0 0;
+  }
+}
