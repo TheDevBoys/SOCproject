@@ -163,9 +163,10 @@ export default function CaseDetailPage() {
     if (!validId) return
 
     try {
-      const [caseData, historyData, alertData, taskData, observableData, messageData, evidenceData] = await Promise.all([
-        getTicket(id),
-        getTicketHistory(id),
+      // The case itself must load. The blocks below load separately:
+      // if one of them fails, the rest of the page still works.
+      const [caseData, historyData] = await Promise.all([getTicket(id), getTicketHistory(id)])
+      const [alertResult, taskResult, observableResult, messageResult, evidenceResult] = await Promise.allSettled([
         canReadAlerts ? getAlertsForTicket(id) : Promise.resolve([]),
         getTasks(id),
         getObservables(id),
@@ -174,12 +175,17 @@ export default function CaseDetailPage() {
       ])
       setTicket(caseData)
       setHistory(historyData)
-      setAlerts(alertData)
-      setTasks(taskData)
-      setObservables(observableData)
-      setMessages(messageData)
-      setEvidence(evidenceData)
-      setError(null)
+      if (alertResult.status === 'fulfilled') setAlerts(alertResult.value)
+      if (taskResult.status === 'fulfilled') setTasks(taskResult.value)
+      if (observableResult.status === 'fulfilled') setObservables(observableResult.value)
+      if (messageResult.status === 'fulfilled') setMessages(messageResult.value)
+      if (evidenceResult.status === 'fulfilled') setEvidence(evidenceResult.value)
+
+      const failed = [alertResult, taskResult, observableResult, messageResult, evidenceResult]
+        .find(result => result.status === 'rejected')
+      setError(failed && failed.status === 'rejected'
+        ? `Part of this case could not be loaded: ${failed.reason instanceof Error ? failed.reason.message : 'unknown error'}`
+        : null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load this case.')
     } finally {

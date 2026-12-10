@@ -47,20 +47,21 @@ export default function DashboardContent() {
   const [error, setError] = useState<string | null>(null)
 
   // Only asks for what the user may see; the rest stays empty.
+  // Tickets and alert figures load separately: if one fails, the other still shows.
   const load = useCallback(async () => {
-    try {
-      const [ticketData, statsData] = await Promise.all([
-        canReadTickets ? getTickets() : Promise.resolve([]),
-        canReadAlerts ? getAlertStats() : Promise.resolve(null),
-      ])
-      setTickets(ticketData)
-      setAlertStats(statsData)
-      setError(null)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load the dashboard.')
-    } finally {
-      setLoading(false)
-    }
+    const [ticketResult, statsResult] = await Promise.allSettled([
+      canReadTickets ? getTickets() : Promise.resolve([]),
+      canReadAlerts ? getAlertStats() : Promise.resolve(null),
+    ])
+
+    if (ticketResult.status === 'fulfilled') setTickets(ticketResult.value)
+    if (statsResult.status === 'fulfilled') setAlertStats(statsResult.value)
+
+    const failed = [ticketResult, statsResult].find(result => result.status === 'rejected')
+    setError(failed && failed.status === 'rejected'
+      ? (failed.reason instanceof Error ? failed.reason.message : 'Could not load the dashboard.')
+      : null)
+    setLoading(false)
   }, [canReadTickets, canReadAlerts])
 
   useEffect(() => {
