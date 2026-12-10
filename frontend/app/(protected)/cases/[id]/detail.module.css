@@ -1,73 +1,189 @@
-/* Layout of the case detail page. Colours and cards come from ../page.module.css. */
+/* Case detail page. Colours of the pills come from ../page.module.css. */
 
-.back {
-  align-self: flex-start;
-  font-size: 13px;
-}
+/* ===== Header ===== */
 
 .header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 20px;
+  padding: 20px;
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  background: #fff;
 
   & h1 {
-    margin: 2px 0 10px;
+    margin: 14px 0;
     color: #202731;
-    font-size: 22px;
+    font-size: 20px;
   }
 }
 
-.reference {
-  margin: 0;
-  color: #647184;
-  font-family: Consolas, 'Courier New', monospace;
-  font-size: 13px;
-  font-weight: 700;
+.headerMain {
+  flex: 1;
+  min-width: 0;
 }
 
 .badges {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
+  font-size: 12px;
 }
 
-.headerActions {
+.actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-/* Description on the left, details on the right. Stacked on small screens. */
+.hint {
+  margin: 12px 0 0;
+  color: #647184;
+  font-size: 12px;
+}
+
+/* ===== SLA countdown ===== */
+
+.sla {
+  min-width: 180px;
+  text-align: right;
+}
+
+.slaLabel {
+  margin: 0;
+  color: #647184;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.slaTime {
+  margin: 4px 0 8px;
+  color: #202731;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 24px;
+  font-weight: 700;
+
+  & span {
+    margin-left: 8px;
+    color: #647184;
+    font-size: 12px;
+    font-weight: 400;
+  }
+}
+
+.slaBar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #eef2f7;
+
+  & div {
+    height: 100%;
+    background: #1d6b3d;
+  }
+}
+
+/* Colour of the countdown and the bar per SLA status. */
+.slaTime.AtRisk { color: #c2410c; }
+.slaTime.Breached { color: #a52a2a; }
+.slaBar .AtRisk { background: #ea7a2e; }
+.slaBar .Breached { background: #a52a2a; }
+.slaBar .Paused { background: #94a3b8; }
+
+/* ===== Tabs ===== */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid #d7dee8;
+
+  & button {
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: #334155;
+    font-size: 13px;
+    cursor: pointer;
+  }
+}
+
+.selectedTab {
+  border-bottom-color: #4264e8 !important;
+  color: #4264e8 !important;
+  font-weight: 600;
+}
+
+/* ===== Layout: wide left column, narrow right column ===== */
+
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
   gap: 20px;
   align-items: start;
 
-  @media (max-width: 900px) {
+  @media (max-width: 1000px) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.description {
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* ===== Shared card parts ===== */
+
+.sampleBadge {
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 11px;
+}
+
+.count {
+  margin-left: auto;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 13px;
+}
+
+.text {
   margin: 0;
-  padding: 16px;
   color: #334155;
   font-size: 13px;
   line-height: 1.6;
   white-space: pre-wrap;
 }
 
-.details {
+.cardFooter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  font-size: 12px;
+
+  & p {
+    margin: 0;
+  }
+}
+
+/* ===== Properties ===== */
+
+.properties {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 10px 16px;
+  gap: 10px 20px;
   margin: 0;
-  padding: 16px;
   font-size: 13px;
 
   & dt {
@@ -80,7 +196,194 @@
   }
 }
 
-.history {
+/* ===== Tasks ===== */
+
+.progress {
+  height: 6px;
+  margin: 12px 16px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #eef2f7;
+
+  & div {
+    height: 100%;
+    background: #1d6b3d;
+  }
+}
+
+.taskList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) 160px 110px;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #eef2f7;
+    font-size: 13px;
+  }
+}
+
+.taskDone span:nth-of-type(1) {
+  color: #647184;
+}
+
+/* ===== Observables table ===== */
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  & th {
+    padding: 10px 16px;
+    border-bottom: 1px solid #dce2eb;
+    color: #647184;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  & td {
+    padding: 12px 16px;
+    border-bottom: 1px solid #eef2f7;
+  }
+}
+
+/* ===== Linked alerts ===== */
+
+.alertList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    display: grid;
+    grid-template-columns: 90px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #eef2f7;
+    font-size: 13px;
+  }
+
+  & p {
+    margin: 0;
+    font-size: 12px;
+  }
+}
+
+.alertTitle {
+  color: #4264e8;
+  font-weight: 600;
+}
+
+/* ===== Case chat ===== */
+
+.chat {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    padding: 12px 16px;
+    border-bottom: 1px solid #eef2f7;
+    font-size: 13px;
+  }
+
+  & p {
+    margin: 0 0 4px;
+  }
+}
+
+.internal,
+.external {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.internal {
+  background: #eef2f7;
+  color: #334155;
+}
+
+.external {
+  background: #e0e9ff;
+  color: #3353d1;
+}
+
+.chatForm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px;
+
+  & textarea {
+    width: 100%;
+    min-height: 60px;
+    padding: 8px;
+    border: 1px solid #d7dee8;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 13px;
+  }
+}
+
+.chatOptions {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+}
+
+/* ===== Evidence ===== */
+
+.evidence {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #eef2f7;
+  }
+
+  & p {
+    margin: 0;
+    font-size: 12px;
+  }
+}
+
+.fileName {
+  color: #4264e8;
+  font-family: Consolas, 'Courier New', monospace;
+}
+
+.retention {
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: #e0e9ff;
+  color: #3353d1;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* ===== Timeline ===== */
+
+.timeline {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -92,9 +395,5 @@
     padding: 10px 16px;
     border-bottom: 1px solid #eef2f7;
     font-size: 13px;
-  }
-
-  & li:last-child {
-    border-bottom: 0;
   }
 }
