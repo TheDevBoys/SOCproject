@@ -1,21 +1,36 @@
-import type { Severity } from './ticket'
+export type AlertSeverity = 'Critical' | 'High' | 'Medium' | 'Low'
 
-// Mirrors DTOs/AlertDto.cs.
+export type AlertStatus = 'New' | 'In triage' | 'Promoted' | 'Linked' | 'FalsePositive'
+
 export type Alert = {
   id: number
   title: string
-  // Where the alert comes from, for example "EDR" or "Firewall".
   source: string
-  severity: Severity
-  status: string
-  // UTC, without a time zone suffix. Read it with parseApiDate.
+  severity: AlertSeverity
+  status: AlertStatus
   timestamp: string
   customerId: number
   customerName: string
-  // The case this alert is linked to. null when it is not linked yet.
   ticketId: number | null
   score: number
   sourceDetail: string
   assignedUserId: string | null
   assignedUserName: string | null
+}
+
+export type AlertPage = {
+  items: Alert[]
+  totalCount: number
+  page: number
+  pageSize: number
+}
+
+export type AlertFilters = {
+  customerId: string
+  severity: string
+  source: string
+  status: string
+  search: string
+  sort: string
+  page: number
 }
