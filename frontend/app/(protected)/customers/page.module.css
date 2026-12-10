@@ -234,3 +234,24 @@
     padding: 16px;
   }
 }
+
+/* Messages after saving. */
+.formError,
+.formSaved {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.formError {
+  border: 1px solid #f5c2c0;
+  background: #fde4e4;
+  color: #a52a2a;
+}
+
+.formSaved {
+  border: 1px solid #bfe3cc;
+  background: #e3f4ea;
+  color: #1d6b3d;
+}

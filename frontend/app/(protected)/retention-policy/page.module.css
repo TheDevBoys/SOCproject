@@ -308,3 +308,55 @@
     gap: 4px;
   }
 }
+
+.error {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #f5c2c0;
+  border-radius: 6px;
+  background: #fde4e4;
+  color: #a52a2a;
+  font-size: 13px;
+}
+
+/* A legal hold with the "Lift" button on the right. */
+.holdItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.holdForm {
+  display: flex;
+  justify-self: stretch;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+
+  & .input {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  & button {
+    white-space: nowrap;
+  }
+}
+
+.input {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid #bdc9d8;
+  border-radius: 6px;
+  background-color: #fff;
+  color: #202731;
+  font: inherit;
+  font-size: 13px;
+
+  &:focus-visible {
+    outline: 2px solid #4264e8;
+    outline-offset: 1px;
+  }
+}

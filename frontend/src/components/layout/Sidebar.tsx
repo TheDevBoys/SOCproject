@@ -3,10 +3,11 @@
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '../../hooks/useAuth'
+import { canOpenPage } from '../../utils/pageAccess'
 import Icon, { type IconName } from '../ui/Icon'
 import styles from './Sidebar.module.css'
 
-const groups: { title: string; items: { label: string; roles: string; permission?: string; icon: IconName; href?: string }[] }[] = [
+const groups: { title: string; items: { label: string; roles: string; icon: IconName; href?: string }[] }[] = [
   {
     title: 'Workspace',
     items: [
@@ -19,7 +20,7 @@ const groups: { title: string; items: { label: string; roles: string; permission
     title: 'Management',
     items: [
       { label: 'Customers', roles: 'account manager, superuser', icon: 'building', href: '/customers' },
-      { label: 'Users & roles', roles: 'user.read', permission: 'user.read', icon: 'users', href: '/users-roles' },
+      { label: 'Users & roles', roles: 'user.read', icon: 'users', href: '/users-roles' },
       { label: 'Customer access', roles: 'superuser', icon: 'key', href: '/customer-access' },
       { label: 'Retention policy', roles: 'superuser', icon: 'clock', href: '/retention-policy' },
       { label: 'Audit log', roles: 'Tier 3, superuser', icon: 'list', href: '/audit-log' },
@@ -41,6 +42,12 @@ export default function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
   const { user } = useAuth()
   const accountActive = pathname === '/account' || pathname.startsWith('/account/')
 
+  // Only pages the user may open (see utils/pageAccess). A group without any of them is left out.
+  const permissions = user?.permissions ?? []
+  const visibleGroups = groups
+    .map(group => ({ ...group, items: group.items.filter(item => !item.href || canOpenPage(item.href, permissions)) }))
+    .filter(group => group.items.length > 0)
+
   return (
     <aside className={[styles.sidebar, collapsed && styles.collapsed].filter(Boolean).join(' ')}>
       <div className={styles.brand}>
@@ -60,11 +67,11 @@ export default function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
         <span className={styles.menuLabel}>Collapse menu</span>
       </button>
       <nav id="main-navigation" className={styles.navigation} aria-label="Main navigation">
-        {groups.map(group => (
+        {visibleGroups.map(group => (
           <section key={group.title} className={styles.group} aria-label={group.title}>
             <h2>{group.title}</h2>
             <ul>
-              {group.items.filter(item => !item.permission || user?.permissions.includes(item.permission)).map(item => {
+              {group.items.map(item => {
                 const label = (
                   <>
                     <Icon name={item.icon} />

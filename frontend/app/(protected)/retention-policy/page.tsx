@@ -1,54 +1,163 @@
 'use client'
 
 import Link from 'next/link'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
+import { usePermission } from '../../../src/hooks/usePermission'
+import { getCustomers } from '../../../src/services/customers'
+import {
+  getLegalHolds,
+  getRetentionPolicies,
+  liftLegalHold,
+  runRetentionDryRun,
+  setLegalHold,
+} from '../../../src/services/retention'
+import { parseApiDate } from '../../../src/utils/dates'
 import styles from './page.module.css'
+import type { Customer } from '../../../src/types/customer'
+import type { ExpiryAction, LegalHold, RetentionDryRun, RetentionPolicy } from '../../../src/types/retention'
 
 type RetentionTone = 'short' | 'long' | 'mixed' | 'neutral'
 
-type DataTypePolicy = {
-  dataType: string
-  retention: string
-  tone: RetentionTone
-  countedFrom: string
-  override: 'Yes' | 'No'
-  whenExpired: string
+// The default retention period of a customer. Other values are shown as an override.
+const defaultCustomerDays = 90
+
+const expiryLabels: Record<ExpiryAction, string> = {
+  Delete: 'Deleted',
+  DeleteWithCase: 'Deleted with the case',
+  Archive: 'Archived',
 }
-
-const policies: DataTypePolicy[] = [
-  { dataType: 'Alerts, false positive', retention: '30 days', tone: 'short', countedFrom: 'Alert closed', override: 'Yes', whenExpired: 'Deleted' },
-  { dataType: 'Alerts, promoted to case', retention: 'Follows the case', tone: 'neutral', countedFrom: 'Case closed', override: 'No', whenExpired: 'Deleted with the case' },
-  { dataType: 'Closed cases (tasks, chat, timeline)', retention: '90 days', tone: 'long', countedFrom: 'Case closed', override: 'Yes', whenExpired: 'Deleted' },
-  { dataType: 'Evidence attachments', retention: '30 or 90 days', tone: 'mixed', countedFrom: 'Label per file', override: 'Yes', whenExpired: 'Deleted' },
-  { dataType: 'Audit log', retention: '[to be decided]', tone: 'neutral', countedFrom: 'Created', override: 'No', whenExpired: 'Archived' },
-]
-
-const deletionRun = {
-  lastRun: 'today 03:00',
-  lastRunDeleted: 18204,
-  nextRun: 'tomorrow 03:00',
-  expiring: [
-    { label: 'Label 30 days', count: 41802, tone: 'short' as const },
-    { label: 'Label 90 days', count: 11109, tone: 'long' as const },
-  ],
-}
-
-const expiringTotal = deletionRun.expiring.reduce((sum, item) => sum + item.count, 0)
-
-const legalHolds = [
-  { caseId: 'CASE-2026-0098', customer: 'Bank Alpha', reason: 'Regulator investigation', since: '12-09-2026' },
-  { caseId: 'CASE-2026-0071', customer: 'Care Beta', reason: 'Legal dispute', since: '28-08-2026' },
-]
-
-const customerOverrides = [
-  { customer: 'Energy Zeta', falsePositives: '90 days', cases: '90 days', evidence: '90 days', reason: 'Contract agreement, longer' },
-  { customer: 'Education Eta', falsePositives: '30 days', cases: '30 days', evidence: '30 days', reason: 'Contract agreement, shorter' },
-]
 
 const formatNumber = (value: number) => value.toLocaleString('en-US')
 
+function formatDate(value: string) {
+  return new Date(parseApiDate(value)).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
+function formatDateTime(value: string) {
+  return new Date(parseApiDate(value)).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+// "30 days" or the note, for example "Follows the case".
+function retentionText(policy: RetentionPolicy) {
+  return policy.retentionPeriodInDays !== null ? `${policy.retentionPeriodInDays} days` : policy.retentionNote ?? '-'
+}
+
+// Colour of the retention pill: short (30 days), long (90 days), mixed (a choice) or neutral.
+function retentionTone(policy: RetentionPolicy): RetentionTone {
+  if (policy.retentionPeriodInDays !== null) {
+    return policy.retentionPeriodInDays <= 30 ? 'short' : 'long'
+  }
+  return policy.retentionNote?.includes(' or ') ? 'mixed' : 'neutral'
+}
+
+function caseReference(id: number) {
+  return `CASE-${String(id).padStart(4, '0')}`
+}
+
 export default function RetentionPolicyPage() {
+  const canManage = usePermission('retention.manage')
+
+  const [policies, setPolicies] = useState<RetentionPolicy[]>([])
+  const [holds, setHolds] = useState<LegalHold[]>([])
+  const [overrides, setOverrides] = useState<Customer[]>([])
+  const [dryRun, setDryRun] = useState<RetentionDryRun | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [running, setRunning] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Form for a new legal hold.
+  const [holdCase, setHoldCase] = useState('')
+  const [holdReason, setHoldReason] = useState('')
+  const [savingHold, setSavingHold] = useState(false)
+  const [liftingId, setLiftingId] = useState<number | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const [policyData, holdData, customerData] = await Promise.all([
+        getRetentionPolicies(),
+        getLegalHolds(),
+        getCustomers(),
+      ])
+      setPolicies(policyData)
+      setHolds(holdData)
+      setOverrides(customerData.filter(customer => customer.retentionDays !== defaultCustomerDays))
+      setError(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load the retention policy.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  async function startDryRun() {
+    setRunning(true)
+    setError(null)
+    try {
+      setDryRun(await runRetentionDryRun())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The dry run failed.')
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  async function addHold(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    // Accepts "12", "0012" and "CASE-0012".
+    const ticketId = Number(holdCase.trim().replace(/^case-/i, ''))
+    if (!Number.isInteger(ticketId) || ticketId <= 0) {
+      setError('Enter a case number, for example CASE-0012.')
+      return
+    }
+    if (holdReason.trim() === '') {
+      setError('Enter a reason for the legal hold.')
+      return
+    }
+
+    setSavingHold(true)
+    setError(null)
+    try {
+      await setLegalHold(ticketId, holdReason.trim())
+      setHoldCase('')
+      setHoldReason('')
+      setHolds(await getLegalHolds())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not set the legal hold.')
+    } finally {
+      setSavingHold(false)
+    }
+  }
+
+  async function removeHold(hold: LegalHold) {
+    if (!window.confirm(`Lift the legal hold on ${caseReference(hold.ticketId)}? The normal retention period applies again.`)) {
+      return
+    }
+
+    setLiftingId(hold.ticketId)
+    setError(null)
+    try {
+      await liftLegalHold(hold.ticketId)
+      setHolds(await getLegalHolds())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not lift the legal hold.')
+    } finally {
+      setLiftingId(null)
+    }
+  }
+
+  const expiringTotal = dryRun ? dryRun.label30Within7Days + dryRun.label90Within7Days : 0
+  const expiring = dryRun
+    ? [
+        { label: 'Label 30 days', count: dryRun.label30Within7Days, tone: 'short' as const },
+        { label: 'Label 90 days', count: dryRun.label90Within7Days, tone: 'long' as const },
+      ]
+    : []
 
   return (
     <main className={styles.main}>
@@ -56,6 +165,8 @@ export default function RetentionPolicyPage() {
         <h1>Retention policy</h1>
         <p>How long data is kept. Data with a 30 or 90 day retention period is deleted automatically and permanently when it expires.</p>
       </div>
+
+      {error && <p role="alert" className={styles.error}>{error}</p>}
 
       <Card title="Default policy per data type" titleId="default-policy-title" flush>
         <div className={styles.tableScroll} role="region" aria-label="Default policy per data type table" tabIndex={0}>
@@ -71,60 +182,116 @@ export default function RetentionPolicyPage() {
             </thead>
             <tbody>
               {policies.map(policy => (
-                <tr key={policy.dataType}>
+                <tr key={policy.id}>
                   <th scope="row">{policy.dataType}</th>
-                  <td><span className={[styles.pill, styles[policy.tone]].join(' ')}>{policy.retention}</span></td>
+                  <td><span className={[styles.pill, styles[retentionTone(policy)]].join(' ')}>{retentionText(policy)}</span></td>
                   <td>{policy.countedFrom}</td>
-                  <td>{policy.override}</td>
-                  <td>{policy.whenExpired}</td>
+                  <td>{policy.canOverride ? 'Yes' : 'No'}</td>
+                  <td>{expiryLabels[policy.whenExpired]}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className={styles.cardNote}>The audit log retention period is not set yet and must be agreed with the client.</p>
+        {loading && <p className={styles.cardNote}>Loading…</p>}
+        {!loading && policies.some(policy => policy.retentionNote?.includes('to be decided')) && (
+          <p className={styles.cardNote}>The audit log retention period is not set yet and must be agreed with the client.</p>
+        )}
       </Card>
 
       <div className={styles.columns}>
-        <Card title="Deletion run" titleId="deletion-run-title" badge={<span className={styles.successBadge}>Last run succeeded</span>}>
-          <dl className={styles.details}>
-            <div><dt>Last run</dt><dd>{deletionRun.lastRun}, {formatNumber(deletionRun.lastRunDeleted)} records deleted</dd></div>
-            <div><dt>Next run</dt><dd>{deletionRun.nextRun}</dd></div>
-            <div><dt>Within 7 days</dt><dd><strong className={styles.number}>{formatNumber(expiringTotal)}</strong> records expire</dd></div>
-          </dl>
-          <div className={styles.bars}>
-            {deletionRun.expiring.map(item => (
-              <div key={item.label} className={styles.bar}>
-                <div className={styles.barLabel}>
-                  <span>{item.label}</span>
-                  <strong className={styles.number}>{formatNumber(item.count)}</strong>
-                </div>
-                <div className={styles.track} aria-hidden="true">
-                  <div className={[styles.fill, styles[item.tone]].join(' ')} style={{ width: `${(item.count / expiringTotal) * 100}%` }} />
-                </div>
+        <Card
+          title="Deletion run"
+          titleId="deletion-run-title"
+          badge={dryRun ? <span className={styles.successBadge}>Dry run {formatDateTime(dryRun.checkedAt)}</span> : undefined}
+        >
+          {dryRun ? (
+            <>
+              <dl className={styles.details}>
+                <div><dt>Expired now</dt><dd><strong className={styles.number}>{formatNumber(dryRun.expiredNow)}</strong> records</dd></div>
+                <div><dt>Within 7 days</dt><dd><strong className={styles.number}>{formatNumber(expiringTotal)}</strong> records expire</dd></div>
+                <div><dt>Legal hold</dt><dd>{formatNumber(dryRun.skippedLegalHold)} records skipped</dd></div>
+              </dl>
+              <div className={styles.bars}>
+                {expiring.map(item => (
+                  <div key={item.label} className={styles.bar}>
+                    <div className={styles.barLabel}>
+                      <span>{item.label}</span>
+                      <strong className={styles.number}>{formatNumber(item.count)}</strong>
+                    </div>
+                    <div className={styles.track} aria-hidden="true">
+                      <div
+                        className={[styles.fill, styles[item.tone]].join(' ')}
+                        style={{ width: `${expiringTotal === 0 ? 0 : (item.count / expiringTotal) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          ) : (
+            <p className={styles.holdMeta}>Run a dry run to see what the deletion run would remove.</p>
+          )}
           <div className={styles.runActions}>
-            <Button variant="primary" type="button" aria-disabled="true">Run dry run</Button>
+            <Button variant="primary" type="button" loading={running} onClick={startDryRun}>Run dry run</Button>
             <p>Shows what would be removed without deleting anything.</p>
           </div>
         </Card>
 
-        <Card title="Legal hold" titleId="legal-hold-title" badge={<span className={styles.warningBadge}>{legalHolds.length} cases</span>} flush>
-          <ul className={styles.holdList}>
-            {legalHolds.map(hold => (
-              <li key={hold.caseId}>
-                <p className={styles.holdTitle}>
-                  <Link href="/cases" className={styles.caseLink}>{hold.caseId}</Link> {hold.customer}
-                </p>
-                <p className={styles.holdMeta}>{hold.reason} · since {hold.since}</p>
-              </li>
-            ))}
-          </ul>
+        <Card
+          title="Legal hold"
+          titleId="legal-hold-title"
+          badge={<span className={styles.warningBadge}>{holds.length} {holds.length === 1 ? 'case' : 'cases'}</span>}
+          flush
+        >
+          {holds.length === 0 ? (
+            <p className={styles.holdFooter}>{loading ? 'Loading…' : 'No cases under legal hold.'}</p>
+          ) : (
+            <ul className={styles.holdList}>
+              {holds.map(hold => (
+                <li key={hold.ticketId} className={styles.holdItem}>
+                  <div>
+                    <p className={styles.holdTitle}>
+                      <Link href={`/cases/${hold.ticketId}`} className={styles.caseLink}>{caseReference(hold.ticketId)}</Link> {hold.customerName}
+                    </p>
+                    <p className={styles.holdMeta}>{hold.reason} · since {formatDate(hold.since)}</p>
+                  </div>
+                  {canManage && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      loading={liftingId === hold.ticketId}
+                      onClick={() => removeHold(hold)}
+                    >
+                      Lift
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
           <div className={styles.holdFooter}>
             <p>Cases under legal hold are excluded from automatic deletion until a superuser lifts the hold.</p>
-            <Button variant="secondary" type="button" aria-disabled="true">Set legal hold</Button>
+            {canManage && (
+              <form className={styles.holdForm} onSubmit={addHold}>
+                <input
+                  className={styles.input}
+                  placeholder="Case, e.g. CASE-0012"
+                  aria-label="Case number"
+                  value={holdCase}
+                  onChange={event => setHoldCase(event.target.value)}
+                />
+                <input
+                  className={styles.input}
+                  placeholder="Reason"
+                  aria-label="Reason"
+                  maxLength={300}
+                  value={holdReason}
+                  onChange={event => setHoldReason(event.target.value)}
+                />
+                <Button variant="secondary" type="submit" loading={savingHold}>Set legal hold</Button>
+              </form>
+            )}
           </div>
         </Card>
       </div>
@@ -132,33 +299,36 @@ export default function RetentionPolicyPage() {
       <Card
         title="Customer overrides"
         titleId="customer-overrides-title"
-        badge={<Button variant="secondary" type="button" className={styles.headerAction} aria-disabled="true">Add override</Button>}
+        subtitle={`customers with a retention period other than ${defaultCustomerDays} days`}
+        badge={<Link href="/customers" className={styles.caseLink}>Change on the Customers page</Link>}
         flush
       >
-        <div className={styles.tableScroll} role="region" aria-label="Customer overrides table" tabIndex={0}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">Customer</th>
-                <th scope="col">False positives</th>
-                <th scope="col">Cases</th>
-                <th scope="col">Evidence</th>
-                <th scope="col">Reason</th>
-              </tr>
-            </thead>
-            <tbody>
-              {customerOverrides.map(override => (
-                <tr key={override.customer}>
-                  <th scope="row">{override.customer}</th>
-                  <td className={styles.number}>{override.falsePositives}</td>
-                  <td className={styles.number}>{override.cases}</td>
-                  <td className={styles.number}>{override.evidence}</td>
-                  <td>{override.reason}</td>
+        {overrides.length === 0 ? (
+          <p className={styles.cardNote}>{loading ? 'Loading…' : 'Every customer uses the default retention period.'}</p>
+        ) : (
+          <div className={styles.tableScroll} role="region" aria-label="Customer overrides table" tabIndex={0}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Cases</th>
+                  <th scope="col">Evidence (default label)</th>
+                  <th scope="col">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {overrides.map(customer => (
+                  <tr key={customer.id}>
+                    <th scope="row">{customer.name}</th>
+                    <td className={styles.number}>{customer.retentionDays} days</td>
+                    <td className={styles.number}>{customer.retentionDays <= 30 ? 30 : 90} days</td>
+                    <td>{customer.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
     </main>
   )

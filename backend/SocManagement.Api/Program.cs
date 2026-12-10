@@ -36,6 +36,7 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITenantService, TenantService>();
 // Klantscheiding: welke klanten mag de ingelogde gebruiker zien.
 builder.Services.AddScoped<ICustomerScope, CustomerScope>();
+builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IReportsService, ReportsService>();
 builder.Services.AddScoped<IMfaService, MfaService>();
 builder.Services.AddScoped<IInvitationService, InvitationService>();
