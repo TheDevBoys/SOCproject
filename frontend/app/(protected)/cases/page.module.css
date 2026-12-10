@@ -194,10 +194,16 @@
   }
 
   & td {
-    padding: 13px 12px;
+    padding: 12px 10px;
     border-top: 1px solid #e4e9f0;
     color: #202731;
     line-height: 1.4;
+  }
+
+  /* Dates such as "8 Dec 10:44" stay on one line. */
+  /* Cells stay on one line; only the case title may wrap. The table scrolls sideways when needed. */
+  & td {
+    white-space: nowrap;
   }
 
   & tbody tr:hover {
@@ -207,7 +213,10 @@
 
 .caseTitle {
   display: block;
+  min-width: 180px;
+  max-width: 260px;
   margin-top: 2px;
+  white-space: normal;
   color: #647184;
   font-size: 12px;
 }
@@ -271,10 +280,61 @@
   white-space: nowrap;
 }
 
+/* Owner cell: name or queue, with a small "Pick up" link when nobody owns the case. */
+.owner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.pickUp {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #4264e8;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #4264e8;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    color: #94a3b8;
+    cursor: wait;
+  }
+}
+
 .rowActions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+
+  /* Smaller controls than elsewhere: they sit in a table row. */
+  & button,
+  & select {
+    min-height: 32px;
+    font-size: 12px;
+  }
+
+  & button {
+    padding: 6px 12px;
+    white-space: nowrap;
+  }
+
+  /* As wide as its text plus the arrow. */
+  & select {
+    width: auto;
+    padding: 6px 28px 6px 10px;
+  }
 }
 
 .error {
@@ -318,4 +378,9 @@
   .main {
     padding: 16px;
   }
+}
+
+/* A case reference that opens the case detail page. */
+.caseRef.caseLink {
+  color: #4264e8;
 }

@@ -27,3 +27,13 @@ export type Ticket = {
   tier: number
   escalatedByName: string | null
 }
+
+// Mirrors DTOs/TicketHistoryDto.cs: one line in the history of a case.
+export type TicketHistoryItem = {
+  id: number
+  action: string
+  // UTC, without a time zone suffix. Read it with parseApiDate.
+  timestamp: string
+  userId: string
+  userName: string
+}

@@ -5,6 +5,8 @@ namespace SocManagement.Api.DTOs;
 public class AlertFilterDto
 {
     public int? CustomerId { get; set; }
+    // Alleen de alerts die aan dit ticket hangen (voor de case-detailpagina).
+    public int? TicketId { get; set; }
     public Severity? Severity { get; set; }
     public string? Source { get; set; }
     public string? Status { get; set; }

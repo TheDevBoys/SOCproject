@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import Button from '../../../src/components/ui/Button'
 import DropDown from '../../../src/components/ui/DropDown'
@@ -27,6 +28,16 @@ const statusBadges: Record<TicketStatus, string> = {
   'Waiting on customer': styles.waiting,
   Resolved: styles.resolved,
   Closed: styles.closed,
+}
+
+// Shorter names in the "Change status" dropdown, so it stays narrow.
+// The value sent to the backend stays the full status.
+const statusOptionLabels: Record<TicketStatus, string> = {
+  New: 'New',
+  Open: 'Open',
+  'Waiting on customer': 'Waiting',
+  Resolved: 'Resolved',
+  Closed: 'Closed',
 }
 
 const pageSize = 8
@@ -210,7 +221,10 @@ export default function CasesPage() {
                 <span className={[styles.pill, severityBadges[item.severity]].join(' ')}>{item.severity}</span>
                 <div className={styles.queueText}>
                   <p>
-                    <span className={styles.caseRef}>{caseReference(item)}</span> {item.title}
+                    <Link href={`/cases/${item.id}`} className={[styles.caseRef, styles.caseLink].join(' ')}>
+                      {caseReference(item)}
+                    </Link>{' '}
+                    {item.title}
                   </p>
                   <p className={styles.muted}>
                     {item.customerName} · tier {item.tier} · escalated by {item.escalatedByName} · last update {formatShortDateTime(item.lastUpdated, now)}
@@ -261,7 +275,9 @@ export default function CasesPage() {
               {visibleCases.map(item => (
                 <tr key={item.id}>
                   <td>
-                    <span className={styles.caseRef}>{caseReference(item)}</span>
+                    <Link href={`/cases/${item.id}`} className={[styles.caseRef, styles.caseLink].join(' ')}>
+                      {caseReference(item)}
+                    </Link>
                     <span className={styles.caseTitle}>{item.title}</span>
                   </td>
                   <td>
@@ -274,7 +290,22 @@ export default function CasesPage() {
                   <td>
                     <span className={[styles.pill, statusBadges[item.status]].join(' ')}>{item.status}</span>
                   </td>
-                  <td>{ownerLabel(item)}</td>
+                  <td>
+                    {/* No owner yet: you can pick the case up right here. */}
+                    <div className={styles.owner}>
+                      <span>{ownerLabel(item)}</span>
+                      {canAssign && item.assignedUserId === null && !isFinished(item) && (
+                        <button
+                          type="button"
+                          className={styles.pickUp}
+                          disabled={busyId === item.id}
+                          onClick={() => pickUp(item)}
+                        >
+                          Pick up
+                        </button>
+                      )}
+                    </div>
+                  </td>
                   <td>
                     <SlaBadge sla={item.sla} now={now} />
                   </td>
@@ -283,11 +314,6 @@ export default function CasesPage() {
                   {showActions && (
                     <td>
                       <div className={styles.rowActions}>
-                        {canAssign && item.assignedUserId === null && !isFinished(item) && (
-                          <Button type="button" variant="secondary" loading={busyId === item.id} onClick={() => pickUp(item)}>
-                            Pick up
-                          </Button>
-                        )}
                         {canUpdate && item.nextStatuses.length > 0 && (
                           <DropDown
                             aria-label={`Change status of ${caseReference(item)}`}
@@ -297,7 +323,7 @@ export default function CasesPage() {
                           >
                             <option value="" disabled>Change status</option>
                             {item.nextStatuses.map(status => (
-                              <option key={status} value={status}>{status}</option>
+                              <option key={status} value={status}>{statusOptionLabels[status]}</option>
                             ))}
                           </DropDown>
                         )}

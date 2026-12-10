@@ -53,6 +53,11 @@ public class AlertController : ControllerBase
             query = query.Where(a => a.CustomerId == filter.CustomerId.Value);
         }
 
+        if (filter.TicketId.HasValue)
+        {
+            query = query.Where(a => a.TicketId == filter.TicketId.Value);
+        }
+
         if (filter.Severity.HasValue)
         {
             query = query.Where(a => a.Severity == filter.Severity.Value);
