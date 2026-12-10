@@ -57,6 +57,23 @@ public static class Permissions
         public const string Manage = "sla.manage";
     }
 
+    // Toegang tot de pagina's die nog geen eigen endpoints hebben. Als die endpoints
+    // komen, gebruiken ze dezelfde rechten.
+    public static class Audit
+    {
+        public const string Read = "audit.read";
+    }
+
+    public static class Retention
+    {
+        public const string Read = "retention.read";
+    }
+
+    public static class Reports
+    {
+        public const string Read = "report.read";
+    }
+
     public static IReadOnlyList<string> All { get; } = typeof(Permissions).GetNestedTypes()
         .SelectMany(group => group.GetFields(BindingFlags.Public | BindingFlags.Static))
         .Where(field => field.IsLiteral && field.FieldType == typeof(string))

@@ -454,6 +454,27 @@ namespace SocManagement.Api.Migrations
                             Description = "Change a customer's SLA settings: response and resolution times, clocks, business hours, warning threshold and target percentages. New values apply to new tickets only.",
                             IsAssignable = true,
                             Name = "Manage SLA settings"
+                        },
+                        new
+                        {
+                            Key = "audit.read",
+                            Description = "View the audit log: sign-ins, changes to users, roles and customer access, and other recorded actions.",
+                            IsAssignable = true,
+                            Name = "View audit log"
+                        },
+                        new
+                        {
+                            Key = "retention.read",
+                            Description = "View how long alerts, cases and logs are kept per customer.",
+                            IsAssignable = true,
+                            Name = "View retention policy"
+                        },
+                        new
+                        {
+                            Key = "report.read",
+                            Description = "View SOC reports with alert, case and SLA figures for the customers you have access to.",
+                            IsAssignable = true,
+                            Name = "View SOC reports"
                         });
                 });
 

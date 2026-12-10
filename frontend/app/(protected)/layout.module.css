@@ -22,3 +22,35 @@
     grid-template-columns: 64px minmax(0, 1fr);
   }
 }
+
+/* Shown instead of a page the signed-in user may not open. */
+.noAccess {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 560px;
+  padding: 24px;
+
+  & h1 {
+    margin: 0;
+    color: #202731;
+    font-size: 22px;
+  }
+
+  & p {
+    margin: 0;
+    color: #647184;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  & code {
+    font-size: 13px;
+  }
+
+  & a {
+    color: #4264e8;
+    font-size: 14px;
+  }
+}
