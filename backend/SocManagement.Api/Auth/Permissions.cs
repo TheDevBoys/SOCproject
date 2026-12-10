@@ -57,6 +57,11 @@ public static class Permissions
         public const string Manage = "sla.manage";
     }
 
+    public static class Reports
+    {
+        public const string Read = "report.read";
+    }
+
     public static IReadOnlyList<string> All { get; } = typeof(Permissions).GetNestedTypes()
         .SelectMany(group => group.GetFields(BindingFlags.Public | BindingFlags.Static))
         .Where(field => field.IsLiteral && field.FieldType == typeof(string))

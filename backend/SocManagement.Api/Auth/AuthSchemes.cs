@@ -7,4 +7,6 @@ public static class AuthSchemes
     public const string Session = CookieAuthenticationDefaults.AuthenticationScheme;
 
     public const string MfaPending = "MfaPending";
+
+    public const string SessionIdClaim = "session_id";
 }

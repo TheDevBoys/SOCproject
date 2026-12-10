@@ -1,8 +1,18 @@
 import { apiFetch } from './api'
-import type { Ticket, TicketStatus } from '../types/ticket'
+import type { Ticket, TicketHistoryItem, TicketStatus } from '../types/ticket'
 
 export function getTickets() {
   return apiFetch<Ticket[]>('/tickets')
+}
+
+// One case for the detail page. 404 when it does not exist or belongs to another customer.
+export function getTicket(id: number) {
+  return apiFetch<Ticket>(`/tickets/${id}`)
+}
+
+// What happened on a case, newest first.
+export function getTicketHistory(id: number) {
+  return apiFetch<TicketHistoryItem[]>(`/tickets/${id}/history`)
 }
 
 // A reason is required for "Waiting on customer": it pauses the SLA.

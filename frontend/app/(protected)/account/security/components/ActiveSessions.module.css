@@ -1,0 +1,102 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid #e4e9f0;
+
+  & p {
+    margin: 0;
+  }
+}
+
+.note,
+.empty {
+  margin: 0;
+  color: #647184;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.empty {
+  padding: 18px 16px;
+}
+
+.state {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 18px 16px;
+
+  & p {
+    margin: 0;
+  }
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-top: 1px solid #e4e9f0;
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.skeletonIcon,
+.skeletonLine,
+.skeletonLineShort {
+  border-radius: 6px;
+  background: linear-gradient(90deg, #eef2f7 25%, #f7f9fb 50%, #eef2f7 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+}
+
+.skeletonIcon {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+}
+
+.skeletonLines {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+}
+
+.skeletonLine {
+  width: 55%;
+  height: 12px;
+}
+
+.skeletonLineShort {
+  width: 35%;
+  height: 10px;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonIcon,
+  .skeletonLine,
+  .skeletonLineShort {
+    animation: none;
+  }
+}

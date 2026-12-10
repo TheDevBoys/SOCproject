@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import AuthLayout from '../../../src/components/auth/AuthLayout'
-import AcceptInvitationForm from '../../../src/components/auth/AcceptInvitationForm'
+import AcceptInvitationForm from './components/AcceptInvitationForm'
 import styles from '../../../src/components/auth/AuthLayout.module.css'
 
 export const metadata = {

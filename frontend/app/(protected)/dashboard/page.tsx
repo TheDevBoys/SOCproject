@@ -1,5 +1,5 @@
-import DailyAlertsChart from '../../../src/components/dashboard/DailyAlertsCharts';
-import CaseTable from '../../../src/components/dashboard/CaseTable';
+import DailyAlertsChart from './components/DailyAlertsCharts';
+import CaseTable from './components/CaseTable';
 import styles from './page.module.css'
 
 export const metadata = {
