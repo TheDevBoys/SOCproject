@@ -6,19 +6,20 @@ import Card from '../../../src/components/ui/Card'
 import DropDown from '../../../src/components/ui/DropDown'
 import TextField from '../../../src/components/ui/TextField'
 import SelectField from '../../../src/components/ui/SelectField'
+import CustomerSlaSettings from '../../../src/components/customers/CustomerSlaSettings'
 import styles from './page.module.css'
 import type { Customer, CustomerStatus, DataIsolation } from '../../../src/types/customer'
 
 const sampleCustomers: Customer[] = [
-  { id: 1, name: 'Bank Alpha', sector: 'Bank', dataIsolation: 'OwnDatabase', slaProfile: 'Premium 24/7', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'J. Peeters', contactEmail: 'j.peeters@bankalpha.example', status: 'Active' },
-  { id: 2, name: 'Care Beta', sector: 'Healthcare', dataIsolation: 'OwnDatabase', slaProfile: 'Premium 24/7', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'M. de Vries', contactEmail: 'm.devries@carebeta.example', status: 'Active' },
-  { id: 3, name: 'Municipality Gamma', sector: 'Government', dataIsolation: 'OwnSchema', slaProfile: 'Standard, office hours', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'H. Smit', contactEmail: 'h.smit@gamma.example', status: 'Active' },
-  { id: 4, name: 'Logistics Delta', sector: 'Logistics', dataIsolation: 'SharedRowLevelSecurity', slaProfile: 'Standard, office hours', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'E. Bakker', contactEmail: 'e.bakker@logisticsdelta.example', status: 'Active' },
-  { id: 5, name: 'Retail Epsilon', sector: 'Retail', dataIsolation: 'SharedRowLevelSecurity', slaProfile: 'Standard, office hours', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'S. Meijer', contactEmail: 's.meijer@retailepsilon.example', status: 'Active' },
-  { id: 6, name: 'Energy Zeta', sector: 'Energy', dataIsolation: 'OwnSchema', slaProfile: 'Premium 24/7', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'T. Visser', contactEmail: 't.visser@energyzeta.example', status: 'Active' },
-  { id: 7, name: 'Education Eta', sector: 'Education', dataIsolation: 'SharedRowLevelSecurity', slaProfile: 'Basic, office hours', retentionDays: 30, dataResidency: 'Netherlands', contactName: 'L. de Groot', contactEmail: 'l.degroot@educationeta.example', status: 'Onboarding' },
-  { id: 8, name: 'Insurer Theta', sector: 'Insurance', dataIsolation: 'OwnDatabase', slaProfile: 'Premium 24/7', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'A. Mulder', contactEmail: 'a.mulder@insurertheta.example', status: 'Active' },
-  { id: 9, name: 'Transport Iota', sector: 'Logistics', dataIsolation: 'SharedRowLevelSecurity', slaProfile: 'Basic, office hours', retentionDays: 30, dataResidency: 'Netherlands', contactName: 'R. Bos', contactEmail: 'r.bos@transportiota.example', status: 'Inactive' },
+  { id: 1, name: 'Bank Alpha', sector: 'Bank', dataIsolation: 'OwnDatabase', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'J. Peeters', contactEmail: 'j.peeters@bankalpha.example', status: 'Active' },
+  { id: 2, name: 'Care Beta', sector: 'Healthcare', dataIsolation: 'OwnDatabase', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'M. de Vries', contactEmail: 'm.devries@carebeta.example', status: 'Active' },
+  { id: 3, name: 'Municipality Gamma', sector: 'Government', dataIsolation: 'OwnSchema', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'H. Smit', contactEmail: 'h.smit@gamma.example', status: 'Active' },
+  { id: 4, name: 'Logistics Delta', sector: 'Logistics', dataIsolation: 'SharedRowLevelSecurity', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'E. Bakker', contactEmail: 'e.bakker@logisticsdelta.example', status: 'Active' },
+  { id: 5, name: 'Retail Epsilon', sector: 'Retail', dataIsolation: 'SharedRowLevelSecurity', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'S. Meijer', contactEmail: 's.meijer@retailepsilon.example', status: 'Active' },
+  { id: 6, name: 'Energy Zeta', sector: 'Energy', dataIsolation: 'OwnSchema', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'T. Visser', contactEmail: 't.visser@energyzeta.example', status: 'Active' },
+  { id: 7, name: 'Education Eta', sector: 'Education', dataIsolation: 'SharedRowLevelSecurity', retentionDays: 30, dataResidency: 'Netherlands', contactName: 'L. de Groot', contactEmail: 'l.degroot@educationeta.example', status: 'Onboarding' },
+  { id: 8, name: 'Insurer Theta', sector: 'Insurance', dataIsolation: 'OwnDatabase', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'A. Mulder', contactEmail: 'a.mulder@insurertheta.example', status: 'Active' },
+  { id: 9, name: 'Transport Iota', sector: 'Logistics', dataIsolation: 'SharedRowLevelSecurity', retentionDays: 30, dataResidency: 'Netherlands', contactName: 'R. Bos', contactEmail: 'r.bos@transportiota.example', status: 'Inactive' },
 ]
 
 const emptyCustomer: Customer = {
@@ -26,7 +27,6 @@ const emptyCustomer: Customer = {
   name: '',
   sector: 'Bank',
   dataIsolation: 'SharedRowLevelSecurity',
-  slaProfile: 'Standard, office hours',
   retentionDays: 90,
   dataResidency: 'Netherlands',
   contactName: '',
@@ -35,8 +35,6 @@ const emptyCustomer: Customer = {
 }
 
 const sectors = ['Bank', 'Healthcare', 'Government', 'Logistics', 'Retail', 'Energy', 'Education', 'Insurance']
-
-const slaProfiles = ['Premium 24/7', 'Standard, office hours', 'Basic, office hours']
 
 const dataIsolationLabels: Record<DataIsolation, string> = {
   SharedRowLevelSecurity: 'Shared, row-level security',
@@ -171,7 +169,6 @@ export default function CustomersPage() {
                   <th>Customer</th>
                   <th>Sector</th>
                   <th>Data isolation</th>
-                  <th>SLA profile</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -188,7 +185,6 @@ export default function CustomersPage() {
                     </td>
                     <td>{customer.sector}</td>
                     <td>{dataIsolationLabels[customer.dataIsolation]}</td>
-                    <td>{customer.slaProfile}</td>
                     <td><span className={statusBadges[customer.status]}>{customer.status}</span></td>
                   </tr>
                 ))}
@@ -222,11 +218,6 @@ export default function CustomersPage() {
               ))}
               <p>Banks and healthcare providers often have stricter data separation rules. Changing this requires a migration.</p>
             </fieldset>
-            <SelectField id="customer-sla" label="SLA profile" value={form.slaProfile} onChange={event => updateField('slaProfile', event.target.value)}>
-              {slaProfiles.map(item => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </SelectField>
             <SelectField id="customer-retention" label="Default retention period" value={form.retentionDays} onChange={event => updateField('retentionDays', Number(event.target.value))}>
               <option value={30}>30 days</option>
               <option value={90}>90 days</option>
@@ -245,6 +236,9 @@ export default function CustomersPage() {
           </form>
         </Card>
       </div>
+
+      {/* Real data from the backend; the customer list above is still sample data. */}
+      <CustomerSlaSettings />
     </main>
   )
 }
