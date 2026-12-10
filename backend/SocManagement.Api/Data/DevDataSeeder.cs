@@ -30,19 +30,22 @@ public static class DevDataSeeder
         if (string.IsNullOrWhiteSpace(password))
         {
             logger.LogWarning("DevSeed:Password ontbreekt in user-secrets; mock-users worden overgeslagen.");
-            return;
+        }
+        else
+        {
+            var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
+            await SeedUsersAsync(context, hasher, password);
+            await SeedTenantAccessAsync(context);
+            await SeedAccessRequestsAsync(context);
+
+            // Tickets en alerts verwijzen naar klanten én users, dus pas na de users.
+            await SeedTicketsAndAlertsAsync(context, logger);
+            await SeedHistoricalAlertsAsync(context, logger);
+            await SeedAuditLogAsync(context, logger);
         }
 
-        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
-        await SeedUsersAsync(context, hasher, password);
-        await SeedTenantAccessAsync(context);
-        await SeedAccessRequestsAsync(context);
-
-        // Tickets en alerts verwijzen naar klanten én users, dus pas na de users.
-        await SeedTicketsAndAlertsAsync(context, logger);
-        await SeedHistoricalAlertsAsync(context, logger);
-        await SeedAuditLogAsync(context, logger);
-
+        // Deze blokken gebruiken alleen tickets en users die al in de (gedeelde) database staan,
+        // dus ze draaien ook zonder DevSeed:Password. Zonder mock-tickets doen ze niets.
         // Werk binnen de cases (taken, sporen, chat, bewijs): pas als de tickets er zijn.
         await SeedCaseWorkAsync(context, logger);
         await SeedLegalHoldsAsync(context, logger);
@@ -712,10 +715,22 @@ public static class DevDataSeeder
         }
 
         var users = await context.Users.ToDictionaryAsync(u => u.Email, u => u.Id);
-        var customerUsers = await context.Users
-            .Where(u => u.CustomerId != null)
-            .ToDictionaryAsync(u => u.CustomerId!.Value, u => u.Id);
-        var fallbackUser = users["k.hendriks@soc.example"];
+        // Eén klantgebruiker per klant (de eerste), om als klant te reageren in de chat.
+        var customerUsers = (await context.Users
+                .Where(u => u.CustomerId != null)
+                .Select(u => new { CustomerId = u.CustomerId!.Value, u.Id })
+                .ToListAsync())
+            .GroupBy(u => u.CustomerId)
+            .ToDictionary(g => g.Key, g => g.First().Id);
+
+        // Zonder de mock-Superuser zijn de mock-users er niet: dan niets doen.
+        if (!users.TryGetValue("k.hendriks@soc.example", out var fallbackUser))
+        {
+            return;
+        }
+
+        // Id van een mock-user, of null als die (nog) niet bestaat.
+        Guid? UserId(string? email) => email != null && users.TryGetValue(email, out var id) ? id : null;
         var now = DateTime.UtcNow;
 
         string[] playbook =
@@ -736,9 +751,7 @@ public static class DevDataSeeder
                 continue;
             }
 
-            var analyst = mock.OwnerEmail != null ? users[mock.OwnerEmail]
-                : mock.EscalatedByEmail != null ? users[mock.EscalatedByEmail]
-                : fallbackUser;
+            var analyst = UserId(mock.OwnerEmail) ?? UserId(mock.EscalatedByEmail) ?? fallbackUser;
             var lastStep = now.AddMinutes(-mock.LastStepMinutesAgo);
 
             // Hoeveel taken van het playbook zijn af?
@@ -761,7 +774,7 @@ public static class DevDataSeeder
                     TicketId = ticket.Id,
                     Title = playbook[i],
                     CreatedAt = ticket.CreatedAt.AddSeconds(i),
-                    AssignedUserId = mock.OwnerEmail != null ? users[mock.OwnerEmail] : null,
+                    AssignedUserId = UserId(mock.OwnerEmail),
                     IsDone = done,
                     CompletedAt = done ? completedAt : null,
                     CompletedById = done ? analyst : null,
