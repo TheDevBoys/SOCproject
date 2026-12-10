@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Data;
 using SocManagement.Api.DTOs;
 using SocManagement.Api.Models;
-using SocManagement.Api.Services;
 namespace SocManagement.Api.Controllers;
 
 // Vertelt ASP.NET dat dit een API-controller is.
@@ -22,10 +21,7 @@ public class CustomersController : ControllerBase
     private readonly SocDbContext _context;
 
     // Constructor met dependency injection: ASP.NET geeft de SocDbContext zelf mee.
-    // Klantscheiding: welke klanten mag de ingelogde gebruiker zien.
-    private readonly ICustomerScope _customerScope;
-
-    public CustomersController(SocDbContext context, ICustomerScope customerScope)
+    public CustomersController(SocDbContext context)
     {
         _context = context;
         _customerScope = customerScope;
@@ -39,18 +35,12 @@ public class CustomersController : ControllerBase
     {
         // Select zet elke Customer om naar een CustomerDto.
         // ToListAsync haalt het resultaat uit de database als lijst.
-        // Welke klanten mag deze gebruiker zien? (null = alle)
-        var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
-
-        IQueryable<Customer> query = _context.Customers;
-
-        if (allowed != null)
-        {
-            query = query.Where(c => allowed.Contains(c.Id));
-        }
-
-        var customers = await query
-            .Select(CustomerDto.Projection)
+        var customers = await _context.Customers
+            .Select(c => new CustomerDto
+            {
+                Id = c.Id,
+                Name = c.Name
+            })
             .ToListAsync();
 
         // 200 met de lijst als JSON.
@@ -71,8 +61,7 @@ public class CustomersController : ControllerBase
             .FirstOrDefaultAsync();
 
         // Niet gevonden: statuscode 404.
-        // Bestaat niet, of je hebt geen toegang tot deze klant: allebei 404.
-        if (customer == null || !await _customerScope.CanAccessAsync(User, customer.Id))
+        if (customer == null)
         {
             return NotFound();
         }
@@ -88,7 +77,6 @@ public class CustomersController : ControllerBase
     public async Task<ActionResult<CustomerDto>> CreateCustomer(CreateCustomerDto dto)
     {
         // Maak een nieuw Customer-model van de data uit de DTO.
-        // Status staat niet in de DTO: een nieuwe klant krijgt de default uit het model (Onboarding).
         var customer = new Customer
         {
             Name = dto.Name,
@@ -107,7 +95,11 @@ public class CustomersController : ControllerBase
         await _context.SaveChangesAsync();
 
         // Zet het opgeslagen model om naar een DTO voor het antwoord.
-        var result = CustomerDto.FromModel(customer);
+        var result = new CustomerDto
+        {
+            Id = customer.Id,
+            Name = customer.Name
+        };
 
         // 201 (aangemaakt) met de URL van de nieuwe klant in de header.
         return CreatedAtAction(nameof(GetCustomer), new { id = customer.Id }, result);

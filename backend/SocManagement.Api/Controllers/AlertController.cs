@@ -5,9 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Data;
 using SocManagement.Api.DTOs;
 using SocManagement.Api.Models;
-using SocManagement.Api.Services;
-using SocManagement.Api.Auth;
-using System.Security.Claims;
 
 namespace SocManagement.Api.Controllers;
 
@@ -19,130 +16,26 @@ public class AlertController : ControllerBase
 {
     private readonly SocDbContext _context;
 
-    // Klantscheiding: welke klanten mag de ingelogde gebruiker zien.
-    private readonly ICustomerScope _customerScope;
-
-    // SLA: start de timers van het ticket dat uit een alert ontstaat.
-    private readonly ISlaService _slaService;
-
-    public AlertController(SocDbContext context, ICustomerScope customerScope, ISlaService slaService)
+    public AlertController(SocDbContext context)
     {
         _context = context;
-        _customerScope = customerScope;
-        _slaService = slaService;
     }
 
     // get api alerts
-    // Sorteert zoals een alert queue: hoogste score bovenaan.
+    // De nieuwste alerts bovenaan, zoals in een alert queue.
     [HttpGet]
-    [Authorize(Policy = Permissions.Alerts.Read)]
-    public async Task<ActionResult<AlertPageDto>> GetAlerts([FromQuery] AlertFilterDto filter)
+    public async Task<ActionResult<List<AlertDto>>> GetAlerts()
     {
-        // Welke klanten mag deze gebruiker zien? (null = alle)
-        var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
-
-        IQueryable<Alert> query = _context.Alerts;
-
-        if (allowed != null)
-        {
-            query = query.Where(a => allowed.Contains(a.CustomerId));
-        }
-
-        if (filter.CustomerId.HasValue)
-        {
-            query = query.Where(a => a.CustomerId == filter.CustomerId.Value);
-        }
-
-        if (filter.TicketId.HasValue)
-        {
-            query = query.Where(a => a.TicketId == filter.TicketId.Value);
-        }
-
-        if (filter.Severity.HasValue)
-        {
-            query = query.Where(a => a.Severity == filter.Severity.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(filter.Source))
-        {
-            query = query.Where(a => a.Source == filter.Source);
-        }
-
-        if (filter.Status == "open")
-        {
-            query = query.Where(a => a.Status == "New" || a.Status == "In triage");
-        }
-        else if (!string.IsNullOrWhiteSpace(filter.Status))
-        {
-            query = query.Where(a => a.Status == filter.Status);
-        }
-
-        if (filter.From.HasValue)
-        {
-            query = query.Where(a => a.Timestamp >= filter.From.Value);
-        }
-
-        if (filter.To.HasValue)
-        {
-            query = query.Where(a => a.Timestamp <= filter.To.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(filter.Search))
-        {
-            var search = filter.Search.Trim();
-            // int.TryParse kijkt of de zoektekst een getal is, zodat je ook op alert id kunt zoeken
-            var isNumber = int.TryParse(search, out var searchId);
-
-            query = query.Where(a =>
-                a.Title.Contains(search) ||
-                a.SourceDetail.Contains(search) ||
-                (isNumber && a.Id == searchId));
-        }
-
-        var totalCount = await query.CountAsync();
-
-        // Math.Clamp houdt een getal tussen een minimum en maximum, dus nooit meer dan 50 per pagina
-        var pageSize = Math.Clamp(filter.PageSize, 1, 50);
-        var page = Math.Max(filter.Page, 1);
-
-        if (filter.Sort == "received")
-        {
-            query = query.OrderByDescending(a => a.Timestamp);
-        }
-        else if (filter.Sort == "sla")
-        {
-            query = query.OrderBy(a =>
-                a.Severity == Severity.Critical ? a.Timestamp.AddHours(1) :
-                a.Severity == Severity.High ? a.Timestamp.AddHours(4) :
-                a.Severity == Severity.Medium ? a.Timestamp.AddHours(8) :
-                a.Timestamp.AddHours(24));
-        }
-        else
-        {
-            query = query
-                .OrderByDescending(a => a.Score)
-                .ThenByDescending(a => a.Timestamp);
-        }
-
-        // Skip slaat de alerts van de vorige pagina's over en Take pakt alleen de alerts van deze pagina
-        var alerts = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+        var alerts = await _context.Alerts
+            .OrderByDescending(a => a.Timestamp)
             .Select(ToDto)
             .ToListAsync();
-
-        return Ok(new AlertPageDto
-        {
-            Items = alerts,
-            TotalCount = totalCount,
-            Page = page,
-            PageSize = pageSize
-        });
+        
+        return Ok(alerts);
     }
      // GET api/alerts/{id}
     // Haal een alert op met dit id.
     [HttpGet("{id:int}")]
-    [Authorize(Policy = Permissions.Alerts.Read)]
     public async Task<ActionResult<AlertDto>> GetAlert(int id)
     {
         var alert = await _context.Alerts
@@ -150,8 +43,7 @@ public class AlertController : ControllerBase
             .Select(ToDto)
             .FirstOrDefaultAsync();
 
-        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
-        if (alert == null || !await _customerScope.CanAccessAsync(User, alert.CustomerId))
+        if (alert == null)
         {
             return NotFound();
         }
@@ -162,7 +54,6 @@ public class AlertController : ControllerBase
     // POST api/alerts
     // Een nieuwe alert binnenkrijgen (later doet de securitytooling dit).
     [HttpPost]
-    [Authorize(Policy = Permissions.Alerts.Create)]
     public async Task<ActionResult<AlertDto>> CreateAlert(CreateAlertDto dto)
     {
         var customerExists = await _context.Customers
@@ -173,19 +64,11 @@ public class AlertController : ControllerBase
             return BadRequest("Customer does not exist.");
         }
 
-        // Je mag alleen alerts aanmaken voor klanten waar je toegang toe hebt.
-        if (!await _customerScope.CanAccessAsync(User, dto.CustomerId))
-        {
-            return NotFound("Customer does not exist.");
-        }
-
         var alert = new Alert
         {
             Title = dto.Title,
             Source = dto.Source,
             Severity = dto.Severity,
-            Score = dto.Score,
-            SourceDetail = dto.SourceDetail,
             CustomerId = dto.CustomerId,
             Status = "New",               // een nieuwe alert begint altijd als New
             Timestamp = DateTime.UtcNow   // tijd bepaalt de server
@@ -212,24 +95,18 @@ public class AlertController : ControllerBase
         Timestamp = a.Timestamp,
         CustomerId = a.CustomerId,
         CustomerName = a.Customer.Name,
-        TicketId = a.TicketId,
-        Score = a.Score,
-        SourceDetail = a.SourceDetail,
-        AssignedUserId = a.AssignedUserId,
-        AssignedUserName = a.AssignedUser != null ? a.AssignedUser.Name : null
+        TicketId = a.TicketId
     };
 
         // POST api/alerts/5/promote
     // Maakt van een alert een ticket (case) en koppelt de alert daaraan.
     // POST en geen PATCH, omdat er iets nieuws wordt aangemaakt: een ticket.
     [HttpPost("{id:int}/promote")]
-    [Authorize(Policy = Permissions.Alerts.Triage)]
     public async Task<ActionResult<AlertDto>> PromoteToCase(int id)
     {
         var alert = await _context.Alerts.FindAsync(id);
 
-        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
-        if (alert == null || !await _customerScope.CanAccessAsync(User, alert.CustomerId))
+        if (alert == null)
         {
             return NotFound();
         }
@@ -246,16 +123,12 @@ public class AlertController : ControllerBase
         {
             Title = alert.Title,
             Description = $"Promoted from alert {alert.Id} ({alert.Source}).",
-            Status = TicketStatuses.New,   // nog niemand is met de analyse begonnen
+            Status = "Open",
             Severity = alert.Severity,
-            // Startwaarde: de ernst van de alert. De Security Coordinator kan dit later aanpassen.
-            Priority = TicketPriorities.FromSeverity(alert.Severity).ToString(),
+            Priority = "",                 // vult de analist later in
             CreatedAt = DateTime.UtcNow,
             CustomerId = alert.CustomerId  // zelfde klant als de alert
         };
-
-        // Beide SLA-timers starten zodra het ticket wordt aangemaakt.
-        await _slaService.StartAsync(ticket);
 
         // De alert aan het nieuwe ticket koppelen.
         // We zetten de navigation property, niet het Id: het ticket heeft
@@ -279,13 +152,11 @@ public class AlertController : ControllerBase
     // Koppelt een alert aan een ticket dat al bestaat.
     // Handig als meerdere alerts bij dezelfde aanval horen.
     [HttpPatch("{id:int}/link")]
-    [Authorize(Policy = Permissions.Alerts.Triage)]
     public async Task<ActionResult<AlertDto>> LinkToCase(int id, LinkAlertDto dto)
     {
         var alert = await _context.Alerts.FindAsync(id);
 
-        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
-        if (alert == null || !await _customerScope.CanAccessAsync(User, alert.CustomerId))
+        if (alert == null)
         {
             return NotFound();
         }
@@ -325,13 +196,11 @@ public class AlertController : ControllerBase
         // PATCH api/alerts/5/false-positive
     // Sluit een alert af als vals alarm. Er komt geen ticket.
     [HttpPatch("{id:int}/false-positive")]
-    [Authorize(Policy = Permissions.Alerts.Triage)]
     public async Task<ActionResult<AlertDto>> CloseAsFalsePositive(int id)
     {
         var alert = await _context.Alerts.FindAsync(id);
 
-        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
-        if (alert == null || !await _customerScope.CanAccessAsync(User, alert.CustomerId))
+        if (alert == null)
         {
             return NotFound();
         }
@@ -353,46 +222,5 @@ public class AlertController : ControllerBase
 
         return Ok(result);
     }
-
-    // PATCH api/alerts/5/assign
-    // Wijst een alert toe aan een analist. Een nieuwe alert gaat dan naar "In triage".
-    [HttpPatch("{id:int}/assign")]
-    [Authorize(Policy = Permissions.Alerts.Triage)]
-    public async Task<ActionResult<AlertDto>> AssignAlert(int id, AssignAlertDto dto)
-    {
-        var alert = await _context.Alerts.FindAsync(id);
-
-        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
-        if (alert == null || !await _customerScope.CanAccessAsync(User, alert.CustomerId))
-        {
-            return NotFound();
-        }
-
-        if (dto.AssignedUserId.HasValue)
-        {
-            var userExists = await _context.Users.AnyAsync(u => u.Id == dto.AssignedUserId.Value);
-
-            if (!userExists)
-            {
-                return BadRequest("Assigned user does not exist.");
-            }
-        }
-
-        alert.AssignedUserId = dto.AssignedUserId;
-
-        // Iemand pakt de alert op: van New naar In triage (precies zoals de frontend het noemt).
-        if (dto.AssignedUserId.HasValue && alert.Status == "New")
-        {
-            alert.Status = "In triage";
-        }
-
-        await _context.SaveChangesAsync();
-
-        var result = await _context.Alerts
-            .Where(a => a.Id == alert.Id)
-            .Select(ToDto)
-            .FirstAsync();
-
-        return Ok(result);
-    }
 }
+
