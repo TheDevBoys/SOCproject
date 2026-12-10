@@ -357,6 +357,24 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 Key = Auth.Permissions.Sla.Manage,
                 Name = "Manage SLA settings",
                 Description = "Change a customer's SLA settings: response and resolution times, clocks, business hours, warning threshold and target percentages. New values apply to new tickets only."
+            },
+            new()
+            {
+                Key = Auth.Permissions.Audit.Read,
+                Name = "View audit log",
+                Description = "View the audit log: sign-ins, changes to users, roles and customer access, and other recorded actions."
+            },
+            new()
+            {
+                Key = Auth.Permissions.Retention.Read,
+                Name = "View retention policy",
+                Description = "View how long alerts, cases and logs are kept per customer."
+            },
+            new()
+            {
+                Key = Auth.Permissions.Reports.Read,
+                Name = "View SOC reports",
+                Description = "View SOC reports with alert, case and SLA figures for the customers you have access to."
             }
         ];
 
