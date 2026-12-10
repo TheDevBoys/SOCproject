@@ -2,11 +2,11 @@
 
 import { useState, type SubmitEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import TextField from '../ui/TextField'
-import Button from '../ui/Button'
-import AuthCard from './AuthCard'
+import TextField from '../../../src/components/ui/TextField'
+import Button from '../../../src/components/ui/Button'
+import AuthCard from '../../../src/components/auth/AuthCard'
 import styles from './LoginForm.module.css'
-import { login } from '../../services/auth'
+import { login } from '../../../src/services/auth'
 
 export default function LoginForm() {
   const router = useRouter()

@@ -1,9 +1,9 @@
 'use client'
 
-import { useAuth } from '../../../src/hooks/useAuth'
-import TextField from '../../../src/components/ui/TextField'
-import { roleLabel } from '../../../src/types/roleLabels'
-import styles from './page.module.css'
+import { useAuth } from '../../../../src/hooks/useAuth'
+import TextField from '../../../../src/components/ui/TextField'
+import { roleLabel } from '../../../../src/types/roleLabels'
+import styles from '../page.module.css'
 
 export default function AccountProfile() {
   const { user } = useAuth()

@@ -1,4 +1,4 @@
-import Card from '../ui/Card'
+import Card from '../../../../src/components/ui/Card'
 import styles from './DailyAlertsCharts.module.css'
 
 const alerts = [

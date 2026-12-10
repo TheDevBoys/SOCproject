@@ -1,4 +1,4 @@
-import AccountProfile from './AccountProfile'
+import AccountProfile from './components/AccountProfile'
 
 export const metadata = {
   title: 'My account | DevBoys',

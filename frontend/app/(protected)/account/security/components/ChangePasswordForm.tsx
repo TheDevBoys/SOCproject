@@ -1,11 +1,11 @@
 'use client'
 
 import { useState, type SubmitEvent } from 'react'
-import Button from '../ui/Button'
-import Card from '../ui/Card'
-import TextField from '../ui/TextField'
-import { changePassword } from '../../services/auth'
-import FormError from './FormError'
+import Button from '../../../../../src/components/ui/Button'
+import Card from '../../../../../src/components/ui/Card'
+import TextField from '../../../../../src/components/ui/TextField'
+import { changePassword } from '../../../../../src/services/auth'
+import FormError from '../../../../../src/components/auth/FormError'
 import styles from './ChangePasswordForm.module.css'
 
 export default function ChangePasswordForm() {
