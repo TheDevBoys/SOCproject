@@ -35,6 +35,7 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITenantService, TenantService>();
 // Klantscheiding: welke klanten mag de ingelogde gebruiker zien.
 builder.Services.AddScoped<ICustomerScope, CustomerScope>();
+builder.Services.AddScoped<IReportsService, ReportsService>();
 builder.Services.AddScoped<IMfaService, MfaService>();
 builder.Services.AddScoped<IInvitationService, InvitationService>();
 // SLA: instellingen per klant en de timers van tickets.
