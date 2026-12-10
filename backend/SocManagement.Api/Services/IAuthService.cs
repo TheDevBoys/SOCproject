@@ -12,6 +12,10 @@ public interface IAuthService
     Task<User?> VerifyMfaAsync(Guid userId, string code);
 
     Task<User?> GetUserAsync(Guid userId);
+
+    Task<bool> ChangePasswordAsync(Guid userId, Guid currentSessionId, ChangePasswordDto request);
 }
 
 public record LoginResult(LoginResponseDto Response, User? User);
+
+

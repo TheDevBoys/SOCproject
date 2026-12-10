@@ -56,7 +56,7 @@ namespace SocManagement.Api.Migrations
                     b.ToTable("RolePermissions");
                 });
 
-            modelBuilder.Entity("SocManagement.Api.Models.Alert", b =>
+            modelBuilder.Entity("SocManagement.Api.Models.AccessRequest", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -67,10 +67,73 @@ namespace SocManagement.Api.Migrations
                     b.Property<int>("CustomerId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("DurationInHours")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DurationNote")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AccessRequests");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.Alert", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid?>("AssignedUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("int");
+
                     b.Property<int>("Severity")
                         .HasColumnType("int");
 
                     b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SourceDetail")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
@@ -90,11 +153,66 @@ namespace SocManagement.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AssignedUserId");
+
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("TicketId");
 
                     b.ToTable("Alerts");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.AuditLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IpAddress")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AuditLogs");
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.Communication", b =>
@@ -135,13 +253,70 @@ namespace SocManagement.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ContactEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<string>("ContactName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("DataIsolation")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("DataResidency")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("RetentionDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sector")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
                     b.ToTable("Customers");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.CustomerSlaSettings", b =>
+                {
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.PrimitiveCollection<string>("BusinessDays")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<TimeOnly>("BusinessHoursEnd")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("BusinessHoursStart")
+                        .HasColumnType("time");
+
+                    b.Property<int>("WarningThresholdPercent")
+                        .HasColumnType("int");
+
+                    b.HasKey("CustomerId");
+
+                    b.ToTable("CustomerSlaSettings");
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.Permission", b =>
@@ -237,6 +412,55 @@ namespace SocManagement.Api.Migrations
                             Description = "Create tickets for existing customers and optionally assign them to an existing user.",
                             IsAssignable = true,
                             Name = "Create tickets"
+                        },
+                        new
+                        {
+                            Key = "ticket.update",
+                            Description = "Change the status of a ticket and escalate it to the next tier.",
+                            IsAssignable = true,
+                            Name = "Update tickets"
+                        },
+                        new
+                        {
+                            Key = "ticket.assign",
+                            Description = "Assign a ticket to an analyst or remove the assignment.",
+                            IsAssignable = true,
+                            Name = "Assign tickets"
+                        },
+                        new
+                        {
+                            Key = "alert.read",
+                            Description = "View the alert queue and individual alert details.",
+                            IsAssignable = true,
+                            Name = "View alerts"
+                        },
+                        new
+                        {
+                            Key = "alert.create",
+                            Description = "Submit new alerts, for example from security tooling.",
+                            IsAssignable = true,
+                            Name = "Create alerts"
+                        },
+                        new
+                        {
+                            Key = "alert.triage",
+                            Description = "Assign alerts, promote them to a case, link them to an existing case or close them as false positive.",
+                            IsAssignable = true,
+                            Name = "Triage alerts"
+                        },
+                        new
+                        {
+                            Key = "sla.manage",
+                            Description = "Change a customer's SLA settings: response and resolution times, clocks, business hours, warning threshold and target percentages. New values apply to new tickets only.",
+                            IsAssignable = true,
+                            Name = "Manage SLA settings"
+                        },
+                        new
+                        {
+                            Key = "report.read",
+                            Description = "View and export SOC reports with alert and case statistics for the customers you have access to.",
+                            IsAssignable = true,
+                            Name = "View reports"
                         });
                 });
 
@@ -248,10 +472,35 @@ namespace SocManagement.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("RetentionPeriodInDays")
+                    b.Property<bool>("CanOverride")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("CountedFrom")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("DataType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("RetentionNote")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("RetentionPeriodInDays")
                         .HasColumnType("int");
 
+                    b.Property<string>("WhenExpired")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("DataType")
+                        .IsUnique();
 
                     b.ToTable("RetentionPolicies");
                 });
@@ -289,13 +538,54 @@ namespace SocManagement.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("Deadline")
+                    b.PrimitiveCollection<string>("BusinessDays")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<TimeOnly>("BusinessHoursEnd")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("BusinessHoursStart")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Clock")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<double>("ResolutionElapsedMinutes")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime?>("ResolutionRunningSince")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("ResponseTimeInMinutes")
+                    b.Property<DateTime?>("ResolutionStoppedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ResolutionTargetMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<double>("ResponseElapsedMinutes")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime?>("ResponseRunningSince")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ResponseStoppedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ResponseTargetMinutes")
                         .HasColumnType("int");
 
                     b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WarningThresholdPercent")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -306,6 +596,34 @@ namespace SocManagement.Api.Migrations
                     b.ToTable("Slas");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.SlaTarget", b =>
+                {
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Priority")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Clock")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("NormPercent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ResolutionMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ResponseMinutes")
+                        .HasColumnType("int");
+
+                    b.HasKey("CustomerId", "Priority");
+
+                    b.ToTable("SlaTargets");
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.TenantAccess", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -314,12 +632,25 @@ namespace SocManagement.Api.Migrations
                     b.Property<int>("CustomerId")
                         .HasColumnType("int");
 
+                    b.Property<string>("AccessLevel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("GrantedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("GrantedById")
+                        .HasColumnType("uniqueidentifier");
 
                     b.HasKey("UserId", "CustomerId");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("GrantedById");
 
                     b.ToTable("TenantAccesses");
                 });
@@ -345,6 +676,9 @@ namespace SocManagement.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<Guid?>("EscalatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Priority")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -359,6 +693,9 @@ namespace SocManagement.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("Tier")
+                        .HasColumnType("int");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -368,6 +705,8 @@ namespace SocManagement.Api.Migrations
                     b.HasIndex("AssignedUserId");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("EscalatedByUserId");
 
                     b.HasIndex("RetentionPolicyId");
 
@@ -503,6 +842,68 @@ namespace SocManagement.Api.Migrations
                     b.ToTable("UserInvitations");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.UserSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Browser")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeviceModel")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("DeviceType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<DateTime>("LastActiveAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("OperatingSystem")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserAgent")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UserId", "ExpiresAt");
+
+                    b.ToTable("UserSessions");
+                });
+
             modelBuilder.Entity("UserPermissions", b =>
                 {
                     b.Property<string>("DirectPermissionsKey")
@@ -533,8 +934,38 @@ namespace SocManagement.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.AccessRequest", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SocManagement.Api.Models.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SocManagement.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.Alert", b =>
                 {
+                    b.HasOne("SocManagement.Api.Models.User", "AssignedUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedUserId");
+
                     b.HasOne("SocManagement.Api.Models.Customer", "Customer")
                         .WithMany("Alerts")
                         .HasForeignKey("CustomerId")
@@ -545,9 +976,28 @@ namespace SocManagement.Api.Migrations
                         .WithMany("Alerts")
                         .HasForeignKey("TicketId");
 
+                    b.Navigation("AssignedUser");
+
                     b.Navigation("Customer");
 
                     b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.AuditLog", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SocManagement.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.Communication", b =>
@@ -569,6 +1019,17 @@ namespace SocManagement.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.CustomerSlaSettings", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.Customer", "Customer")
+                        .WithOne("SlaSettings")
+                        .HasForeignKey("SocManagement.Api.Models.CustomerSlaSettings", "CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.SLA", b =>
                 {
                     b.HasOne("SocManagement.Api.Models.Ticket", "Ticket")
@@ -580,6 +1041,15 @@ namespace SocManagement.Api.Migrations
                     b.Navigation("Ticket");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.SlaTarget", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.CustomerSlaSettings", null)
+                        .WithMany("Targets")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.TenantAccess", b =>
                 {
                     b.HasOne("SocManagement.Api.Models.Customer", "Customer")
@@ -588,6 +1058,11 @@ namespace SocManagement.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("SocManagement.Api.Models.User", "GrantedBy")
+                        .WithMany()
+                        .HasForeignKey("GrantedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SocManagement.Api.Models.User", "User")
                         .WithMany("TenantAccesses")
                         .HasForeignKey("UserId")
@@ -595,6 +1070,8 @@ namespace SocManagement.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Customer");
+
+                    b.Navigation("GrantedBy");
 
                     b.Navigation("User");
                 });
@@ -611,6 +1088,10 @@ namespace SocManagement.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("SocManagement.Api.Models.User", "EscalatedBy")
+                        .WithMany()
+                        .HasForeignKey("EscalatedByUserId");
+
                     b.HasOne("SocManagement.Api.Models.RetentionPolicy", "RetentionPolicy")
                         .WithMany("Tickets")
                         .HasForeignKey("RetentionPolicyId");
@@ -618,6 +1099,8 @@ namespace SocManagement.Api.Migrations
                     b.Navigation("AssignedUser");
 
                     b.Navigation("Customer");
+
+                    b.Navigation("EscalatedBy");
 
                     b.Navigation("RetentionPolicy");
                 });
@@ -670,6 +1153,17 @@ namespace SocManagement.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.UserSession", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("UserPermissions", b =>
                 {
                     b.HasOne("SocManagement.Api.Models.Permission", null)
@@ -689,11 +1183,18 @@ namespace SocManagement.Api.Migrations
                 {
                     b.Navigation("Alerts");
 
+                    b.Navigation("SlaSettings");
+
                     b.Navigation("TenantAccesses");
 
                     b.Navigation("Tickets");
 
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.CustomerSlaSettings", b =>
+                {
+                    b.Navigation("Targets");
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.RetentionPolicy", b =>

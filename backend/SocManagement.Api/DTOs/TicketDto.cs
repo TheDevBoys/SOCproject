@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using SocManagement.Api.Models;
 
 namespace SocManagement.Api.DTOs;
@@ -29,9 +30,17 @@ public class TicketDto
     // hoeft niet toegewezen te zijn.
     public string? AssignedUserName { get; set; }
 
-    // Wanneer de SLA afloopt. DateTime? = leeg als er geen SLA is.
-    // De frontend rekent zelf uit hoeveel tijd er nog over is.
-    public DateTime? SlaDeadline { get; set; }
+    // De actuele SLA-stand: beide timers met resterende tijd, deadline en SLA-status.
+    // null als het ticket (nog) geen SLA heeft.
+    public TicketSlaDto? Sla { get; set; }
+
+    // De SLA-timers zoals ze in de database staan. Alleen voor intern gebruik:
+    // de controller rekent hiermee Sla uit. [JsonIgnore] = komt niet in de JSON.
+    [JsonIgnore]
+    public SLA? SlaRecord { get; set; }
+
+    // Naar welke statussen dit ticket nu mag. Zo hoeft de frontend de regels niet te kennen.
+    public string[] NextStatuses { get; set; } = Array.Empty<string>();
 
     // Hoeveel alerts aan dit ticket hangen.
     public int AlertCount { get; set; }
@@ -39,4 +48,10 @@ public class TicketDto
     // Laatste wijziging: de nieuwste regel uit de geschiedenis,
     // of de aanmaakdatum als er nog niets is gewijzigd.
     public DateTime LastUpdated { get; set; }
+
+    // Op welk niveau het ticket ligt (1, 2 of 3).
+    public int Tier { get; set; }
+
+    // Naam van wie het ticket heeft geëscaleerd, of null.
+    public string? EscalatedByName { get; set; }
 }

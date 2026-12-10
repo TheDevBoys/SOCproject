@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using SocManagement.Api.Auth;
 using SocManagement.Api.DTOs;
 using SocManagement.Api.Models;
@@ -15,11 +17,19 @@ public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
     private readonly ITenantService _tenantService;
+    private readonly ISessionService _sessionService;
+    private readonly IOptionsMonitor<CookieAuthenticationOptions> _cookieOptions;
 
-    public AuthController(IAuthService authService, ITenantService tenantService)
+    public AuthController(
+        IAuthService authService,
+        ITenantService tenantService,
+        ISessionService sessionService,
+        IOptionsMonitor<CookieAuthenticationOptions> cookieOptions)
     {
         _authService = authService;
         _tenantService = tenantService;
+        _sessionService = sessionService;
+        _cookieOptions = cookieOptions;
     }
 
     [HttpPost("login")]
@@ -47,6 +57,14 @@ public class AuthController : ControllerBase
         }
 
         return Ok(response);
+    }
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto request)
+    {
+        var result = await _authService.ChangePasswordAsync(CurrentUserId(), CurrentSessionId(User), request);
+
+        return result ? Ok() : Unauthorized();
     }
 
     [HttpGet("mfa/setup")]
@@ -107,26 +125,59 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> Logout()
     {
+        var sessionId = CurrentSessionId(User);
+
+        if (sessionId != Guid.Empty)
+        {
+            await _sessionService.RevokeAsync(CurrentUserId(), sessionId);
+        }
+
         await HttpContext.SignOutAsync(AuthSchemes.Session);
         await HttpContext.SignOutAsync(AuthSchemes.MfaPending);
 
         return NoContent();
     }
 
-    private Task SignInSessionAsync(User user)
+    private async Task SignInSessionAsync(User user)
     {
+        var previous = await HttpContext.AuthenticateAsync(AuthSchemes.Session);
+        var previousSessionId = CurrentSessionId(previous.Principal);
+
+        if (previousSessionId != Guid.Empty &&
+            Guid.TryParse(previous.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var previousUserId))
+        {
+            await _sessionService.RevokeAsync(previousUserId, previousSessionId);
+        }
+
+        var issuedAt = DateTime.UtcNow;
+        var expiresAt = issuedAt.Add(_cookieOptions.Get(AuthSchemes.Session).ExpireTimeSpan);
+        var session = await _sessionService.CreateAsync(
+            user.Id,
+            Request.Headers.UserAgent.ToString(),
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            issuedAt,
+            expiresAt);
+
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.Name),
-            new(ClaimTypes.Email, user.Email)
+            new(ClaimTypes.Email, user.Email),
+            new(AuthSchemes.SessionIdClaim, session.Id.ToString())
         };
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, AuthSchemes.Session));
 
-        return HttpContext.SignInAsync(AuthSchemes.Session, principal);
+        await HttpContext.SignInAsync(AuthSchemes.Session, principal, new AuthenticationProperties
+        {
+            IssuedUtc = issuedAt,
+            ExpiresUtc = expiresAt
+        });
     }
 
     private Guid CurrentUserId() =>
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : Guid.Empty;
+
+    private static Guid CurrentSessionId(ClaimsPrincipal? principal) =>
+        Guid.TryParse(principal?.FindFirstValue(AuthSchemes.SessionIdClaim), out var id) ? id : Guid.Empty;
 }

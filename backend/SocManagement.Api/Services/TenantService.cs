@@ -17,9 +17,13 @@ public class TenantService : ITenantService
 
     public async Task<List<int>> GetAllowedCustomerIdsAsync(Guid userId)
     {
+        var now = DateTime.UtcNow;
+
+        // Verlopen toegang telt niet mee (ExpiresAt null = permanent).
         return await _context.TenantAccesses
             .AsNoTracking()
             .Where(ta => ta.UserId == userId)
+            .Where(ta => ta.ExpiresAt == null || ta.ExpiresAt > now)
             .Select(ta => ta.CustomerId)
             .ToListAsync();
     }
@@ -36,11 +40,8 @@ public class TenantService : ITenantService
             .AsNoTracking()
             .Where(ta => ta.UserId == userId)
             .OrderBy(ta => ta.Customer.Name)
-            .Select(ta => new CustomerDto
-            {
-                Id = ta.Customer.Id,
-                Name = ta.Customer.Name
-            })
+            .Select(ta => ta.Customer)
+            .Select(CustomerDto.Projection)
             .ToListAsync();
     }
 

@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { useAuth } from '../auth/AuthProvider'
+import { useAuth } from '../../hooks/useAuth'
 import Icon, { type IconName } from '../ui/Icon'
 import styles from './Sidebar.module.css'
 

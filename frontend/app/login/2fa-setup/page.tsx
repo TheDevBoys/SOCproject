@@ -1,5 +1,5 @@
 import AuthLayout from '../../../src/components/auth/AuthLayout'
-import MfaSetupForm from '../../../src/components/auth/MfaSetupForm'
+import MfaSetupForm from './components/MfaSetupForm'
 import styles from '../../../src/components/auth/AuthLayout.module.css'
 
 export const metadata = {

@@ -17,17 +17,20 @@ public class AuthService : IAuthService
     private readonly SocDbContext _context;
     private readonly IPasswordHasher<User> _passwordHasher;
     private readonly IMfaService _mfaService;
+    private readonly ISessionService _sessionService;
     private readonly IDataProtector _protector;
 
     public AuthService(
         SocDbContext context,
         IPasswordHasher<User> passwordHasher,
         IMfaService mfaService,
+        ISessionService sessionService,
         IDataProtectionProvider dataProtectionProvider)
     {
         _context = context;
         _passwordHasher = passwordHasher;
         _mfaService = mfaService;
+        _sessionService = sessionService;
 
         _protector = dataProtectionProvider.CreateProtector(
             "SocManagement.MfaSecrets.v1"
@@ -80,6 +83,47 @@ public class AuthService : IAuthService
             RequiresMfa = false,
             Message = "Login successful"
         }, user);
+    }
+    public async Task<bool> ChangePasswordAsync(Guid userId, Guid currentSessionId, ChangePasswordDto request)
+    {
+        var user = await _context.Users.FindAsync(userId);
+
+        if (user == null || user.Status != UserStatus.Active || IsLocked(user))
+        {
+            return false;
+        }
+
+        var result = _passwordHasher.VerifyHashedPassword(
+            user,
+            user.PasswordHash,
+            request.CurrentPassword
+        );
+
+        if (result == PasswordVerificationResult.Failed)
+        {
+            await RegisterFailedAttemptAsync(user);
+            return false;
+        }
+
+        if (request.NewPassword != request.ConfirmNewPassword)
+        {
+            return false;
+        }
+
+        user.PasswordHash = _passwordHasher.HashPassword(user, request.NewPassword);
+        user.LastSignIn = DateTime.UtcNow;
+
+        await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            await _context.SaveChangesAsync(acceptAllChangesOnSuccess: false);
+            await _sessionService.RevokeOthersAsync(userId, currentSessionId);
+            await transaction.CommitAsync();
+        });
+        _context.ChangeTracker.AcceptAllChanges();
+
+        return true;
     }
 
     public async Task<MfaSetupResponseDto?> GetMfaSetupAsync(Guid userId)

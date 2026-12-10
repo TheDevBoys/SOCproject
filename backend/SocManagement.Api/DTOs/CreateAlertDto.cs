@@ -13,4 +13,8 @@ public class CreateAlertDto
     public Severity Severity { get; set; }
 
     public int CustomerId { get; set; }
+
+    // Score van 0 tot 100 en de precieze bron (hostnaam of sensor).
+    public int Score { get; set; }
+    public string SourceDetail { get; set; } = string.Empty;
 }

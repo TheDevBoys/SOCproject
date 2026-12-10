@@ -1,0 +1,64 @@
+.badge {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.label {
+  font-weight: 700;
+}
+
+.time {
+  font-family: Consolas, 'Courier New', monospace;
+  font-weight: 700;
+}
+
+.clock {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+/* Colours follow the SLA document: orange = at risk, red = breached. */
+.OnTrack {
+  background: #e3f4ea;
+  color: #1d6b3d;
+}
+
+.AtRisk {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.Breached {
+  background: #fde4e4;
+  color: #a52a2a;
+}
+
+.Paused {
+  background: #e0e9ff;
+  color: #3353d1;
+}
+
+.Met {
+  background: #eef2f7;
+  color: #465365;
+}
+
+.none {
+  background: #eef2f7;
+  color: #647184;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
