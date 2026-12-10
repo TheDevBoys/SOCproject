@@ -484,3 +484,87 @@
     gap: 2px;
   }
 }
+
+/* ===== Forms inside the cards (add task, add observable, chat, upload) ===== */
+
+.input {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid #bdc9d8;
+  border-radius: 6px;
+  background-color: #fff;
+  color: #202731;
+  font: inherit;
+  font-size: 13px;
+
+  &:focus-visible {
+    outline: 2px solid #4264e8;
+    outline-offset: 1px;
+  }
+}
+
+/* One row: text field that fills the space, button on the right. */
+.inlineForm {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid #eef2f7;
+
+  & .input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  & button {
+    white-space: nowrap;
+  }
+}
+
+/* Type, value, verdict, context, button. Wraps on narrow cards. */
+.observableForm {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1.4fr) 120px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid #eef2f7;
+
+  & button {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 1200px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+    & button {
+      justify-self: start;
+    }
+  }
+}
+
+.uploadForm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+
+  & input[type='file'] {
+    max-width: 100%;
+    font-size: 12px;
+  }
+}
+
+/* Keep line breaks the writer typed. */
+.messageText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+a.fileName {
+  font-size: 12px;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

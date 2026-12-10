@@ -227,11 +227,18 @@ public class TicketsController : ControllerBase
             return NotFound();
         }
 
+        // Naam van de nieuwe eigenaar, voor de geschiedenis. null = toewijzing weghalen.
+        string? assigneeName = null;
+
         if (dto.AssignedUserId.HasValue) 
         {
-            var userExists = await _context.Users.AnyAsync(u => u.Id == dto.AssignedUserId.Value);
+            assigneeName = await _context.Users
+                .Where(u => u.Id == dto.AssignedUserId.Value)
+                .Select(u => u.Name)
+                .FirstOrDefaultAsync();
 
-            if (!userExists)
+            // Geen naam gevonden = de gebruiker bestaat niet.
+            if (assigneeName == null)
             {
                 return BadRequest("Assigned user does not exist.");
             }
@@ -239,8 +246,9 @@ public class TicketsController : ControllerBase
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         // Tekst voor de geschiedenis: toegewezen of toewijzing weggehaald.
-        var action = dto.AssignedUserId.HasValue
-        ? $"Assigned to user {dto.AssignedUserId.Value}"//? korte if else als de eerste niet waar is de dan : -> tweede.
+        // Met de naam in plaats van het Id, zodat de timeline leesbaar is.
+        var action = assigneeName != null
+        ? $"Assigned to {assigneeName}"//? korte if else als de eerste niet waar is de dan : -> tweede.
         : "Assignment removed";
 
         // schrijven van geschiedenis wie wat heeft gedaan.

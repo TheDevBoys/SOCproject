@@ -27,6 +27,9 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
     public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
     public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<CaseTask> CaseTasks => Set<CaseTask>();
+    public DbSet<Observable> Observables => Set<Observable>();
+    public DbSet<EvidenceFile> EvidenceFiles => Set<EvidenceFile>();
     
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -218,6 +221,63 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
 
             // De pagina sorteert en filtert altijd op tijd (nieuwste eerst, "Last 24 hours").
             entity.HasIndex(a => a.OccurredAt);
+        });
+
+        // Case-detail: taken, sporen en bewijs. Ticket weg = alles van die case weg (Cascade).
+        // Relaties naar Users op Restrict: SQL Server staat geen meerdere cascade-paden toe,
+        // en een gebruiker met werk in een case mag niet stilletjes verdwijnen.
+        modelBuilder.Entity<CaseTask>(entity =>
+        {
+            entity.Property(t => t.Title).HasMaxLength(200).IsRequired();
+
+            entity.HasOne(t => t.Ticket)
+                .WithMany(ticket => ticket.Tasks)
+                .HasForeignKey(t => t.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(t => t.AssignedUser)
+                .WithMany()
+                .HasForeignKey(t => t.AssignedUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(t => t.CompletedBy)
+                .WithMany()
+                .HasForeignKey(t => t.CompletedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Observable>(entity =>
+        {
+            entity.Property(o => o.Type).HasMaxLength(30).IsRequired();
+            entity.Property(o => o.Value).HasMaxLength(500).IsRequired();
+            entity.Property(o => o.Verdict).HasMaxLength(20).IsRequired();
+            entity.Property(o => o.Context).HasMaxLength(300);
+
+            entity.HasOne(o => o.Ticket)
+                .WithMany(ticket => ticket.Observables)
+                .HasForeignKey(o => o.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(o => o.CreatedBy)
+                .WithMany()
+                .HasForeignKey(o => o.CreatedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<EvidenceFile>(entity =>
+        {
+            entity.Property(e => e.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.ContentType).HasMaxLength(100).IsRequired();
+
+            entity.HasOne(e => e.Ticket)
+                .WithMany(ticket => ticket.Evidence)
+                .HasForeignKey(e => e.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.UploadedBy)
+                .WithMany()
+                .HasForeignKey(e => e.UploadedById)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // SLA-instellingen per klant: maximaal één rij per klant, met de klant als sleutel.
