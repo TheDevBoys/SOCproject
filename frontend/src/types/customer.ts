@@ -7,7 +7,6 @@ export type Customer = {
   name: string
   sector: string
   dataIsolation: DataIsolation
-  slaProfile: string
   retentionDays: number
   dataResidency: string
   contactName: string
@@ -20,4 +19,4 @@ export type CustomerSummary = {
   name: string
 }
 
-export type CustomerInput = Omit<Customer, 'id' | 'status'> //constructs a new object type by taking an existing type and removing specific properties
+export type CustomerInput = Omit<Customer, 'id' | 'status'> //constructs a new object type by taking an existing type and removing specific properties

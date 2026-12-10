@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Enums;
 using SocManagement.Api.Models;
+using SocManagement.Api.Services;
 
 namespace SocManagement.Api.Data;
 
@@ -323,15 +324,15 @@ public static class DevDataSeeder
     // Dezelfde klanten als de sample data in frontend/app/(protected)/customers/page.tsx.
     private static readonly Customer[] MockCustomers =
     [
-        new() { Name = "Bank Alpha", Sector = "Bank", DataIsolation = DataIsolation.OwnDatabase, SlaProfile = "Premium 24/7", RetentionDays = 90, DataResidency = "Netherlands", ContactName = "J. Peeters", ContactEmail = "j.peeters@bankalpha.example", Status = CustomerStatus.Active },
-        new() { Name = "Care Beta", Sector = "Healthcare", DataIsolation = DataIsolation.OwnDatabase, SlaProfile = "Premium 24/7", RetentionDays = 90, DataResidency = "Netherlands", ContactName = "M. de Vries", ContactEmail = "m.devries@carebeta.example", Status = CustomerStatus.Active },
-        new() { Name = "Municipality Gamma", Sector = "Government", DataIsolation = DataIsolation.OwnSchema, SlaProfile = "Standard, office hours", RetentionDays = 90, DataResidency = "Netherlands", ContactName = "H. Smit", ContactEmail = "h.smit@gamma.example", Status = CustomerStatus.Active },
-        new() { Name = "Logistics Delta", Sector = "Logistics", DataIsolation = DataIsolation.SharedRowLevelSecurity, SlaProfile = "Standard, office hours", RetentionDays = 90, DataResidency = "Netherlands", ContactName = "E. Bakker", ContactEmail = "e.bakker@logisticsdelta.example", Status = CustomerStatus.Active },
-        new() { Name = "Retail Epsilon", Sector = "Retail", DataIsolation = DataIsolation.SharedRowLevelSecurity, SlaProfile = "Standard, office hours", RetentionDays = 90, DataResidency = "Netherlands", ContactName = "S. Meijer", ContactEmail = "s.meijer@retailepsilon.example", Status = CustomerStatus.Active },
-        new() { Name = "Energy Zeta", Sector = "Energy", DataIsolation = DataIsolation.OwnSchema, SlaProfile = "Premium 24/7", RetentionDays = 90, DataResidency = "Netherlands", ContactName = "T. Visser", ContactEmail = "t.visser@energyzeta.example", Status = CustomerStatus.Active },
-        new() { Name = "Education Eta", Sector = "Education", DataIsolation = DataIsolation.SharedRowLevelSecurity, SlaProfile = "Basic, office hours", RetentionDays = 30, DataResidency = "Netherlands", ContactName = "L. de Groot", ContactEmail = "l.degroot@educationeta.example", Status = CustomerStatus.Onboarding },
-        new() { Name = "Insurer Theta", Sector = "Insurance", DataIsolation = DataIsolation.OwnDatabase, SlaProfile = "Premium 24/7", RetentionDays = 90, DataResidency = "Netherlands", ContactName = "A. Mulder", ContactEmail = "a.mulder@insurertheta.example", Status = CustomerStatus.Active },
-        new() { Name = "Transport Iota", Sector = "Logistics", DataIsolation = DataIsolation.SharedRowLevelSecurity, SlaProfile = "Basic, office hours", RetentionDays = 30, DataResidency = "Netherlands", ContactName = "R. Bos", ContactEmail = "r.bos@transportiota.example", Status = CustomerStatus.Inactive },
+        new() { Name = "Bank Alpha", Sector = "Bank", DataIsolation = DataIsolation.OwnDatabase, RetentionDays = 90, DataResidency = "Netherlands", ContactName = "J. Peeters", ContactEmail = "j.peeters@bankalpha.example", Status = CustomerStatus.Active },
+        new() { Name = "Care Beta", Sector = "Healthcare", DataIsolation = DataIsolation.OwnDatabase, RetentionDays = 90, DataResidency = "Netherlands", ContactName = "M. de Vries", ContactEmail = "m.devries@carebeta.example", Status = CustomerStatus.Active },
+        new() { Name = "Municipality Gamma", Sector = "Government", DataIsolation = DataIsolation.OwnSchema, RetentionDays = 90, DataResidency = "Netherlands", ContactName = "H. Smit", ContactEmail = "h.smit@gamma.example", Status = CustomerStatus.Active },
+        new() { Name = "Logistics Delta", Sector = "Logistics", DataIsolation = DataIsolation.SharedRowLevelSecurity, RetentionDays = 90, DataResidency = "Netherlands", ContactName = "E. Bakker", ContactEmail = "e.bakker@logisticsdelta.example", Status = CustomerStatus.Active },
+        new() { Name = "Retail Epsilon", Sector = "Retail", DataIsolation = DataIsolation.SharedRowLevelSecurity, RetentionDays = 90, DataResidency = "Netherlands", ContactName = "S. Meijer", ContactEmail = "s.meijer@retailepsilon.example", Status = CustomerStatus.Active },
+        new() { Name = "Energy Zeta", Sector = "Energy", DataIsolation = DataIsolation.OwnSchema, RetentionDays = 90, DataResidency = "Netherlands", ContactName = "T. Visser", ContactEmail = "t.visser@energyzeta.example", Status = CustomerStatus.Active },
+        new() { Name = "Education Eta", Sector = "Education", DataIsolation = DataIsolation.SharedRowLevelSecurity, RetentionDays = 30, DataResidency = "Netherlands", ContactName = "L. de Groot", ContactEmail = "l.degroot@educationeta.example", Status = CustomerStatus.Onboarding },
+        new() { Name = "Insurer Theta", Sector = "Insurance", DataIsolation = DataIsolation.OwnDatabase, RetentionDays = 90, DataResidency = "Netherlands", ContactName = "A. Mulder", ContactEmail = "a.mulder@insurertheta.example", Status = CustomerStatus.Active },
+        new() { Name = "Transport Iota", Sector = "Logistics", DataIsolation = DataIsolation.SharedRowLevelSecurity, RetentionDays = 30, DataResidency = "Netherlands", ContactName = "R. Bos", ContactEmail = "r.bos@transportiota.example", Status = CustomerStatus.Inactive },
     ];
 
     private static async Task SeedCustomersAsync(SocDbContext context)
@@ -355,7 +356,6 @@ public static class DevDataSeeder
                 // aanvullen. Klanten die al ingevuld zijn, laten we met rust.
                 customer.Sector = mock.Sector;
                 customer.DataIsolation = mock.DataIsolation;
-                customer.SlaProfile = mock.SlaProfile;
                 customer.RetentionDays = mock.RetentionDays;
                 customer.DataResidency = mock.DataResidency;
                 customer.ContactName = mock.ContactName;
@@ -370,27 +370,41 @@ public static class DevDataSeeder
 
     // ---------- Tickets (cases) en alerts ----------
 
-    // Uit sampleCases in frontend/app/(protected)/cases/page.tsx.
-    // SlaMinutesLeft < 0 = deadline is al voorbij (gesloten cases).
+    // Uit sampleCases in frontend/app/(protected)/cases/page.tsx, met de statussen uit de standaard-SLA
+    // (New, Open, Waiting on customer, Resolved, Closed). Escalatie is een tier, geen status.
+    // De SLA-timers vullen we niet zelf in: we spelen de stappen van het ticket af (aangemaakt, geopend,
+    // geëscaleerd, wachten, opgelost) met dezelfde regels als de API (SlaTimers).
+    // CreatedMinutesAgo  = hoe lang geleden het ticket is aangemaakt.
+    // LastStepMinutesAgo = moment van de laatste stap: escalatie, wachten op de klant of oplossen.
     private record MockCase(string Title, Severity Severity, string Customer, string Status,
-        string? OwnerEmail, int Tier, int SlaMinutesLeft, int AlertCount, int LastUpdateMinutesAgo,
-        string? EscalatedByEmail = null);
+        string? OwnerEmail, int Tier, int CreatedMinutesAgo, int AlertCount, int LastStepMinutesAgo,
+        string? EscalatedByEmail = null, string? WaitingReason = null);
 
     private static readonly MockCase[] MockCases =
     [
-        new("Account compromise after phishing email", Severity.Critical, "Bank Alpha", "Containment", "r.visser@soc.example", 2, 31, 3, 6),
-        new("Unusual data export to external IP", Severity.Critical, "Energy Zeta", "Escalated", null, 2, 42, 5, 10, "s.bakker@soc.example"),
-        new("Suspicious sign-ins on admin portal", Severity.High, "Municipality Gamma", "Investigating", "s.bakker@soc.example", 1, 65, 2, 12),
-        new("Malware detected on file server", Severity.High, "Bank Alpha", "Investigating", "m.jansen@soc.example", 1, 108, 1, 4),
-        new("Backups being deleted on file server", Severity.High, "Care Beta", "Escalated", null, 2, 131, 2, 7, "m.jansen@soc.example"),
-        new("Suspected mailbox forwarding", Severity.High, "Insurer Theta", "Investigating", "l.smit@soc.example", 3, 150, 4, 23),
-        new("Exploit attempt on web application", Severity.High, "Insurer Theta", "Escalated", null, 2, 175, 1, 18, "s.bakker@soc.example"),
-        new("Credential stuffing on customer portal", Severity.Medium, "Retail Epsilon", "Investigating", "s.bakker@soc.example", 1, 312, 7, 20),
-        new("Phishing campaign targeting finance team", Severity.Medium, "Logistics Delta", "Waiting on customer", "r.visser@soc.example", 2, 460, 6, 34),
-        new("Outdated VPN client on laptops", Severity.Low, "Education Eta", "Waiting on customer", "m.jansen@soc.example", 1, 1265, 2, 51),
-        new("Port scan from external host", Severity.Low, "Logistics Delta", "Investigating", "s.bakker@soc.example", 1, 1338, 1, 69),
-        new("Brute force on RDP service", Severity.High, "Care Beta", "Closed", "l.smit@soc.example", 3, -60 * 20, 3, 60 * 20),
-        new("Malicious attachment blocked", Severity.Medium, "Bank Alpha", "Closed", "m.jansen@soc.example", 1, -60 * 22, 1, 60 * 22),
+        // Open: de afhandeltimer loopt (Critical: 4 uur op de 24/7-klok).
+        new("Account compromise after phishing email", Severity.Critical, "Bank Alpha", TicketStatuses.Open, "r.visser@soc.example", 2, 200, 3, 6),
+        // Geëscaleerd en nog niet opgepakt: staat in de wachtrij van tier 2.
+        new("Unusual data export to external IP", Severity.Critical, "Energy Zeta", TicketStatuses.Open, null, 2, 150, 5, 10, "s.bakker@soc.example"),
+        // New: de reactietimer loopt (High: 30 minuten).
+        new("Suspicious sign-ins on admin portal", Severity.High, "Municipality Gamma", TicketStatuses.New, null, 1, 12, 2, 12),
+        new("Malware detected on file server", Severity.High, "Bank Alpha", TicketStatuses.New, null, 1, 26, 1, 26),
+        new("Backups being deleted on file server", Severity.High, "Care Beta", TicketStatuses.Open, null, 2, 300, 2, 7, "m.jansen@soc.example"),
+        // Afhandeltermijn (8 uur) overschreden.
+        new("Suspected mailbox forwarding", Severity.High, "Insurer Theta", TicketStatuses.Open, "l.smit@soc.example", 3, 520, 4, 23),
+        // Reactietermijn (30 minuten) overschreden.
+        new("Exploit attempt on web application", Severity.High, "Insurer Theta", TicketStatuses.New, null, 1, 45, 1, 45),
+        // Medium en Low lopen op de kantoortijden-klok.
+        new("Credential stuffing on customer portal", Severity.Medium, "Retail Epsilon", TicketStatuses.Open, "s.bakker@soc.example", 1, 60 * 26, 7, 20),
+        // Wacht op de klant: de afhandeltimer staat op pauze.
+        new("Phishing campaign targeting finance team", Severity.Medium, "Logistics Delta", TicketStatuses.WaitingOnCustomer, "r.visser@soc.example", 2, 60 * 48, 6, 34,
+            WaitingReason: "Asked the customer for the email headers of the reported messages."),
+        new("Outdated VPN client on laptops", Severity.Low, "Education Eta", TicketStatuses.WaitingOnCustomer, "m.jansen@soc.example", 1, 60 * 24 * 4, 2, 51,
+            WaitingReason: "The customer's system owner is rolling out the VPN client update."),
+        new("Port scan from external host", Severity.Low, "Logistics Delta", TicketStatuses.New, null, 1, 69, 1, 69),
+        // Afgehandeld.
+        new("Brute force on RDP service", Severity.High, "Care Beta", TicketStatuses.Closed, "l.smit@soc.example", 3, 60 * 26, 3, 60 * 20),
+        new("Malicious attachment blocked", Severity.Medium, "Bank Alpha", TicketStatuses.Resolved, "m.jansen@soc.example", 1, 60 * 48, 1, 60 * 22),
     ];
 
     // Uit de alerts-array in frontend/app/(protected)/alert-queue/page.tsx: nog niet aan een case gekoppeld.
@@ -411,23 +425,6 @@ public static class DevDataSeeder
         new("Port scan from external IP, low volume", Severity.Low, 11, "NDR", "sensor GG-NDR-01", "Municipality Gamma", 58, null, "New"),
     ];
 
-    // Hoe lang een case mag duren per severity (voor de SLA-deadline).
-    private static int ResponseMinutes(Severity severity) => severity switch
-    {
-        Severity.Critical => 60,
-        Severity.High => 4 * 60,
-        Severity.Medium => 8 * 60,
-        _ => 24 * 60
-    };
-
-    private static string Priority(Severity severity) => severity switch
-    {
-        Severity.Critical => "P1",
-        Severity.High => "P2",
-        Severity.Medium => "P3",
-        _ => "P4"
-    };
-
     private static readonly string[] Sources = ["SIEM", "EDR", "NDR"];
 
     private static async Task SeedTicketsAndAlertsAsync(SocDbContext context, ILogger logger)
@@ -446,42 +443,96 @@ public static class DevDataSeeder
 
         Guid? UserOrNull(string? email) => email == null ? null : users[email];
 
+        // SLA-instellingen per klant. Geen eigen instellingen? Dan de standaard-SLA (net als SlaService).
+        var slaSettings = await context.CustomerSlaSettings
+            .Include(s => s.Targets)
+            .ToDictionaryAsync(s => s.CustomerId);
+
         foreach (var mock in MockCases)
         {
-            // Terugrekenen vanaf de resterende SLA-tijd: deadline = nu + resterend,
-            // aangemaakt = deadline - toegestane responstijd.
-            var responseMinutes = ResponseMinutes(mock.Severity);
-            var deadline = now.AddMinutes(mock.SlaMinutesLeft);
-            var createdAt = deadline.AddMinutes(-responseMinutes);
-            var ageMinutes = (int)(now - createdAt).TotalMinutes;
-            var lastUpdate = now.AddMinutes(-Math.Min(mock.LastUpdateMinutesAgo, ageMinutes / 2));
+            var customerId = customers[mock.Customer];
+            var createdAt = now.AddMinutes(-mock.CreatedMinutesAgo);
+            var lastStep = now.AddMinutes(-mock.LastStepMinutesAgo);
+            var priority = TicketPriorities.FromSeverity(mock.Severity);
+            var owner = UserOrNull(mock.OwnerEmail);
+            var actor = owner ?? UserOrNull(mock.EscalatedByEmail) ?? fallbackUser;
 
             var ticket = new Ticket
             {
                 Title = mock.Title,
                 Description = $"Mock case: {mock.Title.ToLowerInvariant()} bij {mock.Customer}.",
-                Status = mock.Status,
+                Status = TicketStatuses.New,
                 Severity = mock.Severity,
-                Priority = Priority(mock.Severity),
+                Priority = priority.ToString(),
                 CreatedAt = createdAt,
-                CustomerId = customers[mock.Customer],
-                AssignedUserId = UserOrNull(mock.OwnerEmail),
-                EscalatedByUserId = UserOrNull(mock.EscalatedByEmail),
-                Tier = mock.Tier,
-                Sla = new SLA { ResponseTimeInMinutes = responseMinutes, Deadline = deadline }
+                CustomerId = customerId,
+                // Geëscaleerd? Dan begint hij één tier lager. Anders ligt hij meteen op het tier
+                // van de mock (zo toegewezen door de Security Coordinator).
+                Tier = mock.EscalatedByEmail != null ? mock.Tier - 1 : mock.Tier,
+                // Beide timers starten bij het aanmaken, met de termijnen van de klant.
+                Sla = SlaTimers.Start(createdAt, priority,
+                    slaSettings.GetValueOrDefault(customerId) ?? SlaDefaults.For(customerId))
             };
 
             // History: hieruit leidt de API "last update" af.
-            var actor = UserOrNull(mock.OwnerEmail) ?? UserOrNull(mock.EscalatedByEmail) ?? fallbackUser;
             ticket.History.Add(new TicketHistory { Action = "Case created", Timestamp = createdAt, UserId = actor });
-            ticket.History.Add(new TicketHistory
+
+            // Zelfde regels als TicketsController.UpdateStatus: timers bijwerken en een regel in de geschiedenis.
+            void ChangeStatus(string status, DateTime at, string? reason = null)
             {
-                Action = mock.EscalatedByEmail != null
-                    ? $"Escalated from tier {mock.Tier - 1} to tier {mock.Tier}"
-                    : $"Status set to {mock.Status}",
-                Timestamp = lastUpdate,
-                UserId = actor
-            });
+                SlaTimers.ApplyStatusChange(ticket.Sla!, ticket.Status, status, at);
+                ticket.History.Add(new TicketHistory
+                {
+                    Action = reason == null
+                        ? $"Status changed from {ticket.Status} to {status}"
+                        : $"Status changed from {ticket.Status} to {status}: {reason}",
+                    Timestamp = at,
+                    UserId = actor
+                });
+                ticket.Status = status;
+            }
+
+            // Een analist begint na een paar minuten met de analyse: de reactietimer stopt.
+            if (mock.Status != TicketStatuses.New)
+            {
+                var openedAt = createdAt.AddMinutes(Math.Min(10, mock.CreatedMinutesAgo / 10.0));
+                if (owner != null)
+                {
+                    ticket.AssignedUserId = owner;
+                    ticket.History.Add(new TicketHistory { Action = $"Assigned to user {owner}", Timestamp = openedAt, UserId = actor });
+                }
+                ChangeStatus(TicketStatuses.Open, openedAt);
+            }
+
+            // Escalatie: één tier omhoog, zonder eigenaar, zodat het hogere tier hem oppakt.
+            if (mock.EscalatedByEmail != null)
+            {
+                var escalatedBy = users[mock.EscalatedByEmail];
+                ticket.History.Add(new TicketHistory
+                {
+                    Action = $"Escalated from tier {ticket.Tier} to tier {ticket.Tier + 1}",
+                    Timestamp = lastStep,
+                    UserId = escalatedBy
+                });
+                ticket.Tier++;
+                ticket.EscalatedByUserId = escalatedBy;
+                ticket.AssignedUserId = null;
+            }
+
+            if (mock.Status == TicketStatuses.WaitingOnCustomer)
+            {
+                ChangeStatus(TicketStatuses.WaitingOnCustomer, lastStep, mock.WaitingReason);
+            }
+
+            if (mock.Status is TicketStatuses.Resolved or TicketStatuses.Closed)
+            {
+                ChangeStatus(TicketStatuses.Resolved, lastStep);
+            }
+
+            if (mock.Status == TicketStatuses.Closed)
+            {
+                ChangeStatus(TicketStatuses.Closed, lastStep);
+            }
 
             // De alerts waaruit deze case is ontstaan: de eerste is gepromoot, de rest gekoppeld.
             for (var i = 0; i < mock.AlertCount; i++)

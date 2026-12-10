@@ -17,9 +17,6 @@ public class CreateCustomerDto
 
     public DataIsolation DataIsolation { get; set; } = DataIsolation.SharedRowLevelSecurity;
 
-    [MaxLength(50)]
-    public string SlaProfile { get; set; } = string.Empty;
-
     [Range(1, 3650)]
     public int RetentionDays { get; set; } = 90;
 

@@ -37,6 +37,8 @@ builder.Services.AddScoped<ITenantService, TenantService>();
 builder.Services.AddScoped<ICustomerScope, CustomerScope>();
 builder.Services.AddScoped<IMfaService, MfaService>();
 builder.Services.AddScoped<IInvitationService, InvitationService>();
+// SLA: instellingen per klant en de timers van tickets.
+builder.Services.AddScoped<ISlaService, SlaService>();
 builder.Services.AddHttpClient<IEmailService, EmailService>();
 
 

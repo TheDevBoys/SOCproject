@@ -286,11 +286,6 @@ namespace SocManagement.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("SlaProfile")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -299,6 +294,29 @@ namespace SocManagement.Api.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Customers");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.CustomerSlaSettings", b =>
+                {
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.PrimitiveCollection<string>("BusinessDays")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<TimeOnly>("BusinessHoursEnd")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("BusinessHoursStart")
+                        .HasColumnType("time");
+
+                    b.Property<int>("WarningThresholdPercent")
+                        .HasColumnType("int");
+
+                    b.HasKey("CustomerId");
+
+                    b.ToTable("CustomerSlaSettings");
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.Permission", b =>
@@ -429,6 +447,13 @@ namespace SocManagement.Api.Migrations
                             Description = "Assign alerts, promote them to a case, link them to an existing case or close them as false positive.",
                             IsAssignable = true,
                             Name = "Triage alerts"
+                        },
+                        new
+                        {
+                            Key = "sla.manage",
+                            Description = "Change a customer's SLA settings: response and resolution times, clocks, business hours, warning threshold and target percentages. New values apply to new tickets only.",
+                            IsAssignable = true,
+                            Name = "Manage SLA settings"
                         });
                 });
 
@@ -506,13 +531,54 @@ namespace SocManagement.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("Deadline")
+                    b.PrimitiveCollection<string>("BusinessDays")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<TimeOnly>("BusinessHoursEnd")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("BusinessHoursStart")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Clock")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<double>("ResolutionElapsedMinutes")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime?>("ResolutionRunningSince")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("ResponseTimeInMinutes")
+                    b.Property<DateTime?>("ResolutionStoppedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ResolutionTargetMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<double>("ResponseElapsedMinutes")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime?>("ResponseRunningSince")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ResponseStoppedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ResponseTargetMinutes")
                         .HasColumnType("int");
 
                     b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WarningThresholdPercent")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -521,6 +587,34 @@ namespace SocManagement.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("Slas");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.SlaTarget", b =>
+                {
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Priority")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Clock")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("NormPercent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ResolutionMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ResponseMinutes")
+                        .HasColumnType("int");
+
+                    b.HasKey("CustomerId", "Priority");
+
+                    b.ToTable("SlaTargets");
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.TenantAccess", b =>
@@ -856,6 +950,17 @@ namespace SocManagement.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.CustomerSlaSettings", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.Customer", "Customer")
+                        .WithOne("SlaSettings")
+                        .HasForeignKey("SocManagement.Api.Models.CustomerSlaSettings", "CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.SLA", b =>
                 {
                     b.HasOne("SocManagement.Api.Models.Ticket", "Ticket")
@@ -865,6 +970,15 @@ namespace SocManagement.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.SlaTarget", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.CustomerSlaSettings", null)
+                        .WithMany("Targets")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.TenantAccess", b =>
@@ -989,11 +1103,18 @@ namespace SocManagement.Api.Migrations
                 {
                     b.Navigation("Alerts");
 
+                    b.Navigation("SlaSettings");
+
                     b.Navigation("TenantAccesses");
 
                     b.Navigation("Tickets");
 
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.CustomerSlaSettings", b =>
+                {
+                    b.Navigation("Targets");
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.RetentionPolicy", b =>

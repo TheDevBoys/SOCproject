@@ -23,15 +23,17 @@ public class TicketsController : ControllerBase
 {
     // verbinding met de database. private en readonly dit betekend dat dit alleen deze klasse er bij mag en na het instellen niet meer aangepast kan worden.
     private readonly SocDbContext _context;
-    // De statussen van een case, precies zoals de frontend (types/case.ts) ze gebruikt.
-    private static readonly string[] AllowedStatuses = { "Investigating", "Containment", "Escalated", "Waiting on customer", "Closed" };
+    // De statussen van een case staan in Models/TicketStatuses.cs, precies zoals de standaard-SLA ze noemt.
     // Klantscheiding: welke klanten mag de ingelogde gebruiker zien.
     private readonly ICustomerScope _customerScope;
+    // SLA: start de timers van nieuwe tickets.
+    private readonly ISlaService _slaService;
 
-    public TicketsController(SocDbContext context, ICustomerScope customerScope)// constructor dependency injection
+    public TicketsController(SocDbContext context, ICustomerScope customerScope, ISlaService slaService)// constructor dependency injection
     {
         _context = context;
         _customerScope = customerScope;
+        _slaService = slaService;
     }
 
     [HttpGet]// dit is een get methode. deze methode wordt uitgevoerd als er een get request naar de route gestuurd wordt.
@@ -53,6 +55,11 @@ public class TicketsController : ControllerBase
         var tickets = await query // de gefilterde tickets uit de db
         .Select(ToDto)
         .ToListAsync();// voert de query uit en zet het resultaat in een lijst.
+
+        // SLA-stand en volgende statussen kan SQL niet uitrekenen: dat doen we hier in C#.
+        var now = DateTime.UtcNow;
+        tickets.ForEach(ticket => Complete(ticket, now));
+
         return Ok(tickets);// returnt de lijst met tickets in een ok response. dankzijn ActionResult<list..
     }
     [HttpGet("{id:int}")]
@@ -68,7 +75,7 @@ public class TicketsController : ControllerBase
         {
             return NotFound();
         }
-    return Ok(ticket);
+    return Ok(Complete(ticket, DateTime.UtcNow));
     }
 
     [HttpPost]
@@ -106,18 +113,32 @@ public class TicketsController : ControllerBase
             }
         }
 
+        // Prioriteit: één van de vier uit de standaard-SLA. Leeg = de ernst als startwaarde.
+        TicketPriority priority;
+        if (string.IsNullOrWhiteSpace(dto.Priority))
+        {
+            priority = TicketPriorities.FromSeverity(dto.Severity);
+        }
+        else if (!TicketPriorities.TryParse(dto.Priority, out priority))
+        {
+            return BadRequest("Priority must be Low, Medium, High or Critical.");
+        }
+
         // new ticket model van de data uit de dto
         var ticket = new Ticket
         {
             Title = dto.Title,
             Description = dto.Description,
-            Status = "Investigating",     // een nieuwe case begint met onderzoek
+            Status = TicketStatuses.New,  // een nieuwe case begint als New: nog niemand is begonnen
             Severity = dto.Severity,
-            Priority = dto.Priority,
-            CreatedAt = DateTime.UtcNow,   
+            Priority = priority.ToString(),
+            CreatedAt = DateTime.UtcNow,
             CustomerId = dto.CustomerId,
             AssignedUserId = dto.AssignedUserId
         };
+
+        // Beide SLA-timers starten zodra het ticket wordt aangemaakt.
+        await _slaService.StartAsync(ticket);
 
         _context.Tickets.Add(ticket);// add zet klaar om op te slaan nog niet..
 
@@ -134,12 +155,15 @@ public class TicketsController : ControllerBase
     
     public async Task<ActionResult<TicketDto>> UpdateStatus(int id, UpdateTicketStatusDto dto)
     {
-        if(!AllowedStatuses.Contains(dto.Status))
+        if(!TicketStatuses.All.Contains(dto.Status))
         {
-            return BadRequest("Status must be Investigating, Containment, Escalated, Waiting on customer or Closed.");
+            return BadRequest($"Status must be {string.Join(", ", TicketStatuses.All)}.");
         }
 
-        var ticket = await _context.Tickets.FindAsync(id); // findasync op basis van id(pk), model word gebruikt geen dto
+        // Include(Sla): de SLA-timers hebben we nodig om ze te pauzeren of te stoppen.
+        var ticket = await _context.Tickets
+            .Include(t => t.Sla)
+            .FirstOrDefaultAsync(t => t.Id == id); // model word gebruikt geen dto
 
         // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
         if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))
@@ -147,15 +171,43 @@ public class TicketsController : ControllerBase
             return NotFound();
         }
 
+        if (ticket.Status == dto.Status)
+        {
+            return BadRequest($"Ticket is already {dto.Status}.");
+        }
+
+        // Alleen de stappen uit de standaard-SLA mogen, bijvoorbeeld niet van Closed terug naar Open.
+        if (!TicketStatuses.CanChange(ticket.Status, dto.Status))
+        {
+            return Conflict($"Status cannot change from {ticket.Status} to {dto.Status}.");
+        }
+
+        var reason = string.IsNullOrWhiteSpace(dto.Reason) ? null : dto.Reason.Trim();
+
+        // Wacht op klant pauzeert de SLA: daarom moet de reden erbij.
+        if (dto.Status == TicketStatuses.WaitingOnCustomer && reason == null)
+        {
+            return BadRequest("Enter a reason when the ticket waits on the customer.");
+        }
+
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!); // id ophalen van de gebruiker om later te achterhalen wie het heeft aangepast.
+        var now = DateTime.UtcNow;
 
         _context.TicketHistories.Add(new TicketHistory
         {
             TicketId = ticket.Id,
             UserId = userId,
-            Action = $"Status changed from {ticket.Status} to {dto.Status}",
-            Timestamp = DateTime.UtcNow
+            Action = reason == null
+                ? $"Status changed from {ticket.Status} to {dto.Status}"
+                : $"Status changed from {ticket.Status} to {dto.Status}: {reason}",
+            Timestamp = now
         });// dit is de geschiedenis opslag die we maken van wat er gebeurd is om het later terug te kunnen vinden wie de status heeft aangepast.
+
+        // SLA-timers starten, pauzeren of stoppen volgens de nieuwe status.
+        if (ticket.Sla != null)
+        {
+            SlaTimers.ApplyStatusChange(ticket.Sla, ticket.Status, dto.Status, now);
+        }
 
         ticket.Status = dto.Status;// past de status aan, ef core ziet zelf dat het ticket is veranderd.
 
@@ -231,8 +283,8 @@ public class TicketsController : ControllerBase
         // Niet toegewezen? Dan null, anders de naam van de gebruiker.
         AssignedUserName = t.AssignedUser != null ? t.AssignedUser.Name : null,
 
-        // Geen SLA? Dan null, anders de deadline.
-        SlaDeadline = t.Sla != null ? t.Sla.Deadline : null,
+        // De SLA-timers uit de database. Complete() rekent hier de actuele SLA-stand mee uit.
+        SlaRecord = t.Sla,
 
         // Count = tel hoeveel alerts er in de lijst zitten.
         AlertCount = t.Alerts.Count,
@@ -271,9 +323,9 @@ public class TicketsController : ControllerBase
             return Conflict("Ticket is already at the highest tier.");
         }
 
-        if (ticket.Status == "Closed")
+        if (TicketStatuses.IsFinished(ticket.Status))
         {
-            return Conflict("A closed ticket cannot be escalated.");
+            return Conflict("A resolved or closed ticket cannot be escalated.");
         }
 
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -287,7 +339,8 @@ public class TicketsController : ControllerBase
         });
 
         ticket.Tier++;                     // ++ = één omhoog
-        ticket.Status = "Escalated";
+        // De status blijft gelijk: escalatie is een ander tier, geen status,
+        // en volgens de standaard-SLA pauzeert escalatie de timer niet.
         ticket.EscalatedByUserId = userId;
         ticket.AssignedUserId = null;      // eigenaar weg: het hogere niveau pakt hem op
 
@@ -298,10 +351,20 @@ public class TicketsController : ControllerBase
 
     private async Task<TicketDto> GetDtoAsync(int id)
     {
-        return await _context.Tickets
+        var ticket = await _context.Tickets
             .Where(t => t.Id == id)
             .Select(ToDto)
             .FirstAsync(); // First = het ticket bestaat zeker, want we hebben het net opgeslagen
+
+        return Complete(ticket, DateTime.UtcNow);
+    }
+
+    // Vult de velden die SQL niet kan uitrekenen: de actuele SLA-stand en de toegestane volgende statussen.
+    private static TicketDto Complete(TicketDto ticket, DateTime now)
+    {
+        ticket.Sla = ticket.SlaRecord == null ? null : SlaTimers.Evaluate(ticket.SlaRecord, now);
+        ticket.NextStatuses = TicketStatuses.NextFrom(ticket.Status);
+        return ticket;
     }
     [HttpGet("{id:int}/history")]
     [Authorize(Policy = Permissions.Tickets.Read)]

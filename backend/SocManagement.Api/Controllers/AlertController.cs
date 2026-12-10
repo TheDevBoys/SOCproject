@@ -22,10 +22,14 @@ public class AlertController : ControllerBase
     // Klantscheiding: welke klanten mag de ingelogde gebruiker zien.
     private readonly ICustomerScope _customerScope;
 
-    public AlertController(SocDbContext context, ICustomerScope customerScope)
+    // SLA: start de timers van het ticket dat uit een alert ontstaat.
+    private readonly ISlaService _slaService;
+
+    public AlertController(SocDbContext context, ICustomerScope customerScope, ISlaService slaService)
     {
         _context = context;
         _customerScope = customerScope;
+        _slaService = slaService;
     }
 
     // get api alerts
@@ -160,12 +164,16 @@ public class AlertController : ControllerBase
         {
             Title = alert.Title,
             Description = $"Promoted from alert {alert.Id} ({alert.Source}).",
-            Status = "Investigating",
+            Status = TicketStatuses.New,   // nog niemand is met de analyse begonnen
             Severity = alert.Severity,
-            Priority = "",                 // vult de analist later in
+            // Startwaarde: de ernst van de alert. De Security Coordinator kan dit later aanpassen.
+            Priority = TicketPriorities.FromSeverity(alert.Severity).ToString(),
             CreatedAt = DateTime.UtcNow,
             CustomerId = alert.CustomerId  // zelfde klant als de alert
         };
+
+        // Beide SLA-timers starten zodra het ticket wordt aangemaakt.
+        await _slaService.StartAsync(ticket);
 
         // De alert aan het nieuwe ticket koppelen.
         // We zetten de navigation property, niet het Id: het ticket heeft
