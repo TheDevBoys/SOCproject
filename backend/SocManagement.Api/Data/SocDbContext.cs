@@ -27,6 +27,7 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
     public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
     public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
     
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -192,6 +193,25 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
 
             // De pagina toont alleen open aanvragen: daar filteren we het vaakst op.
             entity.HasIndex(r => r.Status);
+        });
+
+        modelBuilder.Entity<UserSession>(entity =>
+        {
+            entity.Property(s => s.UserAgent).HasMaxLength(512).IsRequired();
+            entity.Property(s => s.DeviceType).HasMaxLength(20).IsRequired();
+            entity.Property(s => s.OperatingSystem).HasMaxLength(50).IsRequired();
+            entity.Property(s => s.Browser).HasMaxLength(50).IsRequired();
+            entity.Property(s => s.DeviceModel).HasMaxLength(50);
+            entity.Property(s => s.IpAddress).HasMaxLength(45);
+            entity.Property(s => s.Country).HasMaxLength(100);
+
+            entity.HasOne(s => s.User)
+                .WithMany()
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(s => new { s.UserId, s.ExpiresAt });
+            entity.HasIndex(s => s.ExpiresAt);
         });
 
         modelBuilder.Entity<AuditLog>(entity =>

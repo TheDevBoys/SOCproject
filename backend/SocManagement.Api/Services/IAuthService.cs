@@ -13,7 +13,7 @@ public interface IAuthService
 
     Task<User?> GetUserAsync(Guid userId);
 
-    Task<bool> ChangePasswordAsync(Guid userId, ChangePasswordDto request);
+    Task<bool> ChangePasswordAsync(Guid userId, Guid currentSessionId, ChangePasswordDto request);
 }
 
 public record LoginResult(LoginResponseDto Response, User? User);
