@@ -29,6 +29,8 @@ public static class Permissions
     {
         public const string Read = "customer.read";
         public const string Create = "customer.create";
+        // Gegevens van een klant wijzigen, ook de status (deactiveren).
+        public const string Update = "customer.update";
     }
 
     public static class Tickets
@@ -55,6 +57,20 @@ public static class Permissions
         // SLA-instellingen van een klant wijzigen. Volgens de standaard-SLA mag dat alleen
         // een Security Coordinator of systeembeheerder: geef dit recht alleen aan die rollen.
         public const string Manage = "sla.manage";
+    }
+
+    // Toegang tot de pagina's die nog geen eigen endpoints hebben. Als die endpoints
+    // komen, gebruiken ze dezelfde rechten.
+    public static class Audit
+    {
+        public const string Read = "audit.read";
+    }
+
+    public static class Retention
+    {
+        public const string Read = "retention.read";
+        // Legal hold zetten en opheffen.
+        public const string Manage = "retention.manage";
     }
 
     public static class Reports

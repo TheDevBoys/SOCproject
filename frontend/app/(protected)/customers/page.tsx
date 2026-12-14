@@ -1,26 +1,16 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import DropDown from '../../../src/components/ui/DropDown'
 import TextField from '../../../src/components/ui/TextField'
 import SelectField from '../../../src/components/ui/SelectField'
 import CustomerSlaSettings from '../../../src/components/customers/CustomerSlaSettings'
+import { usePermission } from '../../../src/hooks/usePermission'
+import { createCustomer, getCustomers, updateCustomer } from '../../../src/services/customers'
 import styles from './page.module.css'
-import type { Customer, CustomerStatus, DataIsolation } from '../../../src/types/customer'
-
-const sampleCustomers: Customer[] = [
-  { id: 1, name: 'Bank Alpha', sector: 'Bank', dataIsolation: 'OwnDatabase', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'J. Peeters', contactEmail: 'j.peeters@bankalpha.example', status: 'Active' },
-  { id: 2, name: 'Care Beta', sector: 'Healthcare', dataIsolation: 'OwnDatabase', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'M. de Vries', contactEmail: 'm.devries@carebeta.example', status: 'Active' },
-  { id: 3, name: 'Municipality Gamma', sector: 'Government', dataIsolation: 'OwnSchema', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'H. Smit', contactEmail: 'h.smit@gamma.example', status: 'Active' },
-  { id: 4, name: 'Logistics Delta', sector: 'Logistics', dataIsolation: 'SharedRowLevelSecurity', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'E. Bakker', contactEmail: 'e.bakker@logisticsdelta.example', status: 'Active' },
-  { id: 5, name: 'Retail Epsilon', sector: 'Retail', dataIsolation: 'SharedRowLevelSecurity', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'S. Meijer', contactEmail: 's.meijer@retailepsilon.example', status: 'Active' },
-  { id: 6, name: 'Energy Zeta', sector: 'Energy', dataIsolation: 'OwnSchema', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'T. Visser', contactEmail: 't.visser@energyzeta.example', status: 'Active' },
-  { id: 7, name: 'Education Eta', sector: 'Education', dataIsolation: 'SharedRowLevelSecurity', retentionDays: 30, dataResidency: 'Netherlands', contactName: 'L. de Groot', contactEmail: 'l.degroot@educationeta.example', status: 'Onboarding' },
-  { id: 8, name: 'Insurer Theta', sector: 'Insurance', dataIsolation: 'OwnDatabase', retentionDays: 90, dataResidency: 'Netherlands', contactName: 'A. Mulder', contactEmail: 'a.mulder@insurertheta.example', status: 'Active' },
-  { id: 9, name: 'Transport Iota', sector: 'Logistics', dataIsolation: 'SharedRowLevelSecurity', retentionDays: 30, dataResidency: 'Netherlands', contactName: 'R. Bos', contactEmail: 'r.bos@transportiota.example', status: 'Inactive' },
-]
+import type { Customer, CustomerInput, CustomerStatus, DataIsolation } from '../../../src/types/customer'
 
 const emptyCustomer: Customer = {
   id: 0,
@@ -53,15 +43,37 @@ type FormErrors = {
   contactEmail?: string
 }
 
+// The fields the backend accepts: everything except id and status.
+function toInput(customer: Customer): CustomerInput {
+  return {
+    name: customer.name.trim(),
+    sector: customer.sector,
+    dataIsolation: customer.dataIsolation,
+    retentionDays: customer.retentionDays,
+    dataResidency: customer.dataResidency.trim(),
+    contactName: customer.contactName.trim(),
+    contactEmail: customer.contactEmail.trim(),
+  }
+}
+
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[]>(sampleCustomers)
-  const [form, setForm] = useState<Customer>(sampleCustomers[0])
+  const canCreate = usePermission('customer.create')
+  const canUpdate = usePermission('customer.update')
+
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [form, setForm] = useState<Customer>(emptyCustomer)
   const [errors, setErrors] = useState<FormErrors>({})
   const [search, setSearch] = useState('')
   const [sector, setSector] = useState('all')
   const [status, setStatus] = useState('all')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
 
   const isNew = form.id === 0
+  // A new customer needs customer.create, an existing one customer.update.
+  const canSave = isNew ? canCreate : canUpdate
 
   const visibleCustomers = customers.filter(customer =>
     customer.name.toLowerCase().includes(search.toLowerCase()) &&
@@ -69,21 +81,42 @@ export default function CustomersPage() {
     (status === 'all' || customer.status === status)
   )
 
+  // Loads the list. selectId keeps (or picks) the customer in the form after saving.
+  const load = useCallback(async (selectId?: number) => {
+    try {
+      const data = [...(await getCustomers())].sort((a, b) => a.name.localeCompare(b.name))
+      setCustomers(data)
+      setError(null)
+      const selected = data.find(customer => customer.id === selectId) ?? data[0]
+      setForm(selected ?? emptyCustomer)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load customers.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
   function selectCustomer(customer: Customer) {
     setForm(customer)
     setErrors({})
+    setSaved(null)
   }
 
   function addCustomer() {
     setForm(emptyCustomer)
     setErrors({})
+    setSaved(null)
   }
 
   function updateField(field: keyof Customer, value: string | number) {
     setForm({ ...form, [field]: value })
   }
 
-  function saveCustomer(event: FormEvent<HTMLFormElement>) {
+  async function saveCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const newErrors: FormErrors = {}
@@ -92,7 +125,7 @@ export default function CustomersPage() {
       newErrors.name = 'Name is required.'
     }
 
-    if (!form.contactEmail.includes('@')) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contactEmail.trim())) {
       newErrors.contactEmail = 'Enter a valid email address.'
     }
 
@@ -102,30 +135,49 @@ export default function CustomersPage() {
       return
     }
 
-    if (isNew) {
-      const newCustomer = { ...form, id: customers.length + 1 }
-      setCustomers([...customers, newCustomer])
-      setForm(newCustomer)
-    } else {
-      setCustomers(customers.map(customer => (customer.id === form.id ? form : customer)))
+    setSaving(true)
+    setError(null)
+    setSaved(null)
+    try {
+      const result = isNew
+        ? await createCustomer(toInput(form))
+        : await updateCustomer(form.id, { ...toInput(form), status: form.status })
+      await load(result.id)
+      setSaved(isNew ? `${result.name} was added.` : `${result.name} was saved.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the customer.')
+    } finally {
+      setSaving(false)
     }
   }
 
   function cancelEdit() {
-    setForm(customers.find(customer => customer.id === form.id) || emptyCustomer)
+    setForm(customers.find(customer => customer.id === form.id) || customers[0] || emptyCustomer)
     setErrors({})
+    setSaved(null)
   }
 
-  function deactivateCustomer() {
+  async function deactivateCustomer() {
     if (!window.confirm(`Deactivate ${form.name}? The customer stays in the list as Inactive.`)) {
       return
     }
 
     const savedCustomer = customers.find(customer => customer.id === form.id)
-    const deactivatedCustomer: Customer = { ...savedCustomer, status: 'Inactive' }
+    if (!savedCustomer) return
 
-    setCustomers(customers.map(customer => (customer.id === form.id ? deactivatedCustomer : customer)))
-    setForm(deactivatedCustomer)
+    setSaving(true)
+    setError(null)
+    setSaved(null)
+    try {
+      // Only the status changes; unsaved edits in the form are not sent along.
+      const result = await updateCustomer(savedCustomer.id, { ...toInput(savedCustomer), status: 'Inactive' })
+      await load(result.id)
+      setSaved(`${result.name} was deactivated.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not deactivate the customer.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -133,9 +185,9 @@ export default function CustomersPage() {
       <div className={styles.pageHeader}>
         <div>
           <h1>Customers</h1>
-          <p>A customer is the boundary for data, permissions and SLA. About 600 customers; the list shows {visibleCustomers.length}.</p>
+          <p>A customer is the boundary for data, permissions and SLA. {customers.length} customers; the list shows {visibleCustomers.length}.</p>
         </div>
-        <Button type="button" onClick={addCustomer}>Add customer</Button>
+        {canCreate && <Button type="button" onClick={addCustomer}>Add customer</Button>}
       </div>
 
       <div className={styles.layout}>
@@ -191,7 +243,7 @@ export default function CustomersPage() {
               </tbody>
             </table>
           </div>
-          {visibleCustomers.length === 0 && <p className={styles.empty}>No customers found.</p>}
+          {visibleCustomers.length === 0 && <p className={styles.empty}>{loading ? 'Loading customers…' : 'No customers found.'}</p>}
         </section>
 
         <Card title={isNew ? 'New customer' : 'Edit customer'} titleId="customer-form-title" subtitle={isNew ? undefined : form.name}>
@@ -225,11 +277,21 @@ export default function CustomersPage() {
             <TextField id="customer-residency" label="Data residency" value={form.dataResidency} onChange={event => updateField('dataResidency', event.target.value)} />
             <TextField id="customer-contact-name" label="Contact name" value={form.contactName} onChange={event => updateField('contactName', event.target.value)} />
             <TextField id="customer-contact-email" label="Contact email" type="email" value={form.contactEmail} onChange={event => updateField('contactEmail', event.target.value)} error={errors.contactEmail} />
+            {/* A new customer always starts as Onboarding; an existing one can change status here. */}
+            {!isNew && (
+              <SelectField id="customer-status" label="Status" value={form.status} onChange={event => updateField('status', event.target.value)}>
+                <option value="Onboarding">Onboarding</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </SelectField>
+            )}
+            {error && <p role="alert" className={styles.formError}>{error}</p>}
+            {saved && <p role="status" className={styles.formSaved}>{saved}</p>}
             <div className={styles.actions}>
-              <Button type="submit">Save</Button>
-              <Button type="button" variant="secondary" onClick={cancelEdit}>Cancel</Button>
+              <Button type="submit" loading={saving} disabled={!canSave}>Save</Button>
+              <Button type="button" variant="secondary" onClick={cancelEdit} disabled={saving}>Cancel</Button>
               {!isNew && form.status !== 'Inactive' && (
-                <Button type="button" variant="secondary" onClick={deactivateCustomer}>Deactivate customer</Button>
+                <Button type="button" variant="secondary" loading={saving} disabled={!canUpdate} onClick={deactivateCustomer}>Deactivate customer</Button>
               )}
             </div>
             <p className={styles.note}>Changes are recorded in the audit log with name and time.</p>
@@ -237,7 +299,7 @@ export default function CustomersPage() {
         </Card>
       </div>
 
-      {/* Real data from the backend; the customer list above is still sample data. */}
+      {/* SLA settings of a customer, also from the backend. */}
       <CustomerSlaSettings />
     </main>
   )

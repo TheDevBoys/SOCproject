@@ -4,6 +4,7 @@ using SocManagement.Api.Auth;
 using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Data;
 using SocManagement.Api.DTOs;
+using SocManagement.Api.Enums;
 using SocManagement.Api.Models;
 using SocManagement.Api.Services;
 namespace SocManagement.Api.Controllers;
@@ -25,10 +26,14 @@ public class CustomersController : ControllerBase
     // Klantscheiding: welke klanten mag de ingelogde gebruiker zien.
     private readonly ICustomerScope _customerScope;
 
-    public CustomersController(SocDbContext context, ICustomerScope customerScope)
+    // Aanmaken en wijzigen van klanten komt in de audit log.
+    private readonly IAuditService _audit;
+
+    public CustomersController(SocDbContext context, ICustomerScope customerScope, IAuditService audit)
     {
         _context = context;
         _customerScope = customerScope;
+        _audit = audit;
     }
 
     // GET http://localhost:3001/api/customers
@@ -106,10 +111,51 @@ public class CustomersController : ControllerBase
         // SaveChangesAsync = echt opslaan. Daarna heeft customer.Id een waarde.
         await _context.SaveChangesAsync();
 
+        // Pas na het opslaan weten we het Id van de klant, dus de audit-regel komt erna.
+        await _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(),
+            AuditCategory.Customer, "Customer created", customer.Name, customer.Id);
+        await _context.SaveChangesAsync();
+
         // Zet het opgeslagen model om naar een DTO voor het antwoord.
         var result = CustomerDto.FromModel(customer);
 
         // 201 (aangemaakt) met de URL van de nieuwe klant in de header.
         return CreatedAtAction(nameof(GetCustomer), new { id = customer.Id }, result);
+    }
+
+    // PUT http://localhost:3001/api/customers/5
+    // Wijzigt een klant. Deactiveren = Status op Inactive zetten: de klant blijft bestaan,
+    // zodat tickets, alerts en de audit log van die klant bewaard blijven.
+    [HttpPut("{id:int}")]
+    [Authorize(Policy = Permissions.Customers.Update)]
+    public async Task<ActionResult<CustomerDto>> UpdateCustomer(int id, UpdateCustomerDto dto)
+    {
+        var customer = await _context.Customers.FindAsync(id);
+
+        // Bestaat niet, of je hebt geen toegang tot deze klant: allebei 404.
+        if (customer == null || !await _customerScope.CanAccessAsync(User, id))
+        {
+            return NotFound();
+        }
+
+        // Is er iets veranderd aan de status? Dan noemen we dat apart in de audit log.
+        var action = customer.Status != dto.Status && dto.Status == CustomerStatus.Inactive
+            ? "Customer deactivated"
+            : "Customer updated";
+
+        customer.Name = dto.Name.Trim();
+        customer.Sector = dto.Sector.Trim();
+        customer.DataIsolation = dto.DataIsolation;
+        customer.RetentionDays = dto.RetentionDays;
+        customer.DataResidency = dto.DataResidency.Trim();
+        customer.ContactName = dto.ContactName.Trim();
+        customer.ContactEmail = dto.ContactEmail.Trim();
+        customer.Status = dto.Status;
+
+        await _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(),
+            AuditCategory.Customer, action, customer.Name, customer.Id);
+        await _context.SaveChangesAsync();
+
+        return Ok(CustomerDto.FromModel(customer));
     }
 }

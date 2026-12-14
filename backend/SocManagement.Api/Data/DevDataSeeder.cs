@@ -30,18 +30,26 @@ public static class DevDataSeeder
         if (string.IsNullOrWhiteSpace(password))
         {
             logger.LogWarning("DevSeed:Password ontbreekt in user-secrets; mock-users worden overgeslagen.");
-            return;
+        }
+        else
+        {
+            var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
+            await SeedUsersAsync(context, hasher, password);
+            await SeedTenantAccessAsync(context);
+            await SeedAccessRequestsAsync(context);
+
+            // Tickets en alerts verwijzen naar klanten én users, dus pas na de users.
+            await SeedTicketsAndAlertsAsync(context, logger);
+            await SeedHistoricalAlertsAsync(context, logger);
+            await SeedAuditLogAsync(context, logger);
         }
 
-        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
-        await SeedUsersAsync(context, hasher, password);
-        await SeedTenantAccessAsync(context);
-        await SeedAccessRequestsAsync(context);
-
-        // Tickets en alerts verwijzen naar klanten én users, dus pas na de users.
-        await SeedTicketsAndAlertsAsync(context, logger);
-        await SeedHistoricalAlertsAsync(context, logger);
-        await SeedAuditLogAsync(context, logger);
+        // Deze blokken gebruiken alleen tickets en users die al in de (gedeelde) database staan,
+        // dus ze draaien ook zonder DevSeed:Password. Zonder mock-tickets doen ze niets.
+        // Werk binnen de cases (taken, sporen, chat, bewijs): pas als de tickets er zijn.
+        await SeedCaseWorkAsync(context, logger);
+        await SeedLegalHoldsAsync(context, logger);
+        await RepairAssignmentHistoryAsync(context, logger);
     }
 
     // Uit de AuditLogs-array in frontend/app/(protected)/audit-log/page.tsx, plus twee regels
@@ -499,7 +507,7 @@ public static class DevDataSeeder
                 if (owner != null)
                 {
                     ticket.AssignedUserId = owner;
-                    ticket.History.Add(new TicketHistory { Action = $"Assigned to user {owner}", Timestamp = openedAt, UserId = actor });
+                    ticket.History.Add(new TicketHistory { Action = $"Assigned to {OwnerName(mock.OwnerEmail!)}", Timestamp = openedAt, UserId = actor });
                 }
                 ChangeStatus(TicketStatuses.Open, openedAt);
             }
@@ -625,6 +633,243 @@ public static class DevDataSeeder
 
         await context.SaveChangesAsync();
         logger.LogInformation("Historische mock-alerts aangemaakt.");
+    }
+
+    // Twee afgehandelde mock-cases onder legal hold, voor de retention-pagina.
+    // Eenmalig: staat er nergens een hold en is er nooit een opgeheven, dan zetten we ze.
+    // Zo komt een hold die iemand bewust heeft opgeheven niet terug bij de volgende start.
+    private static async Task SeedLegalHoldsAsync(SocDbContext context, ILogger logger)
+    {
+        if (await context.Tickets.AnyAsync(t => t.LegalHoldSince != null) ||
+            await context.AuditLogs.AnyAsync(a => a.Action == "Legal hold lifted"))
+        {
+            return;
+        }
+
+        (string Title, string Reason, int DaysAgo)[] holds =
+        [
+            ("Brute force on RDP service", "Regulator investigation", 12),
+            ("Malicious attachment blocked", "Legal dispute with a supplier", 5),
+        ];
+
+        foreach (var (title, reason, daysAgo) in holds)
+        {
+            var ticket = await context.Tickets.FirstOrDefaultAsync(t => t.Title == title);
+            if (ticket != null)
+            {
+                ticket.LegalHoldReason = reason;
+                ticket.LegalHoldSince = DateTime.UtcNow.AddDays(-daysAgo);
+            }
+        }
+
+        await context.SaveChangesAsync();
+        logger.LogInformation("Mock legal holds gezet.");
+    }
+
+    // Naam van een mock-user op e-mailadres, voor leesbare regels in de geschiedenis.
+    private static string OwnerName(string email) => MockUsers.First(u => u.Email == email).Name;
+
+    // Eerdere versies schreven "Assigned to user <Guid>" in de geschiedenis.
+    // Dit zet die regels om naar "Assigned to <naam>", zodat de timeline leesbaar is.
+    private static async Task RepairAssignmentHistoryAsync(SocDbContext context, ILogger logger)
+    {
+        const string oldPrefix = "Assigned to user ";
+        var rows = await context.TicketHistories
+            .Where(h => h.Action.StartsWith(oldPrefix))
+            .ToListAsync();
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        var names = await context.Users.ToDictionaryAsync(u => u.Id, u => u.Name);
+        foreach (var row in rows)
+        {
+            if (Guid.TryParse(row.Action[oldPrefix.Length..], out var id) && names.TryGetValue(id, out var name))
+            {
+                row.Action = $"Assigned to {name}";
+            }
+        }
+
+        await context.SaveChangesAsync();
+        logger.LogInformation("{Count} toewijzingsregels in de geschiedenis leesbaar gemaakt.", rows.Count);
+    }
+
+    // Taken, sporen, chatberichten en bewijsbestanden voor de mock-cases.
+    // Hoeveel taken af zijn, hangt af van de status van de case.
+    // Guard: zijn er al taken, dan is dit blok al eens gedraaid.
+    private static async Task SeedCaseWorkAsync(SocDbContext context, ILogger logger)
+    {
+        if (await context.CaseTasks.AnyAsync())
+        {
+            return;
+        }
+
+        var titles = MockCases.Select(c => c.Title).ToList();
+        var tickets = await context.Tickets
+            .Where(t => titles.Contains(t.Title))
+            .ToListAsync();
+        if (tickets.Count == 0)
+        {
+            return;
+        }
+
+        var users = await context.Users.ToDictionaryAsync(u => u.Email, u => u.Id);
+        // Eén klantgebruiker per klant (de eerste), om als klant te reageren in de chat.
+        var customerUsers = (await context.Users
+                .Where(u => u.CustomerId != null)
+                .Select(u => new { CustomerId = u.CustomerId!.Value, u.Id })
+                .ToListAsync())
+            .GroupBy(u => u.CustomerId)
+            .ToDictionary(g => g.Key, g => g.First().Id);
+
+        // Zonder de mock-Superuser zijn de mock-users er niet: dan niets doen.
+        if (!users.TryGetValue("k.hendriks@soc.example", out var fallbackUser))
+        {
+            return;
+        }
+
+        // Id van een mock-user, of null als die (nog) niet bestaat.
+        Guid? UserId(string? email) => email != null && users.TryGetValue(email, out var id) ? id : null;
+        var now = DateTime.UtcNow;
+
+        string[] playbook =
+        [
+            "Validate alert and confirm severity",
+            "Collect related logs (last 72 hours)",
+            "Contain affected account or host",
+            "Inform customer contact via case chat",
+            "Final report and lessons learned"
+        ];
+
+        for (var index = 0; index < MockCases.Length; index++)
+        {
+            var mock = MockCases[index];
+            var ticket = tickets.FirstOrDefault(t => t.Title == mock.Title);
+            if (ticket == null)
+            {
+                continue;
+            }
+
+            var analyst = UserId(mock.OwnerEmail) ?? UserId(mock.EscalatedByEmail) ?? fallbackUser;
+            var lastStep = now.AddMinutes(-mock.LastStepMinutesAgo);
+
+            // Hoeveel taken van het playbook zijn af?
+            var doneCount = mock.Status switch
+            {
+                TicketStatuses.New => 0,
+                TicketStatuses.Open => 2,
+                TicketStatuses.WaitingOnCustomer => 3,
+                _ => playbook.Length
+            };
+
+            // De afgevinkte taken verdelen over de tijd tussen aanmaken en de laatste stap.
+            var span = lastStep - ticket.CreatedAt;
+            for (var i = 0; i < playbook.Length; i++)
+            {
+                var done = i < doneCount;
+                var completedAt = ticket.CreatedAt + span * ((i + 1) / (double)(playbook.Length + 1));
+                context.CaseTasks.Add(new CaseTask
+                {
+                    TicketId = ticket.Id,
+                    Title = playbook[i],
+                    CreatedAt = ticket.CreatedAt.AddSeconds(i),
+                    AssignedUserId = UserId(mock.OwnerEmail),
+                    IsDone = done,
+                    CompletedAt = done ? completedAt : null,
+                    CompletedById = done ? analyst : null,
+                    // De eerstvolgende open taak heeft een deadline over een uur.
+                    DueAt = !done && i == doneCount && mock.Status != TicketStatuses.New ? now.AddHours(1) : null
+                });
+            }
+
+            // Sporen: een extern IP-adres, en een host of account van de klant.
+            var domain = mock.Customer.ToLowerInvariant().Replace(' ', '-') + ".example";
+            context.Observables.Add(new Observable
+            {
+                TicketId = ticket.Id,
+                Type = "IP address",
+                Value = $"203.0.113.{20 + index}",
+                Verdict = mock.Severity is Severity.Critical or Severity.High ? "Malicious" : "Suspicious",
+                Context = "External source in the correlated alerts",
+                CreatedAt = ticket.CreatedAt.AddMinutes(2),
+                CreatedById = analyst
+            });
+            context.Observables.Add(new Observable
+            {
+                TicketId = ticket.Id,
+                Type = index % 2 == 0 ? "User" : "Host",
+                Value = index % 2 == 0 ? $"employee{index}@{domain}" : $"SRV-{index:D2}.{domain}",
+                Verdict = "Affected",
+                Context = "Asset of the customer involved in this case",
+                CreatedAt = ticket.CreatedAt.AddMinutes(3),
+                CreatedById = analyst
+            });
+
+            // Chat: alleen voor cases waar al aan gewerkt is.
+            if (mock.Status != TicketStatuses.New)
+            {
+                context.Communications.Add(new Communication
+                {
+                    TicketId = ticket.Id,
+                    UserId = analyst,
+                    Message = "Started the analysis. Collecting the related logs now.",
+                    IsInternal = true,
+                    CreatedAt = ticket.CreatedAt.AddMinutes(5)
+                });
+
+                if (mock.WaitingReason != null)
+                {
+                    context.Communications.Add(new Communication
+                    {
+                        TicketId = ticket.Id,
+                        UserId = analyst,
+                        Message = mock.WaitingReason,
+                        IsInternal = false,
+                        CreatedAt = lastStep
+                    });
+                }
+
+                // Heeft de klant een eigen account (Bank Alpha), dan reageert de klant ook.
+                if (customerUsers.TryGetValue(ticket.CustomerId, out var customerUser))
+                {
+                    context.Communications.Add(new Communication
+                    {
+                        TicketId = ticket.Id,
+                        UserId = analyst,
+                        Message = "We are investigating this case. We will contact you before we change anything.",
+                        IsInternal = false,
+                        CreatedAt = ticket.CreatedAt.AddMinutes(8)
+                    });
+                    context.Communications.Add(new Communication
+                    {
+                        TicketId = ticket.Id,
+                        UserId = customerUser,
+                        Message = "Received, thank you. Our IT contact is available if you need anything.",
+                        IsInternal = false,
+                        CreatedAt = ticket.CreatedAt.AddMinutes(15)
+                    });
+                }
+
+                // Bewijs: een kleine logexport als JSON.
+                var content = System.Text.Encoding.UTF8.GetBytes(
+                    $"{{\"case\":\"CASE-{ticket.Id:D4}\",\"customer\":\"{mock.Customer}\",\"events\":[{{\"time\":\"{ticket.CreatedAt:O}\",\"source\":\"SIEM\",\"message\":\"{mock.Title}\"}}]}}");
+                context.EvidenceFiles.Add(new EvidenceFile
+                {
+                    TicketId = ticket.Id,
+                    FileName = $"case-{ticket.Id:D4}-logs.json",
+                    ContentType = "application/json",
+                    SizeBytes = content.Length,
+                    Content = content,
+                    RetentionDays = 90,
+                    UploadedAt = ticket.CreatedAt.AddMinutes(20),
+                    UploadedById = analyst
+                });
+            }
+        }
+
+        await context.SaveChangesAsync();
+        logger.LogInformation("Mock taken, sporen, chatberichten en bewijsbestanden aangemaakt.");
     }
 
     private static int ScoreFor(Severity severity) => severity switch
