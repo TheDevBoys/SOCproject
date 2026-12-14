@@ -1,14 +1,19 @@
+using System.Net;
 using System.Security.Claims;
+using System.Threading.RateLimiting;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using SocManagement.Api.Auth;
 using SocManagement.Api.Models;
 using SocManagement.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SocManagement.Api.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -43,6 +48,66 @@ builder.Services.AddScoped<IInvitationService, InvitationService>();
 // SLA: instellingen per klant en de timers van tickets.
 builder.Services.AddScoped<ISlaService, SlaService>();
 builder.Services.AddHttpClient<IEmailService, EmailService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<IEmailQueue, EmailQueue>();
+builder.Services.AddHostedService<EmailDispatchService>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
+builder.Services.AddScoped<IMfaResetService, MfaResetService>();
+builder.Services.AddScoped<IRetentionService, RetentionService>();
+builder.Services.AddScoped<IOcsfIngestionService, OcsfIngestionService>();
+builder.Services.Configure<RetentionOptions>(builder.Configuration.GetSection(RetentionOptions.SectionName));
+builder.Services.AddHostedService<RetentionBackgroundService>();
+
+builder.Services.Configure<NetlifyProxyOptions>(builder.Configuration.GetSection(NetlifyProxyOptions.SectionName));
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = builder.Configuration.GetValue<int?>("ForwardedHeaders:ForwardLimit") ?? 1;
+
+    foreach (var proxy in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
+    {
+        if (IPAddress.TryParse(proxy.Trim(), out var address))
+        {
+            options.KnownProxies.Add(address);
+        }
+    }
+
+    foreach (var network in builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [])
+    {
+        if (System.Net.IPNetwork.TryParse(network.Trim(), out var parsed))
+        {
+            options.KnownIPNetworks.Add(parsed);
+        }
+    }
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsync(
+            "{\"message\":\"Too many requests. Wait a moment and try again.\"}", cancellationToken);
+    };
+
+    options.AddPolicy(RateLimitPolicies.Authentication, context => RateLimitPartition.GetFixedWindowLimiter(
+        ClientPartition(context),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+
+    options.AddPolicy(RateLimitPolicies.PasswordReset, context => RateLimitPartition.GetFixedWindowLimiter(
+        ClientPartition(context),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 }));
+
+    options.AddPolicy(RateLimitPolicies.SensitiveAction, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ClientPartition(context),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
+
+    options.AddPolicy(RateLimitPolicies.Ingestion, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ClientPartition(context),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+});
 
 
 var sessionRenewalKey = new object();
@@ -78,7 +143,10 @@ builder.Services
                 ? (context.Options.TimeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime.Add(context.Options.ExpireTimeSpan)
                 : null;
 
+            var stamp = context.Principal?.FindFirstValue(AuthSchemes.SecurityStampClaim);
+
             if (user is null ||
+                !string.Equals(stamp, user.SecurityStamp, StringComparison.Ordinal) ||
                 !await sessionService.ValidateAsync(sessionId, user.Id, renewedExpiresAt, context.HttpContext.RequestAborted))
             {
                 context.RejectPrincipal();
@@ -89,7 +157,8 @@ builder.Services
             var identity = new ClaimsIdentity(
                 [
                     new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                    new Claim(AuthSchemes.SessionIdClaim, sessionId.ToString())
+                    new Claim(AuthSchemes.SessionIdClaim, sessionId.ToString()),
+                    new Claim(AuthSchemes.SecurityStampClaim, user.SecurityStamp)
                 ],
                 AuthSchemes.Session);
             identity.AddClaim(new Claim(Permissions.RoleClaimType, user.AccessRole.Key));
@@ -104,6 +173,20 @@ builder.Services
         options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
         options.SlidingExpiration = false;
         ConfigureApiCookie(options);
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var authService = context.HttpContext.RequestServices.GetRequiredService<IAuthService>();
+            var stamp = context.Principal?.FindFirstValue(AuthSchemes.SecurityStampClaim);
+            var currentStamp = Guid.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+                ? await authService.GetSecurityStampAsync(userId, context.HttpContext.RequestAborted)
+                : null;
+
+            if (currentStamp is null || !string.Equals(stamp, currentStamp, StringComparison.Ordinal))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(AuthSchemes.MfaPending);
+            }
+        };
     });
 builder.Services.AddAuthorization(options =>
 {
@@ -113,18 +196,21 @@ builder.Services.AddAuthorization(options =>
 
     foreach (var permission in Permissions.All)
     {
-        if (permission == Permissions.Roles.Manage) continue;
+        if (Permissions.SuperuserOnly.Contains(permission)) continue;
 
         options.AddPolicy(permission, policy => policy
             .AddAuthenticationSchemes(AuthSchemes.Session)
             .RequireAuthenticatedUser()
-            .RequireClaim(Permissions.ClaimType, permission));
+            .RequireAssertion(context => Permissions.IsSuperuser(context.User) || context.User.HasClaim(Permissions.ClaimType, permission)));
     }
 
-    options.AddPolicy(Permissions.Roles.Manage, policy => policy
-        .AddAuthenticationSchemes(AuthSchemes.Session)
-        .RequireAuthenticatedUser()
-        .RequireClaim(Permissions.RoleClaimType, Permissions.SuperuserRole));
+    foreach (var permission in Permissions.SuperuserOnly)
+    {
+        options.AddPolicy(permission, policy => policy
+            .AddAuthenticationSchemes(AuthSchemes.Session)
+            .RequireAuthenticatedUser()
+            .RequireClaim(Permissions.RoleClaimType, Permissions.SuperuserRole));
+    }
 });
 var allowedOrigins = (builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
     .Select(origin => Uri.TryCreate(origin.Trim(), UriKind.Absolute, out var uri)
@@ -148,6 +234,8 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+app.UseMiddleware<NetlifyProxyMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -157,12 +245,64 @@ if (app.Environment.IsDevelopment())
     await DevDataSeeder.SeedAsync(app.Services);
 }
 
+if (string.IsNullOrEmpty(app.Services.GetRequiredService<IOptions<NetlifyProxyOptions>>().Value.SigningSecret))
+{
+    app.UseForwardedHeaders();
+}
 app.UseCors("Frontend");
+app.Use(async (context, next) =>
+{
+    if (!IsTrustedStateChange(context.Request, allowedOrigins))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new { message = "Cross-site request rejected." });
+        return;
+    }
+
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    context.Response.Headers.XFrameOptions = "DENY";
+    await next();
+});
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+static string ClientPartition(HttpContext context) =>
+    context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+static bool IsTrustedStateChange(HttpRequest request, string[] allowedOrigins)
+{
+    if (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method))
+    {
+        return true;
+    }
+
+    if (!request.Cookies.ContainsKey("soc.session") && !request.Cookies.ContainsKey("soc.mfa"))
+    {
+        return true;
+    }
+
+    var origin = request.Headers.Origin.ToString();
+    var originAllowed = !string.IsNullOrEmpty(origin) &&
+        allowedOrigins.Contains(origin.TrimEnd('/'), StringComparer.OrdinalIgnoreCase);
+    var fetchSite = request.Headers["Sec-Fetch-Site"].ToString();
+
+    if (fetchSite is "same-origin" or "none")
+    {
+        return true;
+    }
+
+    if (fetchSite is "same-site" or "cross-site")
+    {
+        return originAllowed;
+    }
+
+    return string.IsNullOrEmpty(origin) || originAllowed;
+}
 
 static void ConfigureApiCookie(CookieAuthenticationOptions options)
 {

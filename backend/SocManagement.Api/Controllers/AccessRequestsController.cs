@@ -57,8 +57,13 @@ public class AccessRequestsController : ControllerBase
     // POST api/access-requests/5/approve
     // Goedkeuren geeft de medewerker toegang tot de klant. Met een duur in uren verloopt die vanzelf.
     [HttpPost("{id:int}/approve")]
-    public async Task<IActionResult> Approve(int id)
+    public async Task<IActionResult> Approve(int id, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] ApproveAccessRequestDto? dto = null)
     {
+        var accessLevel = dto?.AccessLevel ?? AccessLevel.ReadOnly;
+        if (accessLevel is not (AccessLevel.ReadOnly or AccessLevel.FullAccess))
+        {
+            return BadRequest(new { message = "Access level must be ReadOnly or FullAccess." });
+        }
         var request = await _context.AccessRequests
             .Include(r => r.User)
             .Include(r => r.Customer)
@@ -89,7 +94,7 @@ public class AccessRequestsController : ControllerBase
                 UserId = request.UserId,
                 CustomerId = request.CustomerId,
                 GrantedAt = now,
-                AccessLevel = AccessLevel.FullAccess,
+                AccessLevel = accessLevel,
                 ExpiresAt = expiresAt,
                 GrantedById = CurrentUserId()
             });
@@ -99,10 +104,23 @@ public class AccessRequestsController : ControllerBase
             access.ExpiresAt = expiresAt;
         }
 
+        if (access != null)
+        {
+            access.AccessLevel = accessLevel;
+            access.GrantedAt = now;
+            access.GrantedById = CurrentUserId();
+        }
+
         Decide(request, AccessRequestStatus.Approved, now);
 
-        await _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(), AuditCategory.CustomerAccess,
-            "Access request approved", $"{request.Customer.Name} / {request.User.Name}", request.CustomerId);
+        await _audit.AddAsync(new AuditEvent(AuditCategory.CustomerAccess, AuditActions.AccessRequestApproved)
+        {
+            TargetType = AuditTargets.User,
+            TargetId = request.UserId.ToString(),
+            TargetName = $"{request.Customer.Name} / {request.User.Name}",
+            CustomerId = request.CustomerId,
+            Details = $"Access level {accessLevel}"
+        });
         await _context.SaveChangesAsync();
 
         return NoContent();
@@ -129,8 +147,13 @@ public class AccessRequestsController : ControllerBase
 
         Decide(request, AccessRequestStatus.Rejected, DateTime.UtcNow);
 
-        await _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(), AuditCategory.CustomerAccess,
-            "Access request rejected", $"{request.Customer.Name} / {request.User.Name}", request.CustomerId);
+        await _audit.AddAsync(new AuditEvent(AuditCategory.CustomerAccess, AuditActions.AccessRequestRejected)
+        {
+            TargetType = AuditTargets.User,
+            TargetId = request.UserId.ToString(),
+            TargetName = $"{request.Customer.Name} / {request.User.Name}",
+            CustomerId = request.CustomerId
+        });
         await _context.SaveChangesAsync();
 
         return NoContent();

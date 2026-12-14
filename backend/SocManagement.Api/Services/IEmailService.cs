@@ -13,4 +13,18 @@ public interface IEmailService
         string name,
         string invitationUrl
     );
+
+    Task SendPasswordResetEmailAsync(
+        string email,
+        string name,
+        string resetUrl,
+        TimeSpan validFor
+    );
+
+    Task SendSecurityNotificationAsync(
+        string email,
+        string name,
+        SecurityNotification notification,
+        DateTime occurredAtUtc
+    );
 }

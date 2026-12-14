@@ -13,12 +13,15 @@ public class UserService : IUserService
     private readonly SocDbContext _context;
     private readonly IPasswordHasher<User> _passwordHasher;
     private readonly ISessionService _sessionService;
+    private readonly IAuditService _audit;
 
-    public UserService(SocDbContext context, IPasswordHasher<User> passwordHasher, ISessionService sessionService)
+    public UserService(SocDbContext context, IPasswordHasher<User> passwordHasher, ISessionService sessionService,
+        IAuditService audit)
     {
         _context = context;
         _passwordHasher = passwordHasher;
         _sessionService = sessionService;
+        _audit = audit;
     }
 
         public async Task<List<UserDto>> GetAllAsync()
@@ -82,6 +85,7 @@ public class UserService : IUserService
         user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
 
         _context.Users.Add(user);
+        await _audit.AddAsync(UserEvent(AuditActions.UserCreated, user, $"Role: {role.Key}"));
         await _context.SaveChangesAsync();
 
         return (UserSaveResult.Saved, ToDto(user, 0));
@@ -124,7 +128,18 @@ public class UserService : IUserService
             return UserSaveResult.HasTenantAccess;
         }
 
+        var changes = new List<string>();
+        var emailChanged = !string.Equals(user.Email, email, StringComparison.Ordinal);
+        if (emailChanged) changes.Add("email");
+        if (request.Name is not null && user.Name != request.Name.Trim()) changes.Add("name");
+        if (user.CustomerId != newCustomerId) changes.Add("customer");
+        var previousRole = user.AccessRole.Key;
+
         user.Email = email;
+        if (emailChanged)
+        {
+            user.SecurityStamp = AuthService.NewSecurityStamp();
+        }
         if (newRole != user.AccessRole.Key)
         {
             user.AccessRole = await _context.Roles.SingleAsync(role => role.Key == newRole);
@@ -135,7 +150,33 @@ public class UserService : IUserService
             user.Name = request.Name.Trim();
         }
 
-        await _context.SaveChangesAsync();
+        if (changes.Count > 0)
+        {
+            await _audit.AddAsync(UserEvent(AuditActions.UserUpdated, user, $"Changed: {string.Join(", ", changes)}"));
+        }
+
+        if (previousRole != newRole)
+        {
+            await _audit.AddAsync(UserEvent(AuditActions.RoleAssigned, user, $"{previousRole} -> {newRole}") with
+            {
+                Category = AuditCategory.RoleManagement
+            });
+        }
+
+        var now = DateTime.UtcNow;
+        await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await _context.SaveChangesAsync(acceptAllChangesOnSuccess: false);
+            if (emailChanged)
+            {
+                await _context.PasswordResetTokens
+                    .Where(t => t.UserId == user.Id && t.UsedAt == null && t.RevokedAt == null)
+                    .ExecuteUpdateAsync(set => set.SetProperty(t => t.RevokedAt, now));
+            }
+            await transaction.CommitAsync();
+        });
+        _context.ChangeTracker.AcceptAllChanges();
 
         return UserSaveResult.Saved;
     }
@@ -170,6 +211,7 @@ public class UserService : IUserService
             }
 
             _context.Users.Remove(user);
+            await _audit.AddAsync(UserEvent(AuditActions.UserDeleted, user, null));
             await _context.SaveChangesAsync(acceptAllChangesOnSuccess: false);
             await transaction.CommitAsync();
             _context.ChangeTracker.AcceptAllChanges();
@@ -194,15 +236,36 @@ public class UserService : IUserService
             return UserStatusResult.NotActivated;
         }
 
-        if (status == UserStatus.Inactive)
+        if (user.Status == status)
         {
-            await _sessionService.RevokeAllAsync(id);
+            return UserStatusResult.Saved;
         }
 
         user.Status = status;
-        await _context.SaveChangesAsync();
+        await _audit.AddAsync(UserEvent(status == UserStatus.Inactive ? AuditActions.UserDeactivated : AuditActions.UserActivated, user, null));
+
+        await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await _context.SaveChangesAsync(acceptAllChangesOnSuccess: false);
+            if (status == UserStatus.Inactive)
+            {
+                await _sessionService.RevokeAllAsync(id);
+            }
+            await transaction.CommitAsync();
+        });
+        _context.ChangeTracker.AcceptAllChanges();
         return UserStatusResult.Saved;
     }
+
+    private static AuditEvent UserEvent(string action, User user, string? details) =>
+        new(AuditCategory.UserManagement, action)
+        {
+            TargetType = AuditTargets.User,
+            TargetId = user.Id.ToString(),
+            TargetName = user.Name,
+            Details = details
+        };
 
     private Task<bool> EmailInUseAsync(string email) =>
         _context.Users.AnyAsync(u => u.Email == email);

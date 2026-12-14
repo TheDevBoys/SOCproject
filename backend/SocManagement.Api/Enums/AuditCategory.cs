@@ -12,5 +12,7 @@ public enum AuditCategory
     Report,
     AuditLog,
     // Klant aangemaakt of gewijzigd.
-    Customer
+    Customer,
+    RoleManagement,
+    Retention
 }

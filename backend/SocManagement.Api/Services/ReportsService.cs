@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Data;
 using SocManagement.Api.DTOs;
+using SocManagement.Api.DTOs.Reports;
 using SocManagement.Api.Models;
 
 namespace SocManagement.Api.Services;
@@ -65,7 +66,7 @@ public class ReportsService : IReportsService
             Customers = customers,
             Alerts = await GetAlertStatisticsAsync(customerIds, customerNames, from, to, cancellationToken),
             Cases = await GetCaseStatisticsAsync(customerIds, customerNames, from, to, cancellationToken),
-            Sla = GetSlaStatistics()
+            Sla = await GetSlaStatisticsAsync(customerIds, customerNames, from, to, generatedAt, cancellationToken)
         };
     }
 
@@ -209,11 +210,133 @@ public class ReportsService : IReportsService
         };
     }
 
-    private static SlaStatisticsDto GetSlaStatistics() => new()
+    private async Task<SlaStatisticsDto> GetSlaStatisticsAsync(
+        List<int>? customerIds,
+        Dictionary<int, string> customerNames,
+        DateTime from,
+        DateTime to,
+        DateTime now,
+        CancellationToken cancellationToken)
     {
-        Available = false,
-        UnavailableReason = "SLA tracking does not yet record response and resolution times, so SLA statistics cannot be calculated."
+        IQueryable<Ticket> tickets = _context.Tickets
+            .AsNoTracking()
+            .Where(t => t.CreatedAt >= from && t.CreatedAt < to);
+
+        if (customerIds != null)
+        {
+            tickets = tickets.Where(t => customerIds.Contains(t.CustomerId));
+        }
+
+        var casesInPeriod = await tickets.CountAsync(cancellationToken);
+        var records = await tickets
+            .Where(t => t.Sla != null)
+            .Select(t => new { t.CustomerId, Sla = t.Sla! })
+            .ToListAsync(cancellationToken);
+
+        var outcomes = records
+            .Select(r => (r.CustomerId, Outcome: Evaluate(SlaTimers.Evaluate(r.Sla, now))))
+            .ToList();
+
+        var result = new SlaStatisticsDto
+        {
+            Available = true,
+            CasesInPeriod = casesInPeriod,
+            CasesWithoutSla = casesInPeriod - records.Count
+        };
+
+        if (casesInPeriod == 0)
+        {
+            result.UnavailableReason = "No cases were created in the selected period.";
+        }
+        else if (records.Count == 0)
+        {
+            result.Available = false;
+            result.UnavailableReason = "None of the cases in the selected period have SLA timers.";
+            return result;
+        }
+
+        var all = outcomes.Select(o => o.Outcome).ToList();
+        var responseMeasured = all.Where(o => o.ResponseMet.HasValue).ToList();
+        var resolutionMeasured = all.Where(o => o.ResolutionMet.HasValue).ToList();
+        var measured = all.Where(o => o.OverallMet.HasValue).ToList();
+
+        result.Measured = measured.Count;
+        result.Pending = all.Count - measured.Count;
+        result.ResponseMeasured = responseMeasured.Count;
+        result.ResolutionMeasured = resolutionMeasured.Count;
+        result.ResponseCompliancePercentage = Percentage(responseMeasured.Count(o => o.ResponseMet == true), responseMeasured.Count);
+        result.ResolutionCompliancePercentage = Percentage(resolutionMeasured.Count(o => o.ResolutionMet == true), resolutionMeasured.Count);
+        result.CompliancePercentage = Percentage(measured.Count(o => o.OverallMet == true), measured.Count);
+        result.MetWithinTarget = measured.Count(o => o.OverallMet == true);
+        result.Breached = measured.Count(o => o.OverallMet == false);
+        result.ActiveBreaches = all.Count(o => o.OverallMet == false && !o.Completed);
+        result.CompletedBreaches = all.Count(o => o.OverallMet == false && o.Completed);
+        result.AverageFirstResponseMinutes = Average(all.Select(o => o.ResponseMinutes));
+        result.AverageResolutionMinutes = Average(all.Select(o => o.ResolutionMinutes));
+
+        result.PerCustomer = outcomes
+            .GroupBy(o => o.CustomerId)
+            .Where(g => customerNames.ContainsKey(g.Key))
+            .Select(g =>
+            {
+                var customerMeasured = g.Where(o => o.Outcome.OverallMet.HasValue).ToList();
+                var met = customerMeasured.Count(o => o.Outcome.OverallMet == true);
+                return new SlaCustomerStatisticsDto
+                {
+                    CustomerId = g.Key,
+                    CustomerName = customerNames[g.Key],
+                    Cases = g.Count(),
+                    Measured = customerMeasured.Count,
+                    MetWithinTarget = met,
+                    Breached = customerMeasured.Count - met,
+                    CompliancePercentage = Percentage(met, customerMeasured.Count),
+                    AverageResolutionMinutes = Average(g.Select(o => o.Outcome.ResolutionMinutes))
+                };
+            })
+            .OrderBy(c => c.CompliancePercentage ?? double.MaxValue)
+            .ThenBy(c => c.CustomerName)
+            .ToList();
+
+        return result;
+    }
+
+    private static SlaOutcome Evaluate(TicketSlaDto sla)
+    {
+        var responseMet = TimerOutcome(sla.Response);
+        var resolutionMet = TimerOutcome(sla.Resolution);
+
+        bool? overall = responseMet == false || resolutionMet == false
+            ? false
+            : responseMet == true && resolutionMet == true ? true : null;
+
+        var activeBreach = (sla.Response.StoppedAt == null && sla.Response.Status == SlaStatus.Breached) ||
+                           (sla.Resolution.StoppedAt == null && sla.Resolution.Status == SlaStatus.Breached);
+
+        return new SlaOutcome(
+            responseMet,
+            resolutionMet,
+            overall,
+            activeBreach,
+            sla.Response.StoppedAt != null && sla.Resolution.StoppedAt != null,
+            sla.Response.StoppedAt != null ? sla.Response.ElapsedMinutes : null,
+            sla.Resolution.StoppedAt != null ? sla.Resolution.ElapsedMinutes : null);
+    }
+
+    private static bool? TimerOutcome(SlaTimerDto timer) => timer.Status switch
+    {
+        SlaStatus.Met when timer.StoppedAt != null => true,
+        SlaStatus.Breached => false,
+        _ => null
     };
+
+    private static double? Average(IEnumerable<double?> values)
+    {
+        var list = values.Where(v => v.HasValue).Select(v => v!.Value).ToList();
+        return list.Count == 0 ? null : Math.Round(list.Average(), 1);
+    }
+
+    private sealed record SlaOutcome(bool? ResponseMet, bool? ResolutionMet, bool? OverallMet, bool ActiveBreach, bool Completed,
+        double? ResponseMinutes, double? ResolutionMinutes);
 
     private static IEnumerable<DateOnly> EachDay(DateTime from, DateTime to)
     {

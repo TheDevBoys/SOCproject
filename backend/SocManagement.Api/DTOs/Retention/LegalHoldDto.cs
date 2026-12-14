@@ -1,4 +1,4 @@
-namespace SocManagement.Api.DTOs;
+namespace SocManagement.Api.DTOs.Retention;
 
 // Een case onder legal hold.
 public class LegalHoldDto

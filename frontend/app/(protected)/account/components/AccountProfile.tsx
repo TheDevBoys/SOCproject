@@ -13,7 +13,7 @@ export default function AccountProfile() {
   const role = roleLabel(user.role, user.roleName)
   const initials = user.name.trim().split(/\s+/).slice(0, 2)
     .map(part => Array.from(part)[0] ?? '').join('').toUpperCase()
-  const customerAccess = user.customerAccessCount === 1 ? '1 customer' : `${user.customerAccessCount} customers`
+  const customerAccess = user.role === 'Superuser' ? 'All customers' : user.customerAccessCount === 1 ? '1 customer' : `${user.customerAccessCount} customers`
 
   return (
     <div className={styles.content}>

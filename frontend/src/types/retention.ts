@@ -19,6 +19,27 @@ export type RetentionDryRun = {
   label30Within7Days: number
   label90Within7Days: number
   skippedLegalHold: number
+  unknownClosureDate: number
+  lookAheadDays: number
+  categories: RetentionCategoryCount[]
+  missingPolicies: string[]
+}
+
+export type RetentionCategoryCount = {
+  dataType: string
+  expiredNow: number
+  expiringSoon: number
+  unknownClosureDate: number
+  skippedLegalHold: number
+}
+
+export type RetentionStatus = {
+  automaticCleanupEnabled: boolean
+  intervalMinutes: number
+  batchSize: number
+  lastCleanupAt: string | null
+  lastCleanupDetails: string | null
+  lastCleanupSucceeded: boolean | null
 }
 
 export type LegalHold = {

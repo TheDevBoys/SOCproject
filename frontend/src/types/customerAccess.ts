@@ -1,3 +1,13 @@
+import type { Customer } from './customer'
+
+export type CustomerAccessGrant = Customer & {
+  accessLevel: AccessLevel
+  expiresAt: string | null
+  grantedByName: string | null
+}
+
+export type GrantedAccessLevel = Exclude<AccessLevel, 'NoAccess'>
+
 export type AccessLevel = 'NoAccess' | 'ReadOnly' | 'FullAccess'
 
 export type CustomerAccess = {

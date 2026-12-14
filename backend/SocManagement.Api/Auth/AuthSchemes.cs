@@ -9,4 +9,6 @@ public static class AuthSchemes
     public const string MfaPending = "MfaPending";
 
     public const string SessionIdClaim = "session_id";
+
+    public const string SecurityStampClaim = "security_stamp";
 }

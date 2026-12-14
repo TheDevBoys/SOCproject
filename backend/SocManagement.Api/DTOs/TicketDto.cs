@@ -5,6 +5,9 @@ namespace SocManagement.Api.DTOs;
 
 public class TicketDto
 {
+    public bool CanModify { get; set; }
+    public bool CanDownloadEvidence { get; set; }
+
     public int Id { get; set; }
 
     public string Title { get; set; } = string.Empty;

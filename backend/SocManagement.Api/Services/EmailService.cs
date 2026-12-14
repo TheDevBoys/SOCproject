@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -49,6 +50,71 @@ public class EmailService : IEmailService
             "You're invited to DevBoyz SOC",
             html
         );
+    }
+
+    public async Task SendPasswordResetEmailAsync(
+        string email,
+        string name,
+        string resetUrl,
+        TimeSpan validFor)
+    {
+        var html = await ReadTemplateAsync("passwordReset.html");
+
+        html = html
+            .Replace("{{Name}}", WebUtility.HtmlEncode(name))
+            .Replace("{{ResetUrl}}", HtmlEncoder.Default.Encode(resetUrl))
+            .Replace("{{ValidMinutes}}", ((int)validFor.TotalMinutes).ToString(CultureInfo.InvariantCulture));
+
+        await SendEmailAsync(email, "Reset your DevBoyz SOC password", html);
+    }
+
+    public async Task SendSecurityNotificationAsync(
+        string email,
+        string name,
+        SecurityNotification notification,
+        DateTime occurredAtUtc)
+    {
+        var (title, description) = notification switch
+        {
+            SecurityNotification.PasswordChanged => ("Your password was changed",
+                "The password of your DevBoyz SOC account was changed. Your other sessions were signed out."),
+            SecurityNotification.PasswordReset => ("Your password was reset",
+                "The password of your DevBoyz SOC account was reset using a password reset link. All sessions were signed out."),
+            SecurityNotification.MfaReset => ("Your multi-factor authentication was reset",
+                "A SOC administrator reset the multi-factor authentication of your DevBoyz SOC account. All sessions were signed out. The next time you sign in, you must set up your authenticator app again."),
+            _ => throw new ArgumentOutOfRangeException(nameof(notification))
+        };
+
+        var html = await ReadTemplateAsync("securityNotification.html");
+
+        html = html
+            .Replace("{{Event}}", WebUtility.HtmlEncode(title))
+            .Replace("{{Name}}", WebUtility.HtmlEncode(name))
+            .Replace("{{Description}}", WebUtility.HtmlEncode(description))
+            .Replace("{{Email}}", WebUtility.HtmlEncode(email))
+            .Replace("{{OccurredAt}}", WebUtility.HtmlEncode(FormatDutchTime(occurredAtUtc)))
+            .Replace("{{Guidance}}", WebUtility.HtmlEncode(
+                "If you did not expect this change, contact your SOC administrator immediately so your account can be secured."));
+
+        await SendEmailAsync(email, $"Security notice: {title}", html);
+    }
+
+    private Task<string> ReadTemplateAsync(string fileName) =>
+        File.ReadAllTextAsync(Path.Combine(_environment.ContentRootPath, "EmailTemplates", fileName));
+
+    private static string FormatDutchTime(DateTime utc)
+    {
+        utc = DateTime.SpecifyKind(utc, DateTimeKind.Utc);
+
+        try
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
+            return TimeZoneInfo.ConvertTimeFromUtc(utc, zone).ToString("d MMMM yyyy, HH:mm", CultureInfo.InvariantCulture) + " (Amsterdam time)";
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return utc.ToString("d MMMM yyyy, HH:mm", CultureInfo.InvariantCulture) + " UTC";
+        }
     }
 
     public async Task SendEmailAsync(

@@ -9,6 +9,7 @@ import { getCustomers } from '../../../src/services/customers'
 import {
   getLegalHolds,
   getRetentionPolicies,
+  getRetentionStatus,
   liftLegalHold,
   runRetentionDryRun,
   setLegalHold,
@@ -16,7 +17,7 @@ import {
 import { parseApiDate } from '../../../src/utils/dates'
 import styles from './page.module.css'
 import type { Customer } from '../../../src/types/customer'
-import type { ExpiryAction, LegalHold, RetentionDryRun, RetentionPolicy } from '../../../src/types/retention'
+import type { ExpiryAction, LegalHold, RetentionDryRun, RetentionPolicy, RetentionStatus } from '../../../src/types/retention'
 
 type RetentionTone = 'short' | 'long' | 'mixed' | 'neutral'
 
@@ -63,6 +64,7 @@ export default function RetentionPolicyPage() {
   const [holds, setHolds] = useState<LegalHold[]>([])
   const [overrides, setOverrides] = useState<Customer[]>([])
   const [dryRun, setDryRun] = useState<RetentionDryRun | null>(null)
+  const [status, setStatus] = useState<RetentionStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -75,12 +77,14 @@ export default function RetentionPolicyPage() {
 
   const load = useCallback(async () => {
     try {
-      const [policyData, holdData, customerData] = await Promise.all([
+      const [policyData, holdData, customerData, statusData] = await Promise.all([
         getRetentionPolicies(),
         getLegalHolds(),
         getCustomers(),
+        getRetentionStatus(),
       ])
       setPolicies(policyData)
+      setStatus(statusData)
       setHolds(holdData)
       setOverrides(customerData.filter(customer => customer.retentionDays !== defaultCustomerDays))
       setError(null)
@@ -163,7 +167,14 @@ export default function RetentionPolicyPage() {
     <main className={styles.main}>
       <div className={styles.pageHeader}>
         <h1>Retention policy</h1>
-        <p>How long data is kept. Data with a 30 or 90 day retention period is deleted automatically and permanently when it expires.</p>
+        <p>
+          How long data is kept.{' '}
+          {status === null
+            ? ''
+            : status.automaticCleanupEnabled
+              ? 'Expired data with a 30 or 90 day retention period is deleted automatically and permanently.'
+              : 'Automatic deletion is turned off: expired data is not deleted until it is enabled.'}
+        </p>
       </div>
 
       {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -211,7 +222,37 @@ export default function RetentionPolicyPage() {
                 <div><dt>Expired now</dt><dd><strong className={styles.number}>{formatNumber(dryRun.expiredNow)}</strong> records</dd></div>
                 <div><dt>Within 7 days</dt><dd><strong className={styles.number}>{formatNumber(expiringTotal)}</strong> records expire</dd></div>
                 <div><dt>Legal hold</dt><dd>{formatNumber(dryRun.skippedLegalHold)} records skipped</dd></div>
+                <div><dt>Unknown closure date</dt><dd>{formatNumber(dryRun.unknownClosureDate)} records need manual review</dd></div>
               </dl>
+              {dryRun.categories.length > 0 && (
+                <div className={styles.tableScroll} role="region" aria-label="Dry run per data type" tabIndex={0}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th scope="col">Data type</th>
+                        <th scope="col">Expired</th>
+                        <th scope="col">Within {dryRun.lookAheadDays} days</th>
+                        <th scope="col">Unknown date</th>
+                        <th scope="col">Legal hold</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dryRun.categories.map(category => (
+                        <tr key={category.dataType}>
+                          <th scope="row">{category.dataType}</th>
+                          <td className={styles.number}>{formatNumber(category.expiredNow)}</td>
+                          <td className={styles.number}>{formatNumber(category.expiringSoon)}</td>
+                          <td className={styles.number}>{formatNumber(category.unknownClosureDate)}</td>
+                          <td className={styles.number}>{formatNumber(category.skippedLegalHold)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {dryRun.missingPolicies.length > 0 && (
+                <p className={styles.holdMeta}>No usable policy for: {dryRun.missingPolicies.join(', ')}. These are never deleted automatically.</p>
+              )}
               <div className={styles.bars}>
                 {expiring.map(item => (
                   <div key={item.label} className={styles.bar}>
@@ -236,6 +277,23 @@ export default function RetentionPolicyPage() {
             <Button variant="primary" type="button" loading={running} onClick={startDryRun}>Run dry run</Button>
             <p>Shows what would be removed without deleting anything.</p>
           </div>
+          {status && (
+            <dl className={styles.details}>
+              <div>
+                <dt>Automatic cleanup</dt>
+                <dd>{status.automaticCleanupEnabled ? `On, every ${formatNumber(status.intervalMinutes)} minutes` : 'Off'}</dd>
+              </div>
+              <div>
+                <dt>Last run</dt>
+                <dd>
+                  {status.lastCleanupAt
+                    ? `${formatDateTime(status.lastCleanupAt)} · ${status.lastCleanupSucceeded === false ? 'failed' : 'completed'}`
+                    : 'No cleanup has run yet'}
+                </dd>
+              </div>
+              {status.lastCleanupDetails && <div><dt>Result</dt><dd>{status.lastCleanupDetails}</dd></div>}
+            </dl>
+          )}
         </Card>
 
         <Card
@@ -271,7 +329,7 @@ export default function RetentionPolicyPage() {
             </ul>
           )}
           <div className={styles.holdFooter}>
-            <p>Cases under legal hold are excluded from automatic deletion until a superuser lifts the hold.</p>
+            <p>Cases under legal hold are excluded from deletion until a superuser lifts the hold.</p>
             {canManage && (
               <form className={styles.holdForm} onSubmit={addHold}>
                 <input

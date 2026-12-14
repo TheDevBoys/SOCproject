@@ -67,15 +67,20 @@ public class CaseWorkController : ControllerBase
             return NotFound();
         }
 
+        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        {
+            return Forbid();
+        }
+
         var title = dto.Title.Trim();
         if (title == string.Empty)
         {
             return BadRequest("Enter a task title.");
         }
 
-        if (dto.AssignedUserId.HasValue && !await _context.Users.AnyAsync(u => u.Id == dto.AssignedUserId.Value))
+        if (dto.AssignedUserId.HasValue && !await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, ticket.CustomerId))
         {
-            return BadRequest("Assigned user does not exist.");
+            return BadRequest("Assign the task to an active SOC employee with access to this customer.");
         }
 
         var now = DateTime.UtcNow;
@@ -101,9 +106,15 @@ public class CaseWorkController : ControllerBase
     [Authorize(Policy = Permissions.Tickets.Update)]
     public async Task<ActionResult<CaseTaskDto>> UpdateTask(int ticketId, int taskId, UpdateCaseTaskDto dto)
     {
-        if (await FindTicketAsync(ticketId) == null)
+        var ticket = await FindTicketAsync(ticketId);
+        if (ticket == null)
         {
             return NotFound();
+        }
+
+        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        {
+            return Forbid();
         }
 
         // TicketId erbij: een taak van een ander ticket mag je via dit adres niet wijzigen.
@@ -166,9 +177,15 @@ public class CaseWorkController : ControllerBase
     [Authorize(Policy = Permissions.Tickets.Update)]
     public async Task<ActionResult<ObservableDto>> CreateObservable(int ticketId, CreateObservableDto dto)
     {
-        if (await FindTicketAsync(ticketId) == null)
+        var ticket = await FindTicketAsync(ticketId);
+        if (ticket == null)
         {
             return NotFound();
+        }
+
+        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        {
+            return Forbid();
         }
 
         if (!ObservableTypes.All.Contains(dto.Type))
@@ -317,6 +334,11 @@ public class CaseWorkController : ControllerBase
             return NotFound();
         }
 
+        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        {
+            return Forbid();
+        }
+
         if (dto.File == null || dto.File.Length == 0)
         {
             return BadRequest("Choose a file to upload.");
@@ -333,7 +355,13 @@ public class CaseWorkController : ControllerBase
         }
 
         // Path.GetFileName haalt eventuele mapnamen weg ("../../x.txt" wordt "x.txt").
-        var fileName = Path.GetFileName(dto.File.FileName);
+        var fileName = new string(Path.GetFileName(dto.File.FileName.Replace('\\', '/'))
+            .Where(c => !char.IsControl(c) && c is not ('"' or '<' or '>' or '|' or '*' or '?' or ':'))
+            .ToArray()).Trim();
+        if (fileName.Length == 0)
+        {
+            fileName = "evidence";
+        }
         if (fileName.Length > 255)
         {
             fileName = fileName[^255..];
@@ -344,23 +372,34 @@ public class CaseWorkController : ControllerBase
         await dto.File.CopyToAsync(stream);
 
         var now = DateTime.UtcNow;
-        var file = new EvidenceFile
+        var file = await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
-            TicketId = ticketId,
-            FileName = fileName,
-            ContentType = string.IsNullOrWhiteSpace(dto.File.ContentType) ? "application/octet-stream" : dto.File.ContentType,
-            SizeBytes = dto.File.Length,
-            Content = stream.ToArray(),
-            RetentionDays = dto.RetentionDays,
-            UploadedAt = now,
-            UploadedById = CurrentUserId()
-        };
-        _context.EvidenceFiles.Add(file);
+            _context.ChangeTracker.Clear();
+            await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        AddHistory(ticketId, $"Evidence uploaded: {fileName}", now);
-        await _audit.AddAsync(User, ClientIp(), AuditCategory.Evidence, "Evidence uploaded",
-            $"{CaseReference(ticketId)} / {fileName}", ticket.CustomerId);
-        await _context.SaveChangesAsync();
+            var evidenceFile = new EvidenceFile
+            {
+                TicketId = ticketId,
+                FileName = fileName,
+                ContentType = string.IsNullOrWhiteSpace(dto.File.ContentType) || dto.File.ContentType.Length > 100
+                    ? "application/octet-stream"
+                    : dto.File.ContentType,
+                SizeBytes = dto.File.Length,
+                Content = stream.ToArray(),
+                RetentionDays = dto.RetentionDays,
+                UploadedAt = now,
+                UploadedById = CurrentUserId()
+            };
+            _context.EvidenceFiles.Add(evidenceFile);
+
+            AddHistory(ticketId, $"Evidence uploaded: {fileName}", now);
+            await _context.SaveChangesAsync();
+            await _audit.AddAsync(EvidenceEvent(AuditActions.EvidenceUploaded, evidenceFile.Id, ticketId, fileName, ticket.CustomerId));
+            await _context.SaveChangesAsync();
+
+            await transaction.CommitAsync();
+            return evidenceFile;
+        });
 
         var result = await _context.EvidenceFiles
             .Where(e => e.Id == file.Id)
@@ -373,7 +412,7 @@ public class CaseWorkController : ControllerBase
     // GET api/tickets/5/evidence/3/download
     // Elke download komt in de audit log (eis uit de retentie- en bewijsregels).
     [HttpGet("evidence/{fileId:int}/download")]
-    [Authorize(Policy = Permissions.Tickets.Read)]
+    [Authorize(Policy = Permissions.Evidence.Download)]
     public async Task<IActionResult> DownloadEvidence(int ticketId, int fileId)
     {
         var ticket = await FindTicketAsync(ticketId);
@@ -382,19 +421,29 @@ public class CaseWorkController : ControllerBase
             return NotFound();
         }
 
+        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        {
+            return Forbid();
+        }
+
         var file = await _context.EvidenceFiles
-            .FirstOrDefaultAsync(e => e.Id == fileId && e.TicketId == ticketId);
+            .AsNoTracking()
+            .Where(e => e.Id == fileId && e.TicketId == ticketId)
+            .Select(e => new { e.Id, e.FileName, e.Content })
+            .FirstOrDefaultAsync();
         if (file == null)
         {
             return NotFound();
         }
 
-        await _audit.AddAsync(User, ClientIp(), AuditCategory.Evidence, "Evidence downloaded",
-            $"{CaseReference(ticketId)} / {file.FileName}", ticket.CustomerId);
+        await _audit.AddAsync(EvidenceEvent(AuditActions.EvidenceDownloaded, file.Id, ticketId, file.FileName, ticket.CustomerId));
         await _context.SaveChangesAsync();
 
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+
         // File(...) stuurt de bytes terug als download met de oorspronkelijke bestandsnaam.
-        return File(file.Content, file.ContentType, file.FileName);
+        return File(file.Content, "application/octet-stream", file.FileName);
     }
 
     // ===== Hulpfuncties =====
@@ -416,7 +465,14 @@ public class CaseWorkController : ControllerBase
 
     private bool IsCustomerUser() => User.HasClaim(Permissions.RoleClaimType, nameof(UserRole.Customer));
 
-    private string? ClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString();
+    private static AuditEvent EvidenceEvent(string action, int fileId, int ticketId, string fileName, int customerId) =>
+        new(AuditCategory.Evidence, action)
+        {
+            TargetType = AuditTargets.Evidence,
+            TargetId = fileId.ToString(),
+            TargetName = $"{CaseReference(ticketId)} / {fileName}",
+            CustomerId = customerId
+        };
 
     // Zelfde notatie als de frontend: CASE-0004.
     private static string CaseReference(int ticketId) => $"CASE-{ticketId:D4}";

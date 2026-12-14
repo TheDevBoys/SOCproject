@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using SocManagement.Api.Auth;
 using SocManagement.Api.Data;
 using SocManagement.Api.DTOs;
 using SocManagement.Api.Enums;
@@ -18,19 +19,22 @@ public class InvitationService : IInvitationService
     private readonly IPasswordHasher<User> _passwordHasher;
     private readonly IConfiguration _configuration;
     private readonly ILogger<InvitationService> _logger;
+    private readonly IAuditService _audit;
 
     public InvitationService(
         SocDbContext context,
         IEmailService emailService,
         IPasswordHasher<User> passwordHasher,
         IConfiguration configuration,
-        ILogger<InvitationService> logger)
+        ILogger<InvitationService> logger,
+        IAuditService audit)
     {
         _context = context;
         _emailService = emailService;
         _passwordHasher = passwordHasher;
         _configuration = configuration;
         _logger = logger;
+        _audit = audit;
     }
 
     public async Task<UserInvitation> InviteUserAsync(
@@ -140,6 +144,14 @@ public class InvitationService : IInvitationService
             throw new EmailDeliveryException(ex);
         }
 
+        await _audit.WriteAsync(new AuditEvent(AuditCategory.UserManagement, AuditActions.UserInvited)
+        {
+            TargetType = AuditTargets.User,
+            TargetId = user.Id.ToString(),
+            TargetName = user.Name,
+            Details = $"Role: {selectedRole.Key}"
+        });
+
         return invitation;
     }
 
@@ -174,11 +186,10 @@ public class InvitationService : IInvitationService
             );
         }
 
-        if (string.IsNullOrWhiteSpace(request.Password) ||
-            request.Password.Length < 12)
+        if (!PasswordRules.IsValid(request.Password))
         {
             throw new ArgumentException(
-                "Password must be at least 12 characters long.",
+                PasswordRules.LengthMessage,
                 nameof(request)
             );
         }
@@ -230,6 +241,14 @@ public class InvitationService : IInvitationService
                 );
 
             invitation.User.Status = UserStatus.Active;
+
+            await _audit.AddAsync(new AuditEvent(AuditCategory.UserManagement, AuditActions.InvitationAccepted)
+            {
+                Actor = new AuditActor(invitation.User.Id, invitation.User.Name),
+                TargetType = AuditTargets.User,
+                TargetId = invitation.User.Id.ToString(),
+                TargetName = invitation.User.Name
+            });
 
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();

@@ -3,6 +3,7 @@ export type AlertSeverity = 'Critical' | 'High' | 'Medium' | 'Low'
 export type AlertStatus = 'New' | 'In triage' | 'Promoted' | 'Linked' | 'FalsePositive'
 
 export type Alert = {
+  canModify: boolean
   id: number
   title: string
   source: string
@@ -14,6 +15,7 @@ export type Alert = {
   ticketId: number | null
   score: number
   sourceDetail: string
+  description: string | null
   assignedUserId: string | null
   assignedUserName: string | null
 }

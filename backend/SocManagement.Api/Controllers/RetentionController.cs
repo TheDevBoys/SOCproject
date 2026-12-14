@@ -3,7 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Auth;
 using SocManagement.Api.Data;
-using SocManagement.Api.DTOs;
+using Microsoft.Extensions.Options;
+using SocManagement.Api.DTOs.Retention;
 using SocManagement.Api.Enums;
 using SocManagement.Api.Models;
 using SocManagement.Api.Services;
@@ -16,21 +17,20 @@ namespace SocManagement.Api.Controllers;
 [Route("api/retention")]
 public class RetentionController : ControllerBase
 {
-    // De verwijderronde kijkt een week vooruit.
-    private const int LookAheadDays = 7;
-
-    // Valse meldingen worden standaard 30 dagen bewaard (zie het beleid "Alerts, false positive").
-    private const int FalsePositiveDays = 30;
-
     private readonly SocDbContext _context;
     private readonly ICustomerScope _customerScope;
     private readonly IAuditService _audit;
+    private readonly IRetentionService _retention;
+    private readonly IOptionsMonitor<RetentionOptions> _options;
 
-    public RetentionController(SocDbContext context, ICustomerScope customerScope, IAuditService audit)
+    public RetentionController(SocDbContext context, ICustomerScope customerScope, IAuditService audit,
+        IRetentionService retention, IOptionsMonitor<RetentionOptions> options)
     {
         _context = context;
         _customerScope = customerScope;
         _audit = audit;
+        _retention = retention;
+        _options = options;
     }
 
     // GET api/retention/policies
@@ -40,6 +40,7 @@ public class RetentionController : ControllerBase
     public async Task<ActionResult<List<RetentionPolicyDto>>> GetPolicies()
     {
         var policies = await _context.RetentionPolicies
+            .AsNoTracking()
             .OrderBy(p => p.Id)
             .Select(p => new RetentionPolicyDto
             {
@@ -61,85 +62,38 @@ public class RetentionController : ControllerBase
     // Alleen de klanten waar de gebruiker toegang toe heeft.
     [HttpGet("dry-run")]
     [Authorize(Policy = Permissions.Retention.Read)]
-    public async Task<ActionResult<RetentionDryRunDto>> DryRun()
+    public async Task<ActionResult<RetentionDryRunDto>> DryRun(CancellationToken cancellationToken)
     {
         var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
-        var now = DateTime.UtcNow;
-        var horizon = now.AddDays(LookAheadDays);
 
-        // Valse meldingen: 30 dagen na de melding. De datums zijn vaste waarden, dus dit kan in SQL.
-        var alerts = _context.Alerts.Where(a => a.Status == "FalsePositive");
-        if (allowed != null)
+        return Ok(await _retention.EvaluateAsync(allowed, cancellationToken));
+    }
+
+    [HttpGet("status")]
+    [Authorize(Policy = Permissions.Retention.Read)]
+    public async Task<ActionResult<RetentionStatusDto>> GetStatus(CancellationToken cancellationToken)
+    {
+        var options = _options.CurrentValue;
+
+        var runs = _context.AuditLogs.AsNoTracking()
+            .Where(a => a.CustomerId == null && a.Category == AuditCategory.Retention &&
+                        (a.Action == AuditActions.RetentionCleanupCompleted || a.Action == AuditActions.RetentionCleanupFailed));
+
+        var last = await runs
+            .OrderByDescending(a => a.OccurredAt)
+            .ThenByDescending(a => a.Id)
+            .Select(a => new { a.OccurredAt, a.Details, a.Success })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return Ok(new RetentionStatusDto
         {
-            alerts = alerts.Where(a => allowed.Contains(a.CustomerId));
-        }
-        var alertsExpired = await alerts.CountAsync(a => a.Timestamp <= now.AddDays(-FalsePositiveDays));
-        var alertsSoon = await alerts.CountAsync(a => a.Timestamp > now.AddDays(-FalsePositiveDays)
-            && a.Timestamp <= horizon.AddDays(-FalsePositiveDays));
-
-        // Gesloten cases: de termijn van de klant, geteld vanaf het sluiten (de laatste regel in de geschiedenis).
-        var tickets = _context.Tickets.Where(t => t.Status == TicketStatuses.Closed);
-        if (allowed != null)
-        {
-            tickets = tickets.Where(t => allowed.Contains(t.CustomerId));
-        }
-        var closedCases = await tickets
-            .Select(t => new
-            {
-                ClosedAt = t.History.Max(h => (DateTime?)h.Timestamp) ?? t.CreatedAt,
-                t.Customer.RetentionDays,
-                OnHold = t.LegalHoldSince != null
-            })
-            .ToListAsync();
-
-        // Bewijsbestanden: het label per bestand, geteld vanaf het uploaden.
-        var files = _context.EvidenceFiles.AsQueryable();
-        if (allowed != null)
-        {
-            files = files.Where(e => allowed.Contains(e.Ticket.CustomerId));
-        }
-        var evidence = await files
-            .Select(e => new { e.UploadedAt, e.RetentionDays, OnHold = e.Ticket.LegalHoldSince != null })
-            .ToListAsync();
-
-        var result = new RetentionDryRunDto
-        {
-            CheckedAt = now,
-            ExpiredNow = alertsExpired,
-            Label30Within7Days = alertsSoon
-        };
-
-        // Records in het geheugen tellen: (verloopdatum, label, legal hold).
-        var records = closedCases
-            .Select(c => (ExpiresAt: c.ClosedAt.AddDays(c.RetentionDays), Label: c.RetentionDays, c.OnHold))
-            .Concat(evidence.Select(e => (ExpiresAt: e.UploadedAt.AddDays(e.RetentionDays), Label: e.RetentionDays, e.OnHold)));
-
-        foreach (var record in records)
-        {
-            if (record.ExpiresAt > horizon)
-            {
-                continue;
-            }
-
-            if (record.OnHold)
-            {
-                result.SkippedLegalHold++;
-            }
-            else if (record.ExpiresAt <= now)
-            {
-                result.ExpiredNow++;
-            }
-            else if (record.Label <= 30)
-            {
-                result.Label30Within7Days++;
-            }
-            else
-            {
-                result.Label90Within7Days++;
-            }
-        }
-
-        return Ok(result);
+            AutomaticCleanupEnabled = options.AutomaticCleanupEnabled,
+            IntervalMinutes = options.NormalizedIntervalMinutes,
+            BatchSize = options.NormalizedBatchSize,
+            LastCleanupAt = last?.OccurredAt,
+            LastCleanupDetails = Permissions.IsSuperuser(User) ? last?.Details : null,
+            LastCleanupSucceeded = last?.Success
+        });
     }
 
     // GET api/retention/legal-holds
@@ -185,6 +139,11 @@ public class RetentionController : ControllerBase
             return NotFound("Case does not exist.");
         }
 
+        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        {
+            return Forbid();
+        }
+
         var reason = dto.Reason.Trim();
         if (reason == string.Empty)
         {
@@ -194,8 +153,13 @@ public class RetentionController : ControllerBase
         ticket.LegalHoldReason = reason;
         ticket.LegalHoldSince ??= DateTime.UtcNow;
 
-        await _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(), AuditCategory.Case,
-            "Legal hold set", $"CASE-{ticket.Id:D4}", ticket.CustomerId);
+        await _audit.AddAsync(new AuditEvent(AuditCategory.Retention, AuditActions.LegalHoldSet)
+        {
+            TargetType = AuditTargets.Case,
+            TargetId = ticket.Id.ToString(),
+            TargetName = AuditTargets.CaseReference(ticket.Id),
+            CustomerId = ticket.CustomerId
+        });
         await _context.SaveChangesAsync();
 
         return Ok(new LegalHoldDto
@@ -221,11 +185,21 @@ public class RetentionController : ControllerBase
             return NotFound();
         }
 
+        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        {
+            return Forbid();
+        }
+
         ticket.LegalHoldReason = null;
         ticket.LegalHoldSince = null;
 
-        await _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(), AuditCategory.Case,
-            "Legal hold lifted", $"CASE-{ticket.Id:D4}", ticket.CustomerId);
+        await _audit.AddAsync(new AuditEvent(AuditCategory.Retention, AuditActions.LegalHoldLifted)
+        {
+            TargetType = AuditTargets.Case,
+            TargetId = ticket.Id.ToString(),
+            TargetName = AuditTargets.CaseReference(ticket.Id),
+            CustomerId = ticket.CustomerId
+        });
         await _context.SaveChangesAsync();
 
         // 204: gelukt, er is niets om terug te geven.
