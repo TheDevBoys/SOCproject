@@ -1,0 +1,125 @@
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.column {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+}
+
+.fields {
+  display: grid;
+  gap: 18px;
+}
+
+.text {
+  margin: 0;
+  color: #536071;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.help {
+  margin: 16px 0;
+  color: #647184;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.success {
+  margin: 12px 0 0;
+  color: #286940;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.loadError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  color: #b42318;
+  font-size: 13px;
+
+  & p {
+    margin: 0;
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: 16px;
+  color: #647184;
+  font-size: 13px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    padding: 14px 16px;
+    font-size: 13px;
+  }
+
+  & li + li {
+    border-top: 1px solid #e4e9f0;
+  }
+
+  & p {
+    margin: 6px 0 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  & .meta {
+    color: #647184;
+    font-size: 12px;
+  }
+}
+
+.requestHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.badge {
+  padding: 4px 9px;
+  border-radius: 16px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pending {
+  background: #fdf0d5;
+  color: #7a4b00;
+}
+
+.approved {
+  background: #e2f5e8;
+  color: #286940;
+}
+
+.readOnly {
+  background: #eef2f7;
+  color: #536071;
+}
+
+.rejected {
+  background: #fde7e5;
+  color: #b42318;
+}
+
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
