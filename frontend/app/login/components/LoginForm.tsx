@@ -2,6 +2,7 @@
 
 import { useState, type SubmitEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import TextField from '../../../src/components/ui/TextField'
 import Button from '../../../src/components/ui/Button'
 import AuthCard from '../../../src/components/auth/AuthCard'
@@ -73,9 +74,9 @@ export default function LoginForm() {
         <Button variant="primary" className={styles.submit} type="submit" loading={loading}>
           {loading ? 'Signing in…' : 'Sign in'}
         </Button>
-        <button className={styles.forgot} type="button" onClick={() => setError('Contact your administrator if you want to reset your password.')}>
-          Forgot your password?
-        </button>
+        <Link className={styles.forgot} href="/forgot-password">
+          Forgot password?
+        </Link>
       </form>
     </AuthCard>
   )

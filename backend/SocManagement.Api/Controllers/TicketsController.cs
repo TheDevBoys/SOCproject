@@ -41,9 +41,15 @@ public class TicketsController : ControllerBase
     }
 
     // Een regel in de audit log over deze case. Opslaan doet de aanroeper.
-    private Task AuditAsync(Ticket ticket, string action) =>
-        _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(), Enums.AuditCategory.Case,
-            action, $"CASE-{ticket.Id:D4}", ticket.CustomerId);
+    private Task AuditAsync(Ticket ticket, string action, string? details = null) =>
+        _audit.AddAsync(new AuditEvent(Enums.AuditCategory.Case, action)
+        {
+            TargetType = AuditTargets.Case,
+            TargetId = ticket.Id.ToString(),
+            TargetName = AuditTargets.CaseReference(ticket.Id),
+            CustomerId = ticket.CustomerId,
+            Details = details
+        });
 
     [HttpGet]// dit is een get methode. deze methode wordt uitgevoerd als er een get request naar de route gestuurd wordt.
     [Authorize(Policy = Permissions.Tickets.Read)] // alleen gebruikers met het recht ticket.read
@@ -53,7 +59,7 @@ public class TicketsController : ControllerBase
         var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
 
         // IQueryable = een query die nog niet is uitgevoerd. We kunnen er dus nog een filter aan toevoegen.
-        IQueryable<Ticket> query = _context.Tickets;
+        IQueryable<Ticket> query = _context.Tickets.AsNoTracking();
 
         if (allowed != null)
         {
@@ -62,12 +68,26 @@ public class TicketsController : ControllerBase
         }
 
         var tickets = await query // de gefilterde tickets uit de db
+        .OrderByDescending(t =>
+            t.Priority == nameof(TicketPriority.Critical) ? 3 :
+            t.Priority == nameof(TicketPriority.High) ? 2 :
+            t.Priority == nameof(TicketPriority.Medium) ? 1 : 0)
+        .ThenByDescending(t => t.Severity)
+        .ThenBy(t => t.CreatedAt)
+        .ThenBy(t => t.Id)
         .Select(ToDto)
         .ToListAsync();// voert de query uit en zet het resultaat in een lijst.
 
         // SLA-stand en volgende statussen kan SQL niet uitrekenen: dat doen we hier in C#.
         var now = DateTime.UtcNow;
-        tickets.ForEach(ticket => Complete(ticket, now));
+        var modifiable = await _customerScope.GetModifiableCustomerIdsAsync(User);
+        var canDownload = Permissions.IsSuperuser(User) || User.HasClaim(Permissions.ClaimType, Permissions.Evidence.Download);
+        tickets.ForEach(ticket =>
+        {
+            Complete(ticket, now);
+            ticket.CanModify = modifiable == null || modifiable.Contains(ticket.CustomerId);
+            ticket.CanDownloadEvidence = ticket.CanModify && canDownload;
+        });
 
         return Ok(tickets);// returnt de lijst met tickets in een ok response. dankzijn ActionResult<list..
     }
@@ -90,6 +110,7 @@ public class TicketsController : ControllerBase
         {
             return NotFound();
         }
+    await SetCapabilitiesAsync(ticket);
     return Ok(Complete(ticket, DateTime.UtcNow));
     }
 
@@ -103,7 +124,7 @@ public class TicketsController : ControllerBase
 
         if (!customerExists)
         {
-            return BadRequest("Customer does not exist.");
+            return NotFound("Customer does not exist.");
         }
 
         // Je mag alleen tickets aanmaken voor klanten waar je toegang toe hebt.
@@ -112,19 +133,20 @@ public class TicketsController : ControllerBase
             return NotFound("Customer does not exist.");
         }
 
+        if (!await _customerScope.CanModifyAsync(User, dto.CustomerId))
+        {
+            return Forbid();
+        }
+
         // Is er een gebruiker meegegeven? Dan moet die echt bestaan.
         // HasValue = true als AssignedUserId niet null is.
         if (dto.AssignedUserId.HasValue)
         {
             // Zoek of er een gebruiker met dit Id in de database staat.
             // .Value haalt de echte Guid uit de Guid? (die mag null zijn).
-            var userExists = await _context.Users
-                .AnyAsync(u => u.Id == dto.AssignedUserId.Value);
-
-            // Bestaat hij niet? Geef 400 in plaats van een crash (500).
-            if (!userExists)
+            if (!await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, dto.CustomerId))
             {
-                return BadRequest("Assigned user does not exist.");
+                return BadRequest("Assign the case to an active SOC employee with access to this customer.");
             }
         }
 
@@ -160,7 +182,7 @@ public class TicketsController : ControllerBase
         await _context.SaveChangesAsync();// savechangesasync slaat het echt op in de database daarna heeft ticket.id de waarde die de database heeft gekozen.
 
         // Na het opslaan, want dan heeft het ticket een Id voor de audit-regel.
-        await AuditAsync(ticket, "Created a new case");
+        await AuditAsync(ticket, AuditActions.CaseCreated);
         await _context.SaveChangesAsync();
 
         var result = await GetDtoAsync(ticket.Id);
@@ -188,6 +210,11 @@ public class TicketsController : ControllerBase
         if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))
         {
             return NotFound();
+        }
+
+        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        {
+            return Forbid();
         }
 
         if (ticket.Status == dto.Status)
@@ -228,8 +255,10 @@ public class TicketsController : ControllerBase
             SlaTimers.ApplyStatusChange(ticket.Sla, ticket.Status, dto.Status, now);
         }
 
-        await AuditAsync(ticket, dto.Status == TicketStatuses.Closed ? "Case closed" : $"Case status changed to {dto.Status}");
+        await AuditAsync(ticket, dto.Status == TicketStatuses.Closed ? AuditActions.CaseClosed : AuditActions.CaseStatusChanged,
+            $"{ticket.Status} -> {dto.Status}");
         ticket.Status = dto.Status;// past de status aan, ef core ziet zelf dat het ticket is veranderd.
+        ticket.ClosedAt = dto.Status == TicketStatuses.Closed ? now : null;
 
         await _context.SaveChangesAsync();// slaat alles ineen keer op.
 
@@ -247,21 +276,25 @@ public class TicketsController : ControllerBase
             return NotFound();
         }
 
+        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        {
+            return Forbid();
+        }
+
         // Naam van de nieuwe eigenaar, voor de geschiedenis. null = toewijzing weghalen.
         string? assigneeName = null;
 
         if (dto.AssignedUserId.HasValue) 
         {
+            if (!await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, ticket.CustomerId))
+            {
+                return BadRequest("Assign the case to an active SOC employee with access to this customer.");
+            }
+
             assigneeName = await _context.Users
                 .Where(u => u.Id == dto.AssignedUserId.Value)
                 .Select(u => u.Name)
-                .FirstOrDefaultAsync();
-
-            // Geen naam gevonden = de gebruiker bestaat niet.
-            if (assigneeName == null)
-            {
-                return BadRequest("Assigned user does not exist.");
-            }
+                .FirstAsync();
         }
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -281,6 +314,8 @@ public class TicketsController : ControllerBase
         });
         // toewijzing aanpassen 
         ticket.AssignedUserId = dto.AssignedUserId;
+        await AuditAsync(ticket, assigneeName != null ? AuditActions.CaseAssigned : AuditActions.CaseAssignmentRemoved,
+            assigneeName != null ? $"Assigned to {assigneeName}" : null);
 
         //sla de wijziging van de geschiedenisregel samen op.
         await _context.SaveChangesAsync();
@@ -345,6 +380,11 @@ public class TicketsController : ControllerBase
             return NotFound();
         }
 
+        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        {
+            return Forbid();
+        }
+
         // Tier 3 is het hoogste niveau: hoger kan niet.
         if (ticket.Tier >= 3)
         {
@@ -366,7 +406,7 @@ public class TicketsController : ControllerBase
             Timestamp = DateTime.UtcNow
         });
 
-        await AuditAsync(ticket, "Case escalated");
+        await AuditAsync(ticket, AuditActions.CaseEscalated, $"Tier {ticket.Tier} -> tier {ticket.Tier + 1}");
         ticket.Tier++;                     // ++ = één omhoog
         // De status blijft gelijk: escalatie is een ander tier, geen status,
         // en volgens de standaard-SLA pauzeert escalatie de timer niet.
@@ -385,7 +425,15 @@ public class TicketsController : ControllerBase
             .Select(ToDto)
             .FirstAsync(); // First = het ticket bestaat zeker, want we hebben het net opgeslagen
 
+        await SetCapabilitiesAsync(ticket);
         return Complete(ticket, DateTime.UtcNow);
+    }
+
+    private async Task SetCapabilitiesAsync(TicketDto ticket)
+    {
+        ticket.CanModify = await _customerScope.CanModifyAsync(User, ticket.CustomerId);
+        ticket.CanDownloadEvidence = ticket.CanModify &&
+            (Permissions.IsSuperuser(User) || User.HasClaim(Permissions.ClaimType, Permissions.Evidence.Download));
     }
 
     // Vult de velden die SQL niet kan uitrekenen: de actuele SLA-stand en de toegestane volgende statussen.
@@ -410,9 +458,12 @@ public class TicketsController : ControllerBase
             return NotFound();
         }
 
+        var isCustomer = User.HasClaim(Permissions.RoleClaimType, nameof(Enums.UserRole.Customer));
+
          var history = await _context.TicketHistories
             // Alleen de regels van dit ticket.
             .Where(h => h.TicketId == id)
+            .Where(h => !isCustomer || h.Action != "Internal message posted")
             // Nieuwste bovenaan. Descending = van groot naar klein.
             .OrderByDescending(h => h.Timestamp)
             // Hier koppel je de DTO aan de data (links DTO, rechts model).

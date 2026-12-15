@@ -6,6 +6,10 @@ namespace SocManagement.Api.DTOs;
 
 public class CustomerDto
 {
+    public AccessLevel? AccessLevel { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    public string? GrantedByName { get; set; }
+
     public int Id { get; set; }
 
     public string Name { get; set; } = string.Empty;

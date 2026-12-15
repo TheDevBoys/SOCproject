@@ -21,6 +21,16 @@ public static class DevDataSeeder
 
         // Volgorde = foreign keys: eerst klanten, dan users (verwijzen naar klant),
         // dan TenantAccess (verwijst naar user én klant).
+        var evidencePermission = await context.Permissions.SingleAsync(p => p.Key == Auth.Permissions.Evidence.Download);
+        var analystRoles = await context.Roles.Include(r => r.Permissions)
+            .Where(r => r.Key == nameof(UserRole.Tier1) || r.Key == nameof(UserRole.Tier2) || r.Key == nameof(UserRole.Tier3))
+            .ToListAsync();
+        foreach (var role in analystRoles)
+        {
+            if (!role.Permissions.Any(p => p.Key == evidencePermission.Key)) role.Permissions.Add(evidencePermission);
+        }
+        await context.SaveChangesAsync();
+
         await SeedCustomersAsync(context);
         await SeedRetentionPoliciesAsync(context);
 
@@ -78,7 +88,7 @@ public static class DevDataSeeder
     {
         // Blok-guard, net als bij de tickets: staat de eerste mock-regel er al, dan sla je alles over.
         var first = MockAuditLog[0];
-        if (await context.AuditLogs.AnyAsync(a => a.Action == first.Action && a.Target == first.Target))
+        if (await context.AuditLogs.AnyAsync(a => a.Action == first.Action && a.TargetName == first.Target))
         {
             logger.LogInformation("Mock audit log bestaat al; overgeslagen.");
             return;
@@ -96,11 +106,11 @@ public static class DevDataSeeder
             context.AuditLogs.Add(new AuditLog
             {
                 OccurredAt = DateTime.UtcNow.AddMinutes(-minutesAgo),
-                UserId = user.Id,
-                UserName = user.Name,
+                ActorId = user.Id,
+                ActorName = user.Name,
                 Category = category,
                 Action = action,
-                Target = target,
+                TargetName = target,
                 CustomerId = customer == null ? null : customers[customer],
                 IpAddress = ip
             });
@@ -498,6 +508,7 @@ public static class DevDataSeeder
                     UserId = actor
                 });
                 ticket.Status = status;
+                ticket.ClosedAt = status == TicketStatuses.Closed ? at : null;
             }
 
             // Een analist begint na een paar minuten met de analyse: de reactietimer stopt.
@@ -626,6 +637,7 @@ public static class DevDataSeeder
                     SourceDetail = "historical",
                     Status = "FalsePositive",
                     Timestamp = now.AddDays(-day).AddHours(-(n * 3)),
+                    ClosedAt = now.AddDays(-day).AddHours(-(n * 3)).AddMinutes(30),
                     CustomerId = customers[customerNames[(day + n) % customerNames.Length]]
                 });
             }

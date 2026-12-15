@@ -31,6 +31,7 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
     public DbSet<Observable> Observables => Set<Observable>();
     public DbSet<EvidenceFile> EvidenceFiles => Set<EvidenceFile>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -49,6 +50,11 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
 
             entity.Property(u => u.MfaSecret)
                 .HasMaxLength(512);
+
+            entity.Property(u => u.SecurityStamp)
+                .HasMaxLength(64)
+                .IsRequired()
+                .IsConcurrencyToken();
 
             entity.HasOne(u => u.AccessRole).WithMany()
                 .HasForeignKey(u => u.RoleId).OnDelete(DeleteBehavior.Restrict);
@@ -219,19 +225,22 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
 
         modelBuilder.Entity<AuditLog>(entity =>
         {
-            entity.Property(a => a.UserName).HasMaxLength(100).IsRequired();
-            entity.Property(a => a.Action).HasMaxLength(100).IsRequired();
-            entity.Property(a => a.Target).HasMaxLength(200).IsRequired();
-            entity.Property(a => a.IpAddress).HasMaxLength(45).IsRequired();
+            entity.Property(a => a.ActorName).HasMaxLength(Services.AuditService.ActorNameMaxLength).IsRequired();
+            entity.Property(a => a.Action).HasMaxLength(Services.AuditService.ActionMaxLength).IsRequired();
+            entity.Property(a => a.TargetType).HasMaxLength(Services.AuditService.TargetTypeMaxLength);
+            entity.Property(a => a.TargetId).HasMaxLength(Services.AuditService.TargetIdMaxLength);
+            entity.Property(a => a.TargetName).HasMaxLength(Services.AuditService.TargetNameMaxLength);
+            entity.Property(a => a.IpAddress).HasMaxLength(Services.AuditService.IpAddressMaxLength);
+            entity.Property(a => a.Details).HasMaxLength(Services.AuditService.DetailsMaxLength);
 
             entity.Property(a => a.Category)
                 .HasConversion<string>()
                 .HasMaxLength(30);
 
             // SetNull: een audit-regel moet het verwijderen van een user of klant overleven.
-            entity.HasOne(a => a.User)
+            entity.HasOne(a => a.Actor)
                 .WithMany()
-                .HasForeignKey(a => a.UserId)
+                .HasForeignKey(a => a.ActorId)
                 .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasOne(a => a.Customer)
@@ -241,11 +250,48 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
 
             // De pagina sorteert en filtert altijd op tijd (nieuwste eerst, "Last 24 hours").
             entity.HasIndex(a => a.OccurredAt);
+            entity.HasIndex(a => new { a.CustomerId, a.OccurredAt });
+            entity.HasIndex(a => new { a.ActorId, a.OccurredAt });
+            entity.HasIndex(a => new { a.Category, a.OccurredAt });
         });
 
         modelBuilder.Entity<Ticket>(entity =>
         {
             entity.Property(t => t.LegalHoldReason).HasMaxLength(300);
+            entity.Property(t => t.Status).HasMaxLength(30);
+            entity.Property(t => t.Priority).HasMaxLength(20);
+            entity.HasIndex(t => new { t.Status, t.ClosedAt });
+            entity.HasIndex(t => new { t.CustomerId, t.CreatedAt });
+        });
+
+        modelBuilder.Entity<Alert>(entity =>
+        {
+            entity.Property(a => a.Description).HasMaxLength(2000);
+            entity.Property(a => a.ExternalId).HasMaxLength(64);
+            entity.Property(a => a.Status).HasMaxLength(30);
+            entity.HasIndex(a => new { a.CustomerId, a.ExternalId })
+                .IsUnique()
+                .HasFilter("[ExternalId] IS NOT NULL");
+            entity.HasIndex(a => new { a.Status, a.ClosedAt });
+            entity.HasIndex(a => new { a.CustomerId, a.Timestamp });
+            entity.HasIndex(a => a.Timestamp);
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.Property(t => t.TokenHash)
+                .HasMaxLength(64)
+                .IsRequired();
+
+            entity.HasIndex(t => t.TokenHash)
+                .IsUnique();
+
+            entity.HasIndex(t => new { t.UserId, t.CreatedAt });
+
+            entity.HasOne(t => t.User)
+                .WithMany()
+                .HasForeignKey(t => t.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // Case-detail: taken, sporen en bewijs. Ticket weg = alles van die case weg (Cascade).
@@ -361,6 +407,13 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
             },
             new()
             {
+                Key = Auth.Permissions.Users.ResetMfa,
+                Name = "Reset MFA",
+                Description = "Reset another user's multi-factor authentication after verifying their identity. Requires step-up verification and is reserved for Superusers; you can never reset your own MFA.",
+                IsAssignable = false
+            },
+            new()
+            {
                 Key = Auth.Permissions.Users.Create,
                 Name = "Create users",
                 Description = "Create user accounts directly. Without role management, you can only assign Tier 1 and must have all its permissions."
@@ -400,6 +453,13 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 Key = Auth.Permissions.Customers.Update,
                 Name = "Edit customers",
                 Description = "Change customer details and status, including deactivating a customer."
+            },
+            new()
+            {
+                Key = Auth.Permissions.Evidence.Download,
+                Name = "Download evidence",
+                Description = "Download evidence files. Also requires Full access to the customer.",
+                IsAssignable = true
             },
             new()
             {

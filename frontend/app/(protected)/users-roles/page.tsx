@@ -14,6 +14,7 @@ import type { User } from '../../../src/types/user'
 import UsersTable from './components/UsersTable'
 import UserActionsMenu, { UserRemovalMenu, type UserAction, type UserActionMenu } from './components/UserActionsMenu'
 import UserActionDialog from './components/UserActionDialog'
+import ResetMfaDialog from './components/ResetMfaDialog'
 import InviteUserDialog from './components/InviteUserDialog'
 import RolesTable from './components/RolesTable'
 import RolePermissionsDialog from './components/RolePermissionsDialog'
@@ -29,6 +30,7 @@ export default function UsersRolesPage() {
   const canInviteUsers = usePermission('user.invite')
   const canUpdateUsers = usePermission('user.update')
   const canDeleteUsers = usePermission('user.delete')
+  const canResetMfa = usePermission('user.mfa.reset')
 
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
@@ -41,6 +43,7 @@ export default function UsersRolesPage() {
   const [actionMenu, setActionMenu] = useState<UserActionMenu | null>(null)
   const [removalMenu, setRemovalMenu] = useState<UserActionMenu | null>(null)
   const [userAction, setUserAction] = useState<{ user: User; action: UserAction } | null>(null)
+  const [mfaResetUser, setMfaResetUser] = useState<User | null>(null)
   const [roleMenu, setRoleMenu] = useState<RoleAccess | null>(null)
   const [roleToDelete, setRoleToDelete] = useState<RoleAccess | null>(null)
   const [showInviteForm, setShowInviteForm] = useState(false)
@@ -148,6 +151,7 @@ export default function UsersRolesPage() {
           loading={loading}
           error={error}
           currentUserId={currentUser?.id}
+          canResetMfa={canResetMfa}
           canUpdateUsers={canUpdateUsers}
           canDeleteUsers={canDeleteUsers}
           canInviteUsers={canInviteUsers}
@@ -184,8 +188,14 @@ export default function UsersRolesPage() {
               setRemovalMenu(actionMenu)
               setActionMenu(null)
             }}
+            onResetMfa={() => {
+              setMfaResetUser(actionMenu.user)
+              setActionMenu(null)
+            }}
           />
         )}
+
+        {mfaResetUser && <ResetMfaDialog user={mfaResetUser} onClose={() => setMfaResetUser(null)} />}
 
         {removalMenu && (
           <UserRemovalMenu

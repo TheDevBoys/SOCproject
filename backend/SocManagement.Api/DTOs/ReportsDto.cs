@@ -1,3 +1,4 @@
+using SocManagement.Api.DTOs.Reports;
 using SocManagement.Api.Models;
 
 namespace SocManagement.Api.DTOs;

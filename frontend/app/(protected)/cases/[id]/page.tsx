@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTopbarTitle } from '../../../../src/components/layout/PageTopbar'
 import Button from '../../../../src/components/ui/Button'
 import Card from '../../../../src/components/ui/Card'
@@ -93,6 +93,7 @@ const statusOptionLabels: Record<TicketStatus, string> = {
 
 // The SLA timers change on the server, so reload the case every minute.
 const refreshMs = 60_000
+const maxWaitingReasonLength = 500
 
 /* =========================
    Helpers
@@ -134,46 +135,61 @@ export default function CaseDetailPage() {
   const params = useParams<{ id: string }>()
   const id = Number(params.id)
   const validId = Number.isInteger(id) && id > 0
+  const routeId = validId ? id : null
 
   const { user } = useAuth()
-  const canUpdate = usePermission('ticket.update')
-  const canAssign = usePermission('ticket.assign')
+  const hasUpdatePermission = usePermission('ticket.update')
+  const hasAssignPermission = usePermission('ticket.assign')
   const canReadAlerts = usePermission('alert.read')
   // Customer users write messages the customer can see; they cannot write internal notes.
   const isCustomer = user?.role === 'Customer'
   const now = useNow()
 
-  const [ticket, setTicket] = useState<Ticket | null>(null)
+  const [loadedTicket, setLoadedTicket] = useState<Ticket | null>(null)
+  const ticket = routeId !== null && loadedTicket?.id === routeId ? loadedTicket : null
+  const canUpdate = hasUpdatePermission && ticket?.canModify === true
+  const canAssign = hasAssignPermission && ticket?.canModify === true
   const [history, setHistory] = useState<TicketHistoryItem[]>([])
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [tasks, setTasks] = useState<CaseTask[]>([])
   const [observables, setObservables] = useState<Observable[]>([])
   const [messages, setMessages] = useState<CaseMessage[]>([])
   const [evidence, setEvidence] = useState<EvidenceFile[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(validId)
+  const [displayedRouteId, setDisplayedRouteId] = useState<number | null>(routeId)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState<Tab>('overview')
+
+  const activeRouteIdRef = useRef<number | null>(routeId)
+  const requestSeqRef = useRef(0)
+  const actionSeqRef = useRef(0)
 
   // Shows "Cases / CASE-0004" in the top bar.
   useTopbarTitle(validId ? `Cases / ${caseReference(id)}` : null)
 
   // Loads the case, its history and its alerts at the same time.
-  const load = useCallback(async () => {
-    if (!validId) return
+  const load = useCallback(async (targetId: number) => {
+    if (activeRouteIdRef.current !== targetId) return
+    const seq = ++requestSeqRef.current
 
     try {
       // The case itself must load. The blocks below load separately:
       // if one of them fails, the rest of the page still works.
-      const [caseData, historyData] = await Promise.all([getTicket(id), getTicketHistory(id)])
+      const [caseData, historyData] = await Promise.all([getTicket(targetId), getTicketHistory(targetId)])
+      if (activeRouteIdRef.current !== targetId || requestSeqRef.current !== seq) return
+
       const [alertResult, taskResult, observableResult, messageResult, evidenceResult] = await Promise.allSettled([
-        canReadAlerts ? getAlertsForTicket(id) : Promise.resolve([]),
-        getTasks(id),
-        getObservables(id),
-        getMessages(id),
-        getEvidence(id),
+        canReadAlerts ? getAlertsForTicket(targetId) : Promise.resolve([]),
+        getTasks(targetId),
+        getObservables(targetId),
+        getMessages(targetId),
+        getEvidence(targetId),
       ])
-      setTicket(caseData)
+      if (activeRouteIdRef.current !== targetId || requestSeqRef.current !== seq) return
+
+      setLoadedTicket(caseData)
       setHistory(historyData)
       if (alertResult.status === 'fulfilled') setAlerts(alertResult.value)
       if (taskResult.status === 'fulfilled') setTasks(taskResult.value)
@@ -183,36 +199,81 @@ export default function CaseDetailPage() {
 
       const failed = [alertResult, taskResult, observableResult, messageResult, evidenceResult]
         .find(result => result.status === 'rejected')
-      setError(failed && failed.status === 'rejected'
+      setLoadError(failed && failed.status === 'rejected'
         ? `Part of this case could not be loaded: ${failed.reason instanceof Error ? failed.reason.message : 'unknown error'}`
         : null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load this case.')
+      if (activeRouteIdRef.current !== targetId || requestSeqRef.current !== seq) return
+      setLoadError(err instanceof Error ? err.message : 'Could not load this case.')
     } finally {
-      setLoading(false)
+      if (activeRouteIdRef.current === targetId && requestSeqRef.current === seq) {
+        setLoading(false)
+      }
     }
-  }, [id, validId, canReadAlerts])
+  }, [canReadAlerts])
 
   useEffect(() => {
-    void load()
-    const timer = window.setInterval(() => void load(), refreshMs)
-    return () => window.clearInterval(timer)
-  }, [load])
+    activeRouteIdRef.current = routeId
+    requestSeqRef.current += 1
+    actionSeqRef.current += 1
+    setLoadedTicket(null)
+    setHistory([])
+    setAlerts([])
+    setTasks([])
+    setObservables([])
+    setMessages([])
+    setEvidence([])
+    setLoadError(null)
+    setActionError(null)
+    setBusy(false)
+    setLoading(routeId !== null)
+    setDisplayedRouteId(routeId)
+    return () => {
+      activeRouteIdRef.current = null
+      requestSeqRef.current += 1
+      actionSeqRef.current += 1
+    }
+  }, [routeId])
+
+  useEffect(() => {
+    if (routeId === null) return
+    void load(routeId)
+    const timer = window.setInterval(() => void load(routeId), refreshMs)
+    return () => {
+      window.clearInterval(timer)
+      requestSeqRef.current += 1
+    }
+  }, [load, routeId])
 
   // Runs one action, then reloads so the status, SLA, history and lists are fresh.
   // Returns true when the action worked, so a form knows it can clear its fields.
   async function run(action: () => Promise<unknown>): Promise<boolean> {
+    const targetId = routeId
+    if (targetId === null) return false
+
+    const actionSeq = ++actionSeqRef.current
     setBusy(true)
-    setError(null)
+    setActionError(null)
+    let succeeded = false
     try {
-      await action()
-      await load()
-      return true
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'The action failed.')
-      return false
+      try {
+        await action()
+        succeeded = true
+      } catch (err) {
+        if (activeRouteIdRef.current === targetId && actionSeqRef.current === actionSeq) {
+          setActionError(err instanceof Error ? err.message : 'The action failed.')
+        }
+      }
+
+      if (activeRouteIdRef.current === targetId) {
+        await load(targetId)
+      }
+
+      return succeeded
     } finally {
-      setBusy(false)
+      if (activeRouteIdRef.current === targetId && actionSeqRef.current === actionSeq) {
+        setBusy(false)
+      }
     }
   }
 
@@ -243,15 +304,22 @@ export default function CaseDetailPage() {
 
     // The SLA requires a reason when a case waits on the customer.
     if (status === 'Waiting on customer') {
-      const answer = window.prompt(
+      const basePrompt =
         `What are you waiting for from the customer on ${caseReference(current.id)}? The resolution time pauses until the customer responds.`
-      )
-      if (answer === null) return
-      if (answer.trim() === '') {
-        setError('Enter a reason to set a case to Waiting on customer.')
-        return
+      let promptMessage = basePrompt
+      let draft = ''
+
+      while (true) {
+        const answer = window.prompt(promptMessage, draft)
+        if (answer === null) return
+        const trimmed = answer.trim()
+        if (trimmed.length >= 1 && trimmed.length <= maxWaitingReasonLength) {
+          reason = trimmed
+          break
+        }
+        draft = answer
+        promptMessage = `${basePrompt}\n\nEnter a reason of 1–500 characters.`
       }
-      reason = answer.trim()
     }
 
     if (status === 'Closed' && !window.confirm(`Close ${caseReference(current.id)}? A closed case cannot be reopened.`)) {
@@ -265,11 +333,11 @@ export default function CaseDetailPage() {
     return (
       <main className={listStyles.main}>
         <Link href="/cases" className={listStyles.caseLink}>← Back to cases</Link>
-        {validId && loading ? (
+        {validId && (loading || displayedRouteId !== routeId) ? (
           <p className={listStyles.muted}>Loading case…</p>
         ) : (
           <p role="alert" className={listStyles.error}>
-            {validId ? error ?? 'Could not load this case.' : 'This is not a valid case number.'}
+            {validId ? loadError ?? 'Could not load this case.' : 'This is not a valid case number.'}
           </p>
         )}
       </main>
@@ -293,6 +361,7 @@ export default function CaseDetailPage() {
 
   return (
     <main className={listStyles.main}>
+      {!ticket.canModify && <p>You have read-only access to this customer.</p>}
       {/* Header: badges, title, actions and the SLA countdown */}
       <section className={styles.header}>
         <div className={styles.headerMain}>
@@ -349,7 +418,8 @@ export default function CaseDetailPage() {
         <SlaCountdown ticket={ticket} now={now} />
       </section>
 
-      {error && <p role="alert" className={listStyles.error}>{error}</p>}
+      {actionError && <p role="alert" className={listStyles.error}>{actionError}</p>}
+      {loadError && <p role="alert" className={listStyles.error}>{loadError}</p>}
 
       <nav className={styles.tabs} aria-label="Case sections">
         {tabs.map(item => (
@@ -399,6 +469,7 @@ export default function CaseDetailPage() {
             <EvidenceCard
               files={evidence}
               ticketId={ticket.id}
+              canDownload={ticket.canDownloadEvidence}
               canEdit={canUpdate}
               busy={busy}
               now={now}
@@ -431,6 +502,7 @@ export default function CaseDetailPage() {
         <EvidenceCard
           files={evidence}
           ticketId={ticket.id}
+          canDownload={ticket.canDownloadEvidence}
           canEdit={canUpdate}
           busy={busy}
           now={now}
@@ -461,7 +533,7 @@ function SlaCountdown({ ticket, now }: { ticket: Ticket; now: number }) {
     <div className={styles.sla}>
       <p className={styles.slaLabel}>SLA: {kind.toLowerCase()} time · {slaStatusLabels[live.status]}</p>
       {finished ? (
-        <p className={styles.slaTime}>Met</p>
+        <p className={[styles.slaTime, styles[live.status]].join(' ')}>{slaStatusLabels[live.status]}</p>
       ) : (
         <p className={[styles.slaTime, styles[live.status]].join(' ')}>
           {formatRemaining(live.remainingMinutes, live.ticking)}
@@ -769,6 +841,7 @@ function ChatCard({ messages, isCustomer, busy, now, onSend }: ChatCardProps) {
 type EvidenceCardProps = {
   files: EvidenceFile[]
   ticketId: number
+  canDownload: boolean
   canEdit: boolean
   busy: boolean
   now: number
@@ -778,7 +851,7 @@ type EvidenceCardProps = {
 const maxUploadBytes = 10 * 1024 * 1024
 
 // Files that support the investigation. Every download is written to the audit log.
-function EvidenceCard({ files, ticketId, canEdit, busy, now, onUpload }: EvidenceCardProps) {
+function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUpload }: EvidenceCardProps) {
   const [file, setFile] = useState<File | null>(null)
   const [retentionDays, setRetentionDays] = useState<30 | 90>(90)
   const [fileError, setFileError] = useState<string | null>(null)
@@ -786,7 +859,13 @@ function EvidenceCard({ files, ticketId, canEdit, busy, now, onUpload }: Evidenc
   const [inputKey, setInputKey] = useState(0)
 
   function choose(chosen: File | null) {
-    setFileError(chosen && chosen.size > maxUploadBytes ? 'The file is larger than 10 MB.' : null)
+    if (chosen && chosen.size === 0) {
+      setFileError('The file is empty. Choose a non-empty file.')
+    } else if (chosen && chosen.size > maxUploadBytes) {
+      setFileError('The file is larger than 10 MB.')
+    } else {
+      setFileError(null)
+    }
     setFile(chosen)
   }
 
@@ -809,9 +888,11 @@ function EvidenceCard({ files, ticketId, canEdit, busy, now, onUpload }: Evidenc
             <li key={item.id}>
               <div>
                 {/* A normal link: the browser downloads the file with the session cookie. */}
-                <a className={styles.fileName} href={evidenceDownloadUrl(ticketId, item.id)} download={item.fileName}>
-                  {item.fileName}
-                </a>
+                {canDownload ? (
+                  <a className={styles.fileName} href={evidenceDownloadUrl(ticketId, item.id)} download={item.fileName}>
+                    {item.fileName}
+                  </a>
+                ) : <span className={styles.fileName}>{item.fileName}</span>}
                 <p className={listStyles.muted}>
                   {formatSize(item.sizeBytes)} · by {item.uploadedByName}, {formatShortDateTime(item.uploadedAt, now)}
                 </p>

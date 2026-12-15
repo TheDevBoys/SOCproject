@@ -26,3 +26,12 @@ export async function getReport(filter: ReportFilter, signal?: AbortSignal): Pro
 
   return response.json()
 }
+
+export async function recordReportExport(filter: ReportFilter): Promise<void> {
+  await fetch('/api/reports/export-requests', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ period: filter.period, customerId: filter.customerId }),
+  })
+}

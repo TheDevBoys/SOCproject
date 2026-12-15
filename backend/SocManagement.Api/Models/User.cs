@@ -22,6 +22,10 @@ public class User
 
     public bool MfaConfirmed { get; set; }
 
+    public long? MfaLastTimeStep { get; set; }
+
+    public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
+
     public int FailedLoginAttempts { get; set; }
 
     public DateTime? LockedUntil { get; set; }

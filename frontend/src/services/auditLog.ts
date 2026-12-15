@@ -1,14 +1,15 @@
 import { apiFetch } from './api'
-import type { AuditLogFilters, AuditLogPage, AuditLogUser } from '../types/auditLog'
+import type { AuditLogActor, AuditLogFilters, AuditLogPage } from '../types/auditLog'
 
 // Turns the filters into a query string, leaving out the empty ones.
 function toQuery(filters: AuditLogFilters) {
   const params = new URLSearchParams()
   if (filters.search.trim() !== '') params.set('search', filters.search.trim())
   if (filters.hours > 0) params.set('hours', String(filters.hours))
-  if (filters.userId !== '') params.set('userId', filters.userId)
+  if (filters.actorId !== '') params.set('actorId', filters.actorId)
   if (filters.customerId !== '') params.set('customerId', filters.customerId)
   if (filters.category !== '') params.set('category', filters.category)
+  if (filters.result !== '') params.set('result', filters.result)
   params.set('page', String(filters.page))
   return params.toString()
 }
@@ -17,8 +18,8 @@ export function getAuditLog(filters: AuditLogFilters) {
   return apiFetch<AuditLogPage>(`/audit-log?${toQuery(filters)}`)
 }
 
-export function getAuditLogUsers() {
-  return apiFetch<AuditLogUser[]>('/audit-log/users')
+export function getAuditLogActors() {
+  return apiFetch<AuditLogActor[]>('/audit-log/users')
 }
 
 // The browser downloads the CSV from this address. The export itself is written to the audit log.

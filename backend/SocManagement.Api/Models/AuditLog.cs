@@ -12,25 +12,25 @@ public class AuditLog
     // Moment van de actie, in UTC.
     public DateTime OccurredAt { get; set; }
 
-    // Wie het deed. Nullable + SetNull: als een user verwijderd wordt, blijft de regel bestaan.
-    public Guid? UserId { get; set; }
-    public User? User { get; set; }
-
-    // Momentopname van de naam, zodat de regel leesbaar blijft na hernoemen of verwijderen.
-    public string UserName { get; set; } = string.Empty;
+    public Guid? ActorId { get; set; }
+    public User? Actor { get; set; }
+    public string ActorName { get; set; } = string.Empty;
 
     public AuditCategory Category { get; set; }
 
     // Wat er gebeurde, bijvoorbeeld "Case escalated".
     public string Action { get; set; } = string.Empty;
 
-    // Waarop, bijvoorbeeld "Case-122" of "Bank Alpha / R. Visser".
-    public string Target { get; set; } = string.Empty;
+    public string? TargetType { get; set; }
+    public string? TargetId { get; set; }
+    public string? TargetName { get; set; }
 
     // Bij welke klant de actie hoort (voor het klantfilter). Null bij acties zonder klant.
     public int? CustomerId { get; set; }
     public Customer? Customer { get; set; }
 
     // 45 tekens: genoeg voor het langste IPv6-adres.
-    public string IpAddress { get; set; } = string.Empty;
+    public string? IpAddress { get; set; }
+    public bool? Success { get; set; }
+    public string? Details { get; set; }
 }

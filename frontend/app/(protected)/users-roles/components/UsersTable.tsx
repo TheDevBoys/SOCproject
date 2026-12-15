@@ -17,6 +17,7 @@ type UsersTableProps = {
   loading: boolean
   error: string | null
   currentUserId?: string
+  canResetMfa: boolean
   canUpdateUsers: boolean
   canDeleteUsers: boolean
   canInviteUsers: boolean
@@ -32,6 +33,7 @@ export default function UsersTable({
   loading,
   error,
   currentUserId,
+  canResetMfa,
   canUpdateUsers,
   canDeleteUsers,
   canInviteUsers,
@@ -115,6 +117,7 @@ export default function UsersTable({
                   currentUserId !== user.id && user.status !== 'Invited' &&
                   !protectedUser
                 const canDelete = canDeleteUsers && !protectedUser && currentUserId !== user.id
+                const canResetMfaForUser = canResetMfa && currentUserId !== undefined && currentUserId !== user.id && user.status !== 'Invited'
 
                 return (
                   <tr key={user.id}>
@@ -149,10 +152,10 @@ export default function UsersTable({
 
                     <td>{user.status}</td>
                     <td>
-                      {(canEdit || canEditAccess || canChangeStatus || canDelete) && (
+                      {(canEdit || canEditAccess || canChangeStatus || canDelete || canResetMfaForUser) && (
                         <button type="button" className={styles.userActions}
                           aria-label={`Actions for ${user.name}`} aria-haspopup="dialog"
-                          onClick={() => onOpenActions({ user, canEdit, canEditAccess, canChangeStatus, canDelete })}>
+                          onClick={() => onOpenActions({ user, canEdit, canEditAccess, canChangeStatus, canDelete, canResetMfa: canResetMfaForUser })}>
                           ⋯
                         </button>
                       )}
