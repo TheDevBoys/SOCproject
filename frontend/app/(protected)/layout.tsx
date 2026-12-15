@@ -21,6 +21,7 @@ const pages: Record<string, { title: string; sampleData: boolean }> = {
   '/audit-log': { title: 'Management / Audit log', sampleData: false },
   '/reports': { title: 'Reporting / SOC reports', sampleData: false },
   '/account': { title: 'My account / Profile', sampleData: false },
+  '/account/customer-access': { title: 'My account / Customer access', sampleData: false },
   '/account/security': { title: 'My account / Security', sampleData: false },
 }
 

@@ -1,7 +1,27 @@
 import { apiFetch } from './api'
-import type { GrantedAccessLevel, OpenAccessRequest } from '../types/customerAccess'
+import type { CustomerSummary } from '../types/customer'
+import type { GrantedAccessLevel, MyCustomerAccess, NewAccessRequest, OpenAccessRequest } from '../types/customerAccess'
 
-// Open requests, oldest first.
+// The latest requests of the signed-in employee, newest first.
+export function getMyAccessRequests() {
+  return apiFetch<OpenAccessRequest[]>('/access-requests/mine')
+}
+
+// Customers the signed-in employee can open right now, with level and end date.
+export function getMyCustomers() {
+  return apiFetch<MyCustomerAccess[]>('/access-requests/my-customers')
+}
+
+// Customers the signed-in employee can request: id and company name only.
+export function getRequestableCustomers() {
+  return apiFetch<CustomerSummary[]>('/access-requests/customers')
+}
+
+export function createAccessRequest(request: NewAccessRequest) {
+  return apiFetch<OpenAccessRequest>('/access-requests', { method: 'POST', body: request })
+}
+
+// Open requests of all employees, oldest first. Superusers only.
 export function getAccessRequests() {
   return apiFetch<OpenAccessRequest[]>('/access-requests')
 }

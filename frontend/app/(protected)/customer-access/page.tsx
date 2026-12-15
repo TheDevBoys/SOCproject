@@ -11,6 +11,7 @@ import type { User } from '../../../src/types/user'
 import type { CustomerSummary } from '../../../src/types/customer'
 import type { AccessLevel, CustomerAccessGrant, GrantedAccessLevel, OpenAccessRequest } from '../../../src/types/customerAccess'
 import { approveAccessRequest, getAccessRequests, rejectAccessRequest } from '../../../src/services/accessRequests'
+import { durationText } from '../../../src/utils/accessRequests'
 import { parseApiDate } from '../../../src/utils/dates'
 import { roleLabel } from '../../../src/types/roleLabels'
 
@@ -182,14 +183,6 @@ export default function CustomerAccessPage() {
     } finally {
       setSavingAccess(false)
     }
-  }
-
-  // "2 hours", "Until end of year" or "Not specified".
-  function durationText(request: OpenAccessRequest) {
-    if (request.durationInHours !== null) {
-      return `${request.durationInHours} hour${request.durationInHours === 1 ? '' : 's'}`
-    }
-    return request.durationNote ?? 'Not specified'
   }
 
   // Approve or reject, then reload the requests. After approving, the access list of the
