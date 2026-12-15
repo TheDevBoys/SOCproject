@@ -101,6 +101,12 @@ public class TicketsController : ControllerBase
 
         // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404.
         if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))
+        var ticket = await _context.Tickets
+            .Where(t => t.Id == id) // where zoekt naar de ticket waar id gelijk is aan id
+            .Select(ToDto) // select zet de ticket om naar ticket dto
+            .FirstOrDefaultAsync(); // geef het eerste resultaat of null als er geen ticket bestaat
+
+        if(ticket == null)
         {
             return NotFound();
         }
