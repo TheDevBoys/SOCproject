@@ -36,3 +36,21 @@ export function updateUser(id: string, profile: { name: string; email: string })
 export function setUserStatus(id: string, status: Exclude<UserStatus, 'Invited'>) {
   return changeUser(`${id}/status`, 'PUT', { status })
 }
+
+export async function resetUserMfa(id: string, request: { reason: string; identityVerified: boolean; administratorCode: string }) {
+  const response = await fetch(`/api/users/${id}/reset-mfa`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  })
+
+  const data = await response.json().catch(() => null)
+
+  if (!response.ok) {
+    if (response.status === 429) throw new Error('Too many attempts. Wait a few minutes and try again.')
+    throw new Error(data?.message ?? `Could not reset MFA (${response.status}).`)
+  }
+
+  return typeof data?.message === 'string' ? data.message : 'MFA has been reset.'
+}

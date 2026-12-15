@@ -12,4 +12,10 @@ public interface ICustomerScope
 
     // Mag deze gebruiker bij deze ene klant?
     Task<bool> CanAccessAsync(ClaimsPrincipal user, int customerId);
+
+    Task<bool> CanModifyAsync(ClaimsPrincipal user, int customerId);
+
+    Task<List<int>?> GetModifiableCustomerIdsAsync(ClaimsPrincipal user);
+
+    Task<bool> CanBeAssignedAsync(Guid userId, int customerId);
 }

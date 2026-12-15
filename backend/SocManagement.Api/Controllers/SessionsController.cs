@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SocManagement.Api.Auth;
 using SocManagement.Api.DTOs.Auth;
+using SocManagement.Api.Enums;
 using SocManagement.Api.Services;
 
 namespace SocManagement.Api.Controllers;
@@ -14,10 +15,12 @@ namespace SocManagement.Api.Controllers;
 public class SessionsController : ControllerBase
 {
     private readonly ISessionService _sessionService;
+    private readonly IAuditService _audit;
 
-    public SessionsController(ISessionService sessionService)
+    public SessionsController(ISessionService sessionService, IAuditService audit)
     {
         _sessionService = sessionService;
+        _audit = audit;
     }
 
     [HttpGet]
@@ -29,7 +32,13 @@ public class SessionsController : ControllerBase
     [HttpDelete("others")]
     public async Task<IActionResult> RevokeOtherSessions(CancellationToken cancellationToken)
     {
-        await _sessionService.RevokeOthersAsync(CurrentUserId(), CurrentSessionId(), cancellationToken);
+        var revoked = await _sessionService.RevokeOthersAsync(CurrentUserId(), CurrentSessionId(), cancellationToken);
+
+        await _audit.WriteAsync(new AuditEvent(AuditCategory.Authentication, AuditActions.OtherSessionsRevoked)
+        {
+            TargetType = AuditTargets.Session,
+            Details = $"{revoked} sessions revoked"
+        }, cancellationToken);
 
         return NoContent();
     }
@@ -41,6 +50,12 @@ public class SessionsController : ControllerBase
         {
             return NotFound(new { message = "Session not found." });
         }
+
+        await _audit.WriteAsync(new AuditEvent(AuditCategory.Authentication, AuditActions.SessionRevoked)
+        {
+            TargetType = AuditTargets.Session,
+            TargetId = id.ToString()
+        }, cancellationToken);
 
         if (id == CurrentSessionId())
         {

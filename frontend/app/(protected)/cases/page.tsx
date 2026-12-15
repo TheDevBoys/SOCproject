@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Button from '../../../src/components/ui/Button'
 import DropDown from '../../../src/components/ui/DropDown'
 import SlaBadge from '../../../src/components/sla/SlaBadge'
@@ -41,6 +41,7 @@ const statusOptionLabels: Record<TicketStatus, string> = {
 }
 
 const pageSize = 8
+const maxWaitingReasonLength = 500
 
 // Business-hours SLA times come from the server, so refresh the list every minute.
 const refreshMs = 60_000
@@ -60,6 +61,23 @@ function isFinished(ticket: Ticket) {
   return ticket.status === 'Resolved' || ticket.status === 'Closed'
 }
 
+function promptWaitingReason(ticket: Ticket): string | null {
+  const basePrompt = `What are you waiting for from the customer on ${caseReference(ticket)}? The resolution time pauses until the customer responds.`
+  let message = basePrompt
+  let value = ''
+
+  while (true) {
+    const answer = window.prompt(message, value)
+    if (answer === null) return null
+    const trimmed = answer.trim()
+    if (trimmed.length >= 1 && trimmed.length <= maxWaitingReasonLength) {
+      return trimmed
+    }
+    value = answer
+    message = `${basePrompt}\n\nEnter a reason of 1–500 characters.`
+  }
+}
+
 export default function CasesPage() {
   const { user } = useAuth()
   const canUpdate = usePermission('ticket.update')
@@ -68,28 +86,43 @@ export default function CasesPage() {
 
   const [tickets, setTickets] = useState<Ticket[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [busyId, setBusyId] = useState<number | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [busyIds, setBusyIds] = useState<Set<number>>(() => new Set())
   const [tab, setTab] = useState<CaseTab>('open')
   const [page, setPage] = useState(0)
+  const busyIdsRef = useRef<Set<number>>(new Set())
+  const loadRequestRef = useRef(0)
+  const mountedRef = useRef(true)
 
   const userTier = tierFromRole(user?.role)
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequestRef.current
     try {
-      setTickets(await getTickets())
-      setError(null)
+      const data = await getTickets()
+      if (!mountedRef.current || requestId !== loadRequestRef.current) return
+      setTickets(data)
+      setLoadError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load cases.')
+      if (!mountedRef.current || requestId !== loadRequestRef.current) return
+      setLoadError(err instanceof Error ? err.message : 'Could not load cases.')
     } finally {
-      setLoading(false)
+      if (mountedRef.current && requestId === loadRequestRef.current) {
+        setLoading(false)
+      }
     }
   }, [])
 
   useEffect(() => {
+    mountedRef.current = true
     void load()
     const id = window.setInterval(() => void load(), refreshMs)
-    return () => window.clearInterval(id)
+    return () => {
+      mountedRef.current = false
+      loadRequestRef.current += 1
+      window.clearInterval(id)
+    }
   }, [load])
 
   const tabs: { id: CaseTab; label: string }[] = [
@@ -145,22 +178,31 @@ export default function CasesPage() {
 
   // Runs an action on one case, then reloads the list so the SLA times are fresh.
   async function run(ticketId: number, action: () => Promise<unknown>) {
-    setBusyId(ticketId)
-    setError(null)
+    if (busyIdsRef.current.has(ticketId)) return
+    busyIdsRef.current.add(ticketId)
+    setBusyIds(new Set(busyIdsRef.current))
+    setActionError(null)
     try {
       await action()
-      await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The action failed.')
+      if (mountedRef.current) {
+        setActionError(err instanceof Error ? err.message : 'The action failed.')
+      }
     } finally {
-      setBusyId(null)
+      if (mountedRef.current) {
+        await load()
+      }
+      busyIdsRef.current.delete(ticketId)
+      if (mountedRef.current) {
+        setBusyIds(new Set(busyIdsRef.current))
+      }
     }
   }
 
   // Picking up a case assigns it to you. A new case becomes Open: the analysis has started,
   // which stops the response timer.
   function pickUp(ticket: Ticket) {
-    if (!user) return
+    if (!user || busyIdsRef.current.has(ticket.id)) return
 
     void run(ticket.id, async () => {
       await assignTicket(ticket.id, user.id)
@@ -171,19 +213,14 @@ export default function CasesPage() {
   }
 
   function changeStatus(ticket: Ticket, status: TicketStatus) {
+    if (busyIdsRef.current.has(ticket.id)) return
     let reason: string | undefined
 
     // The SLA requires a reason when a case waits on the customer.
     if (status === 'Waiting on customer') {
-      const answer = window.prompt(
-        `What are you waiting for from the customer on ${caseReference(ticket)}? The resolution time pauses until the customer responds.`
-      )
+      const answer = promptWaitingReason(ticket)
       if (answer === null) return
-      if (answer.trim() === '') {
-        setError('Enter a reason to set a case to Waiting on customer.')
-        return
-      }
-      reason = answer.trim()
+      reason = answer
     }
 
     if (status === 'Closed' && !window.confirm(`Close ${caseReference(ticket)}? A closed case cannot be reopened.`)) {
@@ -203,7 +240,8 @@ export default function CasesPage() {
         </p>
       </div>
 
-      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {loadError && <p role="alert" className={styles.error}>{loadError}</p>}
+      {actionError && <p role="alert" className={styles.error}>{actionError}</p>}
 
       <section className={[styles.card, styles.queue].join(' ')} aria-labelledby="queue-heading">
         <div className={styles.cardHeader}>
@@ -232,7 +270,7 @@ export default function CasesPage() {
                 </div>
                 <SlaBadge sla={item.sla} now={now} />
                 {canAssign && (
-                  <Button type="button" loading={busyId === item.id} onClick={() => pickUp(item)}>Pick up</Button>
+                  <Button type="button" loading={busyIds.has(item.id)} onClick={() => pickUp(item)}>Pick up</Button>
                 )}
               </li>
             ))}
@@ -298,7 +336,7 @@ export default function CasesPage() {
                         <button
                           type="button"
                           className={styles.pickUp}
-                          disabled={busyId === item.id}
+                          disabled={busyIds.has(item.id)}
                           onClick={() => pickUp(item)}
                         >
                           Pick up
@@ -318,7 +356,7 @@ export default function CasesPage() {
                           <DropDown
                             aria-label={`Change status of ${caseReference(item)}`}
                             value=""
-                            loading={busyId === item.id}
+                            loading={busyIds.has(item.id)}
                             onChange={event => changeStatus(item, event.target.value as TicketStatus)}
                           >
                             <option value="" disabled>Change status</option>

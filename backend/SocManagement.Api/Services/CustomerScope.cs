@@ -49,9 +49,60 @@ public class CustomerScope : ICustomerScope
 
     public async Task<bool> CanAccessAsync(ClaimsPrincipal user, int customerId)
     {
-        var allowed = await GetAllowedCustomerIdsAsync(user);
-
         // null = Superuser = alles mag. Anders moet de klant in de lijst staan.
-        return allowed == null || allowed.Contains(customerId);
+        return await HasAccessAsync(user, customerId, false);
+    }
+
+    public Task<bool> CanModifyAsync(ClaimsPrincipal user, int customerId) =>
+        HasAccessAsync(user, customerId, true);
+
+    private async Task<bool> HasAccessAsync(ClaimsPrincipal user, int customerId, bool modify)
+    {
+        if (Permissions.IsSuperuser(user)) return true;
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return false;
+        if (user.HasClaim(Permissions.RoleClaimType, nameof(UserRole.Customer)))
+        {
+            return await _context.Users.AnyAsync(u => u.Id == userId && u.CustomerId == customerId);
+        }
+
+        var now = DateTime.UtcNow;
+        return await _context.TenantAccesses.AnyAsync(t => t.UserId == userId && t.CustomerId == customerId &&
+            (t.ExpiresAt == null || t.ExpiresAt > now) &&
+            (t.AccessLevel == AccessLevel.FullAccess || (!modify && t.AccessLevel == AccessLevel.ReadOnly)));
+    }
+
+    public async Task<List<int>?> GetModifiableCustomerIdsAsync(ClaimsPrincipal user)
+    {
+        if (Permissions.IsSuperuser(user)) return null;
+        if (user.HasClaim(Permissions.RoleClaimType, nameof(UserRole.Customer)))
+        {
+            return await GetAllowedCustomerIdsAsync(user);
+        }
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return [];
+        var now = DateTime.UtcNow;
+        return await _context.TenantAccesses.AsNoTracking()
+            .Where(t => t.UserId == userId && t.AccessLevel == AccessLevel.FullAccess &&
+                (t.ExpiresAt == null || t.ExpiresAt > now))
+            .Select(t => t.CustomerId).ToListAsync();
+    }
+
+    public async Task<bool> CanBeAssignedAsync(Guid userId, int customerId)
+    {
+        var candidate = await _context.Users.AsNoTracking()
+            .Where(u => u.Id == userId && u.Status == UserStatus.Active)
+            .Select(u => new { RoleKey = u.AccessRole.Key })
+            .FirstOrDefaultAsync();
+
+        if (candidate == null || candidate.RoleKey == nameof(UserRole.Customer))
+        {
+            return false;
+        }
+
+        if (candidate.RoleKey == Permissions.SuperuserRole)
+        {
+            return true;
+        }
+
+        return (await _tenantService.GetAllowedCustomerIdsAsync(userId)).Contains(customerId);
     }
 }

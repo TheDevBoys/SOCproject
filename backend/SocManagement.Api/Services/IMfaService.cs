@@ -6,5 +6,7 @@ public interface IMfaService
 
     bool VerifyCode(string secret, string code);
 
+    bool VerifyCode(string secret, string code, out long timeStep);
+
     string GenerateQrCodeUri(string email, string secret);
 }

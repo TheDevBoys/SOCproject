@@ -43,13 +43,6 @@ const statusLabels: Record<AlertStatus, string> = {
   FalsePositive: 'False positive',
 }
 
-const slaHours: Record<AlertSeverity, number> = {
-  Critical: 1,
-  High: 4,
-  Medium: 8,
-  Low: 24,
-}
-
 const defaultFilters: AlertFilters = {
   customerId: 'all',
   severity: 'all',
@@ -71,19 +64,6 @@ const formatTime = (timestamp: string) =>
   toDate(timestamp).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
 
 const isOpen = (alert: Alert) => alert.status === 'New' || alert.status === 'In triage'
-
-const slaSecondsLeft = (alert: Alert, now: number) => {
-  const deadline = toDate(alert.timestamp).getTime() + slaHours[alert.severity] * 3600000
-  return Math.max(0, Math.floor((deadline - now) / 1000))
-}
-
-// 4342 -> "01:12:22"
-const formatSla = (seconds: number) => {
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const rest = seconds % 60
-  return [hours, minutes, rest].map(part => String(part).padStart(2, '0')).join(':')
-}
 
 // 192 -> "3 h 12 min ago"
 const formatAgo = (minutes: number) => {
@@ -135,6 +115,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
   const [totalCount, setTotalCount] = useState(0)
   const [pageSize, setPageSize] = useState(50)
   const [customers, setCustomers] = useState<CustomerSummary[]>([])
+  const [customersError, setCustomersError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [lastUpdate, setLastUpdate] = useState('')
@@ -145,17 +126,45 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
   const [bulkError, setBulkError] = useState('')
   const { user } = useAuth()
   const canTriage = usePermission('alert.triage')
+  const canReadCustomers = usePermission('customer.read')
 
   useEffect(() => {
+    if (!canReadCustomers) {
+      setCustomers([])
+      setCustomersError('')
+      return
+    }
+
+    let cancelled = false
+    setCustomersError('')
     getCustomers()
-      .then(setCustomers)
-      .catch(() => setCustomers([]))
-  }, [])
+      .then(data => {
+        if (!cancelled) {
+          setCustomers(data)
+          setCustomersError('')
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCustomers([])
+          setCustomersError('Could not load customers.')
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [canReadCustomers])
 
   useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError('')
+
     const timer = setTimeout(async () => {
       try {
         const result = await getAlerts({ ...filters, search: filters.search.trim() })
+        if (cancelled) return
         setAlerts(result.items)
         setTotalCount(result.totalCount)
         setPageSize(result.pageSize)
@@ -163,26 +172,36 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
         setSelected([])
         setError('')
       } catch {
+        if (cancelled) return
+        setAlerts([])
+        setTotalCount(0)
+        setSelected([])
         setError('Could not load alerts. Try again later.')
       } finally {
-        setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     }, 300)
 
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [filters, reloadKey])
 
   const changeFilter = (key: Exclude<keyof AlertFilters, 'page'>, value: string) => {
     setFilters({ ...filters, [key]: value, page: 1 })
   }
 
-  const firstShown = totalCount === 0 ? 0 : (filters.page - 1) * pageSize + 1
-  const lastShown = (filters.page - 1) * pageSize + alerts.length
+  const firstShown = totalCount === 0 || alerts.length === 0 ? 0 : (filters.page - 1) * pageSize + 1
+  const lastShown = totalCount === 0 || alerts.length === 0 ? 0 : (filters.page - 1) * pageSize + alerts.length
   const hasNextPage = filters.page * pageSize < totalCount
 
   // Runs one action for every selected alert, one after the other, then reloads the list.
   // Alerts that fail (for example already linked) are counted and reported.
   const runBulk = async (action: (id: number) => Promise<unknown>, confirmText?: string) => {
+    if (!canTriage || selected.some(id => !alerts.find(alert => alert.id === id)?.canModify)) return
     if (confirmText && !window.confirm(confirmText)) return
     setBulkBusy(true)
     let failed = 0
@@ -210,13 +229,13 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
         <div>
           <h1>Alert queue</h1>
           <p>
-            {totalCount.toLocaleString('en-US')} {filters.status === 'open' ? 'open alerts' : 'alerts'}, sorted by
-            priority: severity and remaining SLA time set the order, not arrival time.
+            {totalCount.toLocaleString('en-US')} {filters.status === 'open' ? 'open alerts' : 'alerts'}. Sorted by
+            severity, score and arrival time.
           </p>
         </div>
         <span className={styles.live}>
           <span className={styles.liveDot} aria-hidden="true" />
-          {lastUpdate ? `Live, last update ${lastUpdate}` : 'Loading'}
+          {error ? 'Update failed' : loading || !lastUpdate ? 'Loading' : `Live, last update ${lastUpdate}`}
         </span>
       </div>
 
@@ -229,12 +248,21 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
           onChange={event => changeFilter('search', event.target.value)}
           containerClassName={styles.searchFilter}
         />
-        <DropDown id="alert-customer" label="Customer" value={filters.customerId} onChange={event => changeFilter('customerId', event.target.value)}>
-          <option value="all">All assigned ({customers.length})</option>
-          {customers.map(customer => (
-            <option key={customer.id} value={customer.id}>{customer.name}</option>
-          ))}
-        </DropDown>
+        {canReadCustomers && (
+          <DropDown
+            id="alert-customer"
+            label="Customer"
+            value={filters.customerId}
+            disabled={Boolean(customersError)}
+            error={customersError || undefined}
+            onChange={event => changeFilter('customerId', event.target.value)}
+          >
+            <option value="all">All assigned ({customers.length})</option>
+            {customers.map(customer => (
+              <option key={customer.id} value={customer.id}>{customer.name}</option>
+            ))}
+          </DropDown>
+        )}
         <DropDown id="alert-severity" label="Severity" value={filters.severity} onChange={event => changeFilter('severity', event.target.value)}>
           <option value="all">All</option>
           <option value="Critical">Critical</option>
@@ -258,12 +286,11 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
         </DropDown>
         <DropDown id="alert-sort" label="Sort" value={filters.sort} onChange={event => changeFilter('sort', event.target.value)}>
           <option value="priority">Priority</option>
-          <option value="sla">SLA remaining</option>
           <option value="received">Newest first</option>
         </DropDown>
       </section>
 
-      {selected.length > 0 && (
+      {!loading && !error && selected.length > 0 && (
         <section className={styles.bulkBar} aria-label="Bulk actions">
           <strong>{selected.length} selected</strong>
           {canTriage ? (
@@ -311,61 +338,65 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                 <th scope="col">Alert</th>
                 <th scope="col">Customer</th>
                 <th scope="col">Received</th>
-                <th scope="col">SLA remaining</th>
                 <th scope="col">Assigned</th>
                 <th scope="col">Status</th>
               </tr>
             </thead>
             <tbody>
-              {alerts.map(alert => (
-                <tr key={alert.id} className={selected.includes(alert.id) ? styles.selectedRow : undefined}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      className={styles.checkbox}
-                      checked={selected.includes(alert.id)}
-                      onChange={() => toggleSelected(alert.id)}
-                      aria-label={`Select ${alert.title}`}
-                    />
-                  </td>
-                  <td>
-                    <span className={styles.severityCell}>
-                      <span className={`${styles.pill} ${severityClass[alert.severity]}`}>{alert.severity}</span>
-                      <span className={styles.score}>{alert.score}</span>
-                    </span>
-                  </td>
-                  <td>
-                    <button type="button" className={styles.alertLink} onClick={() => onOpen(alert)}>
-                      {alert.title}
-                    </button>
-                    <span className={styles.subText}>{alertCode(alert.id)} · {alert.source} · {alert.sourceDetail}</span>
-                  </td>
-                  <td>{alert.customerName}</td>
-                  <td>
-                    {formatTime(alert.timestamp)}
-                    <span className={styles.subText}>{formatAgo(minutesAgo(alert.timestamp, now))}</span>
-                  </td>
-                  <td>
-                    {isOpen(alert) ? (
-                      <span className={[styles.slaPill, slaSecondsLeft(alert, now) < 3600 && styles.slaUrgent].filter(Boolean).join(' ')}>
-                        {formatSla(slaSecondsLeft(alert, now))}
-                      </span>
-                    ) : (
-                      <span className={styles.unassigned}>Done</span>
-                    )}
-                  </td>
-                  <td className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
-                  <td>
-                    <span className={`${styles.pill} ${statusClass[alert.status]}`}>{statusLabels[alert.status]}</span>
-                  </td>
-                </tr>
-              ))}
-              {(loading || error || alerts.length === 0) && (
+              {loading ? (
                 <tr>
-                  <td colSpan={8} className={styles.emptyRow}>
-                    {loading ? 'Loading alerts...' : error || 'No alerts match these filters.'}
+                  <td colSpan={7} className={styles.emptyRow}>
+                    Loading alerts...
                   </td>
                 </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={7} className={styles.emptyRow} role="alert">
+                    {error}
+                  </td>
+                </tr>
+              ) : alerts.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className={styles.emptyRow}>
+                    No alerts match these filters.
+                  </td>
+                </tr>
+              ) : (
+                alerts.map(alert => (
+                  <tr key={alert.id} className={selected.includes(alert.id) ? styles.selectedRow : undefined}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={selected.includes(alert.id)}
+                        disabled={!canTriage || !alert.canModify || bulkBusy}
+                        onChange={() => toggleSelected(alert.id)}
+                        aria-label={`Select ${alert.title}`}
+                      />
+                    </td>
+                    <td>
+                      <span className={styles.severityCell}>
+                        <span className={`${styles.pill} ${severityClass[alert.severity]}`}>{alert.severity}</span>
+                        <span className={styles.score}>{alert.score}</span>
+                      </span>
+                    </td>
+                    <td>
+                      <button type="button" className={styles.alertLink} onClick={() => onOpen(alert)}>
+                        {alert.title}
+                      </button>
+                      <span className={styles.subText}>{alertCode(alert.id)} · {alert.source} · {alert.sourceDetail}</span>
+                    </td>
+                    <td>{alert.customerName}</td>
+                    <td>
+                      {formatTime(alert.timestamp)}
+                      <span className={styles.subText}>{formatAgo(minutesAgo(alert.timestamp, now))}</span>
+                    </td>
+                    <td className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
+                    <td>
+                      <span className={`${styles.pill} ${statusClass[alert.status]}`}>{statusLabels[alert.status]}</span>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
@@ -378,7 +409,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
             <Button
               variant="secondary"
               className={styles.smallButton}
-              disabled={filters.page === 1}
+              disabled={loading || filters.page === 1}
               onClick={() => setFilters({ ...filters, page: filters.page - 1 })}
             >
               Previous
@@ -386,7 +417,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
             <Button
               variant="secondary"
               className={styles.smallButton}
-              disabled={!hasNextPage}
+              disabled={loading || !hasNextPage}
               onClick={() => setFilters({ ...filters, page: filters.page + 1 })}
             >
               Next
@@ -394,11 +425,6 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
           </div>
         </footer>
       </section>
-
-      <p className={styles.footnote}>
-        SLA times are examples (Critical 1 hour, High 4 hours, Medium 8 hours, Low 24 hours) and are set per customer
-        contract.
-      </p>
     </>
   )
 }
@@ -418,14 +444,19 @@ type AlertDetailViewProps = {
 function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps) {
   const router = useRouter()
   const { user } = useAuth()
-  const canTriage = usePermission('alert.triage')
+  const canTriage = usePermission('alert.triage') && alert.canModify
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [related, setRelated] = useState<Alert[]>([])
+  const [relatedLoading, setRelatedLoading] = useState(true)
+  const [relatedError, setRelatedError] = useState('')
 
   // Other alerts of the same customer, newest first: helps to see if this is part of a bigger attack.
   useEffect(() => {
     let cancelled = false
+    setRelated([])
+    setRelatedLoading(true)
+    setRelatedError('')
     getAlerts({
       customerId: String(alert.customerId),
       severity: 'all',
@@ -436,10 +467,21 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
       page: 1,
     })
       .then(result => {
-        if (!cancelled) setRelated(result.items.filter(item => item.id !== alert.id).slice(0, 5))
+        if (!cancelled) {
+          setRelated(result.items.filter(item => item.id !== alert.id).slice(0, 5))
+          setRelatedError('')
+        }
       })
       .catch(() => {
-        if (!cancelled) setRelated([])
+        if (!cancelled) {
+          setRelated([])
+          setRelatedError('Could not load related alerts.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setRelatedLoading(false)
+        }
       })
     return () => {
       cancelled = true
@@ -514,10 +556,6 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
             <span className={styles.mono}>{alertCode(alert.id)}</span>
             <span>{alert.customerName} · source: {alert.source} · {alert.sourceDetail}</span>
           </div>
-          <div className={styles.sla}>
-            <span>SLA remaining</span>
-            <strong>{open ? formatSla(slaSecondsLeft(alert, now)) : 'Done'}</strong>
-          </div>
         </div>
         <h1 id="alert-title">{alert.title}</h1>
         {/* Triage actions: only for open alerts and users with alert.triage. */}
@@ -568,10 +606,14 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
           <Card
             title="Other alerts of this customer"
             titleId="related-title"
-            badge={<span className={styles.count}>{related.length}</span>}
+            badge={!relatedLoading && !relatedError ? <span className={styles.count}>{related.length}</span> : undefined}
             flush
           >
-            {related.length === 0 ? (
+            {relatedLoading ? (
+              <p className={styles.emptyText}>Loading alerts…</p>
+            ) : relatedError ? (
+              <p role="alert" className={styles.emptyText}>{relatedError}</p>
+            ) : related.length === 0 ? (
               <p className={styles.emptyText}>No other alerts for this customer.</p>
             ) : (
               <ul className={styles.related}>

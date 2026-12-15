@@ -20,6 +20,10 @@ export default function ChangePasswordForm() {
     event.preventDefault()
     setError('')
     setSuccess('')
+    if (newPassword.length < 12) {
+      setError('Your new password must be at least 12 characters long.')
+      return
+    }
     if (newPassword !== repeatPassword) {
       setError('Passwords do not match.')
       return
@@ -32,10 +36,10 @@ export default function ChangePasswordForm() {
         confirmNewPassword: repeatPassword,
       })
       if (!result) {
-        setError('Unable to change password.')
+        setError('Unable to change password. Check your current password and try again.')
         return
       }
-      setSuccess('Password changed successfully.')
+      setSuccess('Password changed. Your other sessions have been signed out.')
       setCurrentPassword('')
       setNewPassword('')
       setRepeatPassword('')

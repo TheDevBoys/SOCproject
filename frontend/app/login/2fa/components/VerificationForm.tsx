@@ -10,12 +10,16 @@ import FormError from '../../../../src/components/auth/FormError'
 import styles from './VerificationForm.module.css'
 import { getMfaSetup, verifyMfa } from '../../../../src/services/auth'
 
+type SessionStatus = 'checking' | 'ready' | 'error'
+
 export default function VerificationForm() {
   const router = useRouter()
   const inputs = useRef<(HTMLInputElement | null)[]>([])
 
   const [digits, setDigits] = useState<string[]>(emptyCode)
-  const [ready, setReady] = useState(false)
+  const [sessionStatus, setSessionStatus] = useState<SessionStatus>('checking')
+  const [sessionError, setSessionError] = useState('')
+  const [sessionAttempt, setSessionAttempt] = useState(0)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -36,21 +40,31 @@ export default function VerificationForm() {
           return
         }
 
-        setReady(true)
+        setSessionStatus('ready')
       })
       .catch(() => {
-        if (active) setError('Could not reach the server. Please try again later.')
+        if (!active) return
+        setSessionError('Could not reach the server. Please try again later.')
+        setSessionStatus('error')
       })
 
     return () => { active = false }
-  }, [router])
+  }, [router, sessionAttempt])
 
   useEffect(() => {
-    if (ready) inputs.current[0]?.focus()
-  }, [ready])
+    if (sessionStatus === 'ready') inputs.current[0]?.focus()
+  }, [sessionStatus])
+
+  function handleRetrySession() {
+    setSessionStatus('checking')
+    setSessionError('')
+    setSessionAttempt(attempt => attempt + 1)
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (sessionStatus !== 'ready') return
+
     const code = digits.join('')
 
     if (code.length !== CODE_LENGTH) {
@@ -62,8 +76,20 @@ export default function VerificationForm() {
     setLoading(true)
 
     try {
-      if (await verifyMfa(code)) {
+      const result = await verifyMfa(code)
+
+      if (result.status === 'verified') {
         router.replace('/dashboard')
+        return
+      }
+
+      if (result.status === 'session_expired') {
+        router.replace('/login')
+        return
+      }
+
+      if (result.status === 'rate_limited') {
+        setError(result.message)
         return
       }
 
@@ -85,23 +111,38 @@ export default function VerificationForm() {
       descriptionId="verification-description"
       note="Too many failed attempts lock the account for a while. Every failed attempt is written to the audit log."
     >
-      <form onSubmit={handleSubmit}>
-        <CodeInput
-          digits={digits}
-          onChange={next => { setDigits(next); setError('') }}
-          inputsRef={inputs}
-          describedBy="verification-description"
-          disabled={!ready}
-        />
-        <FormError message={error} />
-        <Button variant="primary" type="submit" className={styles.verify} loading={loading} disabled={!ready}>
-          {loading ? 'Verifying…' : 'Verify'}
-        </Button>
-        <div className={styles.actions}>
-          <button type="button">Don't have the code anymore? Contact your administrator</button>
-          <Link href="/login">Back to sign in</Link>
-        </div>
-      </form>
+      {sessionStatus === 'checking' ? (
+        <p className={styles.status}>Checking your session…</p>
+      ) : sessionStatus === 'error' ? (
+        <>
+          <FormError message={sessionError} />
+          <Button
+            variant="primary"
+            type="button"
+            className={styles.verify}
+            onClick={handleRetrySession}
+          >
+            Try again
+          </Button>
+        </>
+      ) : (
+        <form onSubmit={handleSubmit}>
+          <CodeInput
+            digits={digits}
+            onChange={next => { setDigits(next); setError('') }}
+            inputsRef={inputs}
+            describedBy="verification-description"
+          />
+          <FormError message={error} />
+          <Button variant="primary" type="submit" className={styles.verify} loading={loading}>
+            {loading ? 'Verifying…' : 'Verify'}
+          </Button>
+        </form>
+      )}
+      <div className={styles.actions}>
+        <p className={styles.help}>Don&apos;t have the code anymore? Contact your administrator</p>
+        <Link href="/login">Back to sign in</Link>
+      </div>
     </AuthCard>
   )
 }

@@ -1,6 +1,6 @@
 using SocManagement.Api.Enums;
 
-namespace SocManagement.Api.DTOs;
+namespace SocManagement.Api.DTOs.Retention;
 
 // Bewaarbeleid voor één soort data.
 public class RetentionPolicyDto

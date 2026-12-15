@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Auth;
 using SocManagement.Api.Data;
 using SocManagement.Api.DTOs;
+using SocManagement.Api.Enums;
 using SocManagement.Api.Models;
 using SocManagement.Api.Services;
 
@@ -23,14 +24,16 @@ public class CustomerSlaController : ControllerBase
     private readonly ICustomerScope _customerScope;
     private readonly ISlaService _slaService;
     private readonly ILogger<CustomerSlaController> _logger;
+    private readonly IAuditService _audit;
 
     public CustomerSlaController(SocDbContext context, ICustomerScope customerScope, ISlaService slaService,
-        ILogger<CustomerSlaController> logger)
+        ILogger<CustomerSlaController> logger, IAuditService audit)
     {
         _context = context;
         _customerScope = customerScope;
         _slaService = slaService;
         _logger = logger;
+        _audit = audit;
     }
 
     [HttpGet]
@@ -57,6 +60,11 @@ public class CustomerSlaController : ControllerBase
         if (!await CanSeeCustomerAsync(customerId))
         {
             return NotFound();
+        }
+
+        if (!await _customerScope.CanModifyAsync(User, customerId))
+        {
+            return Forbid();
         }
 
         var error = Validate(dto);
@@ -100,9 +108,22 @@ public class CustomerSlaController : ControllerBase
             target.NormPercent = targetDto.NormPercent;
         }
 
-        await _context.SaveChangesAsync();
-
         var after = ToDto(settings, isDefault: false);
+        var changes = DescribeChanges(before, after);
+
+        if (changes.Count > 0)
+        {
+            await _audit.AddAsync(new AuditEvent(AuditCategory.Customer, AuditActions.SlaSettingsChanged)
+            {
+                TargetType = AuditTargets.Customer,
+                TargetId = customerId.ToString(),
+                TargetName = await _context.Customers.Where(c => c.Id == customerId).Select(c => c.Name).FirstAsync(),
+                CustomerId = customerId,
+                Details = string.Join("; ", changes)
+            });
+        }
+
+        await _context.SaveChangesAsync();
 
         // Volgens de standaard-SLA komt iedere wijziging in de auditlog, met oude en nieuwe waarde.
         // Er is nog geen auditlog-tabel; tot die er is, schrijven we het naar de serverlog.
@@ -156,6 +177,33 @@ public class CustomerSlaController : ControllerBase
         }
 
         return null;
+    }
+
+    private static List<string> DescribeChanges(CustomerSlaSettingsDto before, CustomerSlaSettingsDto after)
+    {
+        var changes = new List<string>();
+
+        if (!before.BusinessDays.SequenceEqual(after.BusinessDays))
+            changes.Add($"Business days {string.Join(",", before.BusinessDays)} -> {string.Join(",", after.BusinessDays)}");
+        if (before.BusinessHoursStart != after.BusinessHoursStart || before.BusinessHoursEnd != after.BusinessHoursEnd)
+            changes.Add($"Business hours {before.BusinessHoursStart:HH\\:mm}-{before.BusinessHoursEnd:HH\\:mm} -> {after.BusinessHoursStart:HH\\:mm}-{after.BusinessHoursEnd:HH\\:mm}");
+        if (before.WarningThresholdPercent != after.WarningThresholdPercent)
+            changes.Add($"Warning threshold {before.WarningThresholdPercent}% -> {after.WarningThresholdPercent}%");
+
+        foreach (var target in after.Targets)
+        {
+            var old = before.Targets.FirstOrDefault(t => t.Priority == target.Priority);
+            if (old == null ||
+                old.ResponseMinutes != target.ResponseMinutes || old.ResolutionMinutes != target.ResolutionMinutes ||
+                old.Clock != target.Clock || old.NormPercent != target.NormPercent)
+            {
+                changes.Add($"{target.Priority}: response {old?.ResponseMinutes}->{target.ResponseMinutes} min, " +
+                            $"resolution {old?.ResolutionMinutes}->{target.ResolutionMinutes} min, " +
+                            $"clock {old?.Clock}->{target.Clock}, norm {old?.NormPercent}->{target.NormPercent}%");
+            }
+        }
+
+        return changes;
     }
 
     private static CustomerSlaSettingsDto ToDto(CustomerSlaSettings settings, bool isDefault) => new()

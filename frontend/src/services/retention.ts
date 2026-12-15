@@ -1,5 +1,5 @@
 import { apiFetch } from './api'
-import type { LegalHold, RetentionDryRun, RetentionPolicy } from '../types/retention'
+import type { LegalHold, RetentionDryRun, RetentionPolicy, RetentionStatus } from '../types/retention'
 
 export function getRetentionPolicies() {
   return apiFetch<RetentionPolicy[]>('/retention/policies')
@@ -20,4 +20,8 @@ export function setLegalHold(ticketId: number, reason: string) {
 
 export function liftLegalHold(ticketId: number) {
   return apiFetch<null>(`/retention/legal-holds/${ticketId}`, { method: 'DELETE' })
+}
+
+export function getRetentionStatus() {
+  return apiFetch<RetentionStatus>('/retention/status')
 }
