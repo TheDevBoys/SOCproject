@@ -37,4 +37,12 @@ public class Ticket
     public List<Communication> Communications {get; set;} = new(); 
     public List<TicketHistory> History {get; set;} = new(); 
     public List<Alert> Alerts {get; set;} = new();
+    // Checklist, sporen en bewijsbestanden van de case (case-detailpagina).
+    public List<CaseTask> Tasks { get; set; } = new();
+    public List<Observable> Observables { get; set; } = new();
+    public List<EvidenceFile> Evidence { get; set; } = new();
+
+    // Legal hold: zolang dit gevuld is, verwijdert de bewaartermijn niets van deze case.
+    public string? LegalHoldReason { get; set; }
+    public DateTime? LegalHoldSince { get; set; }
 }

@@ -19,4 +19,11 @@ public class AlertDto
 
     // Aan welk ticket de alert hangt. int? = leeg als hij nog nergens aan hangt.
     public int? TicketId { get; set; }
+
+    public int Score { get; set; }
+    public string SourceDetail { get; set; } = string.Empty;
+
+    // Welke analist de alert in behandeling heeft. null = nog niemand.
+    public Guid? AssignedUserId { get; set; }
+    public string? AssignedUserName { get; set; }
 }

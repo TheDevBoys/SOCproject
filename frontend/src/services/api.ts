@@ -14,13 +14,15 @@ type ApiOptions = {
 
 export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const hasBody = options.body !== undefined
+  // FormData (a file upload) is sent as it is: the browser sets the multipart Content-Type itself.
+  const isForm = options.body instanceof FormData
 
   const response = await fetch(`/api${path}`, {
     method: options.method ?? 'GET',
     credentials: 'include',
     cache: 'no-store',
-    headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
-    body: hasBody ? JSON.stringify(options.body) : undefined,
+    headers: hasBody && !isForm ? { 'Content-Type': 'application/json' } : undefined,
+    body: !hasBody ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
   })
 
   // The backend answers with JSON, plain text (for example BadRequest("...")) or nothing.

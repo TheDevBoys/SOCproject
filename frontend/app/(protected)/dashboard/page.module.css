@@ -251,3 +251,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+.error {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #f5c2c0;
+  border-radius: 6px;
+  background: #fde4e4;
+  color: #a52a2a;
+  font-size: 13px;
+}
