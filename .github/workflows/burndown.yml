@@ -1,0 +1,57 @@
+name: Burndown
+
+# Rekent de burndown van de lopende sprint uit (milestone "Sprint N") en zet de grafiek
+# in de issue "📉 Burndown van de lopende sprint". Uitleg: .github/burndown/README.md
+
+on:
+  schedule:
+    - cron: "0 22 * * *" # elke avond 23:00 Nederlandse wintertijd
+  issues:
+    types: [opened, closed, reopened, milestoned, demilestoned, deleted, transferred]
+  workflow_dispatch:
+
+permissions:
+  contents: write # grafieken naar de branch "burndown"
+  issues: write # de burndown-issue bijwerken
+
+concurrency:
+  group: burndown
+  cancel-in-progress: false
+
+jobs:
+  burndown:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Matplotlib installeren
+        run: pip install --quiet "matplotlib==3.9.*"
+
+      - name: Burndown berekenen
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUT_DIR: ${{ runner.temp }}/burndown
+        run: python .github/burndown/burndown.py chart
+
+      - name: Grafieken naar branch burndown
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: ${{ runner.temp }}/burndown
+        run: |
+          git init -q
+          git checkout -q -b burndown
+          printf '# Burndown\n\nAutomatisch gemaakt door de workflow Burndown. Niet met de hand aanpassen.\n' > README.md
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Burndown $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" burndown
+
+      - name: Burndown-issue bijwerken
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUT_DIR: ${{ runner.temp }}/burndown
+        run: python .github/burndown/burndown.py issue
