@@ -627,3 +627,25 @@
     gap: 2px;
   }
 }
+
+/* A related alert opens in this same screen, so it is a button that looks like a link. */
+.relatedButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #4264e8;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #4264e8;
+    outline-offset: 2px;
+  }
+}

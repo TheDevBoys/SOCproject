@@ -2,4 +2,5 @@
   from = "/api/*"
   to = "https://soc-devboyz-api-hwc2ffh3haaqd3fm.denmarkeast-01.azurewebsites.net/api/:splat"
   status = 200
+  signed = "API_SIGNATURE_TOKEN"
   force = true

@@ -7,13 +7,14 @@ using SocManagement.Api.Auth;
 using SocManagement.Api.Data;
 using SocManagement.Api.Enums;
 using SocManagement.Api.Models;
+using SocManagement.Api.Services;
 
 namespace SocManagement.Api.Controllers;
 
 [ApiController]
 [Authorize(Policy = Permissions.Roles.Manage)]
 [Route("api/roles")]
-public class RolesController(SocDbContext context, ILogger<RolesController> logger) : ControllerBase
+public class RolesController(SocDbContext context, ILogger<RolesController> logger, IAuditService audit) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetRoles()
@@ -58,6 +59,7 @@ public class RolesController(SocDbContext context, ILogger<RolesController> logg
         if (userCount > 0) return RoleInUse(userCount);
 
         context.Roles.Remove(role);
+        await audit.AddAsync(RoleEvent(AuditActions.RoleDeleted, role.Key, role.Name, $"Permissions: {Describe(role.Permissions)}"));
         try
         {
             await context.SaveChangesAsync();
@@ -89,6 +91,7 @@ public class RolesController(SocDbContext context, ILogger<RolesController> logg
 
         var key = $"custom_{Guid.NewGuid():N}"[..20];
         context.Roles.Add(new Role { Key = key, Name = name, Permissions = permissions });
+        await audit.AddAsync(RoleEvent(AuditActions.RoleCreated, key, name, $"Permissions: {Describe(permissions)}"));
         await context.SaveChangesAsync();
         logger.LogInformation("User {ActorId} created role {Role} with permissions {Permissions}",
             ActorId, name, Describe(permissions));
@@ -112,6 +115,11 @@ public class RolesController(SocDbContext context, ILogger<RolesController> logg
             if (await context.Roles.AnyAsync(other => other.Id != role.Id && other.Name == displayName))
                 return Conflict(new { message = "This role already exists." });
 
+            if (role.Name != displayName)
+            {
+                await audit.AddAsync(RoleEvent(AuditActions.RoleRenamed, role.Key, displayName, $"{role.Name} -> {displayName}"));
+            }
+
             role.Name = displayName;
         }
 
@@ -120,6 +128,11 @@ public class RolesController(SocDbContext context, ILogger<RolesController> logg
 
         var previousPermissions = Describe(role.Permissions);
         role.Permissions = permissions;
+        if (previousPermissions != Describe(permissions))
+        {
+            await audit.AddAsync(RoleEvent(AuditActions.PermissionsChanged, role.Key, role.Name,
+                $"{previousPermissions} -> {Describe(permissions)}"));
+        }
         await context.SaveChangesAsync();
         logger.LogInformation("User {ActorId} changed permissions for role {Role} from {PreviousPermissions} to {Permissions}",
             ActorId, role.Key, previousPermissions, Describe(permissions));
@@ -174,6 +187,15 @@ public class RolesController(SocDbContext context, ILogger<RolesController> logg
         user.AccessRole = role;
         user.CustomerId = customerId;
         user.DirectPermissions = permissions;
+        if (previousRole != role.Key)
+        {
+            await audit.AddAsync(UserAccessEvent(AuditActions.RoleAssigned, user, $"{previousRole} -> {role.Key}"));
+        }
+        if (previousPermissions != Describe(permissions))
+        {
+            await audit.AddAsync(UserAccessEvent(AuditActions.DirectPermissionsChanged, user,
+                $"{previousPermissions} -> {Describe(permissions)}"));
+        }
         await context.SaveChangesAsync();
         logger.LogInformation(
             "User {ActorId} changed access for user {TargetId} from {PreviousRole} ({PreviousPermissions}) to {Role} ({Permissions})",
@@ -202,6 +224,24 @@ public class RolesController(SocDbContext context, ILogger<RolesController> logg
     });
 
     private string? ActorId => User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    private static AuditEvent RoleEvent(string action, string key, string name, string? details) =>
+        new(AuditCategory.RoleManagement, action)
+        {
+            TargetType = AuditTargets.Role,
+            TargetId = key,
+            TargetName = name,
+            Details = details
+        };
+
+    private static AuditEvent UserAccessEvent(string action, User user, string? details) =>
+        new(AuditCategory.RoleManagement, action)
+        {
+            TargetType = AuditTargets.User,
+            TargetId = user.Id.ToString(),
+            TargetName = user.Name,
+            Details = details
+        };
 
     private static string Describe(IEnumerable<Permission> permissions) =>
         string.Join(", ", permissions.Select(permission => permission.Key).Order(StringComparer.Ordinal));

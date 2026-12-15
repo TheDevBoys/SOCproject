@@ -23,12 +23,15 @@ public static class Permissions
         public const string Update = "user.update";
         public const string Delete = "user.delete";
         public const string Invite = "user.invite";
+        public const string ResetMfa = "user.mfa.reset";
     }
 
     public static class Customers
     {
         public const string Read = "customer.read";
         public const string Create = "customer.create";
+        // Gegevens van een klant wijzigen, ook de status (deactiveren).
+        public const string Update = "customer.update";
     }
 
     public static class Tickets
@@ -39,6 +42,11 @@ public static class Permissions
         public const string Update = "ticket.update";
         // Een ticket aan een analist toewijzen.
         public const string Assign = "ticket.assign";
+    }
+
+    public static class Evidence
+    {
+        public const string Download = "evidence.download";
     }
 
     public static class Alerts
@@ -57,6 +65,20 @@ public static class Permissions
         public const string Manage = "sla.manage";
     }
 
+    // Toegang tot de pagina's die nog geen eigen endpoints hebben. Als die endpoints
+    // komen, gebruiken ze dezelfde rechten.
+    public static class Audit
+    {
+        public const string Read = "audit.read";
+    }
+
+    public static class Retention
+    {
+        public const string Read = "retention.read";
+        // Legal hold zetten en opheffen.
+        public const string Manage = "retention.manage";
+    }
+
     public static class Reports
     {
         public const string Read = "report.read";
@@ -73,6 +95,8 @@ public static class Permissions
         principal.HasClaim(RoleClaimType, SuperuserRole);
 
     public static bool IsSuperuser(Role role) => role.Key == SuperuserRole;
+
+    public static IReadOnlyList<string> SuperuserOnly { get; } = [Roles.Manage, Users.ResetMfa];
 
     public static bool CanAssignRole(ClaimsPrincipal actor, Role role) =>
         IsSuperuser(actor) ||
@@ -93,6 +117,6 @@ public static class Permissions
         var granted = role.Permissions.Concat(directPermissions)
             .Select(permission => permission.Key)
             .ToHashSet(StringComparer.Ordinal);
-        return All.Where(key => key != Roles.Manage && granted.Contains(key)).ToArray();
+        return All.Where(key => !SuperuserOnly.Contains(key) && granted.Contains(key)).ToArray();
     }
 }

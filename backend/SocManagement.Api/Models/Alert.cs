@@ -9,6 +9,9 @@ public class Alert
 
     public Severity Severity { get; set; }
     public DateTime Timestamp { get; set; }
+    public DateTime? ClosedAt { get; set; }
+    public string? Description { get; set; }
+    public string? ExternalId { get; set; }
     public string Status { get; set; } = string.Empty;
 
     // Hoe ernstig de tool de alert inschat, van 0 tot 100. Gebruikt om de queue te sorteren.

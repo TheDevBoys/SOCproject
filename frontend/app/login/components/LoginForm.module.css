@@ -12,6 +12,7 @@
 
 .forgot {
   display: block;
+  width: fit-content;
   margin: 16px auto 0;
   padding: 2px;
   border: 0;

@@ -65,7 +65,9 @@ export type SlaCustomerStatistics = {
   customerId: number
   customerName: string
   cases: number
+  measured: number
   metWithinTarget: number
+  breached: number
   compliancePercentage: number | null
   averageResolutionMinutes: number | null
 }
@@ -73,10 +75,20 @@ export type SlaCustomerStatistics = {
 export type SlaStatistics = {
   available: boolean
   unavailableReason: string | null
+  casesInPeriod: number
+  casesWithoutSla: number
+  measured: number
+  pending: number
   compliancePercentage: number | null
+  responseCompliancePercentage: number | null
+  resolutionCompliancePercentage: number | null
+  responseMeasured: number
+  resolutionMeasured: number
   averageFirstResponseMinutes: number | null
   averageResolutionMinutes: number | null
   breached: number | null
+  activeBreaches: number
+  completedBreaches: number
   metWithinTarget: number | null
   perCustomer: SlaCustomerStatistics[]
 }

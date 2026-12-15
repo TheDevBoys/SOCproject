@@ -3,7 +3,14 @@ import type { User } from '../../../../src/types/user'
 import UserDialog from './UserDialog'
 import styles from '../page.module.css'
 
-export type UserActionMenu = { user: User; canEdit: boolean; canEditAccess: boolean; canChangeStatus: boolean; canDelete: boolean }
+export type UserActionMenu = {
+  user: User
+  canEdit: boolean
+  canEditAccess: boolean
+  canChangeStatus: boolean
+  canDelete: boolean
+  canResetMfa: boolean
+}
 
 export type UserAction = 'edit' | 'delete' | 'status'
 
@@ -29,9 +36,10 @@ type UserActionsMenuProps = {
   onAction: (action: UserAction) => void
   onEditAccess: () => void
   onShowRemoval: () => void
+  onResetMfa: () => void
 }
 
-export default function UserActionsMenu({ menu, onClose, onAction, onEditAccess, onShowRemoval }: UserActionsMenuProps) {
+export default function UserActionsMenu({ menu, onClose, onAction, onEditAccess, onShowRemoval, onResetMfa }: UserActionsMenuProps) {
   return (
     <UserDialog title={menu.user.name} description={menu.user.email} onClose={onClose}>
       <div className={styles.actionList}>
@@ -40,6 +48,9 @@ export default function UserActionsMenu({ menu, onClose, onAction, onEditAccess,
         )}
         {menu.canEditAccess && (
           <Button variant="secondary" onClick={onEditAccess}>Edit role and permissions</Button>
+        )}
+        {menu.canResetMfa && (
+          <Button variant="secondary" className={styles.warningText} onClick={onResetMfa}>Reset MFA</Button>
         )}
         {menu.canChangeStatus && menu.canDelete ? (
           <Button variant="secondary" className={styles.dangerText} onClick={onShowRemoval}>

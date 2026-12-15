@@ -181,8 +181,10 @@
 
 .cardFooter {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   padding: 16px;
   border-top: 1px solid #dce2eb;
 
@@ -219,4 +221,51 @@
     flex-direction: column;
     align-items: flex-start;
   }
+}
+/* Looks like a secondary button, but is a link so the browser downloads the CSV. */
+.exportLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid #bdc9d8;
+  border-radius: 6px;
+  background: #fff;
+  color: #202731;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    border-color: #8c9bae;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #4264e8;
+    outline-offset: 4px;
+  }
+}
+
+.pager {
+  display: flex;
+  gap: 8px;
+}
+
+.error {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #f5c2c0;
+  border-radius: 6px;
+  background: #fde4e4;
+  color: #a52a2a;
+  font-size: 13px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

@@ -8,6 +8,9 @@ using SocManagement.Api.Models;
 using SocManagement.Api.Services;
 using SocManagement.Api.Auth;
 using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.RateLimiting;
+using SocManagement.Api.DTOs.Alerts;
 
 namespace SocManagement.Api.Controllers;
 
@@ -25,12 +28,30 @@ public class AlertController : ControllerBase
     // SLA: start de timers van het ticket dat uit een alert ontstaat.
     private readonly ISlaService _slaService;
 
-    public AlertController(SocDbContext context, ICustomerScope customerScope, ISlaService slaService)
+    // Triage-acties (promoten, koppelen, vals alarm, toewijzen) komen in de audit log.
+    private readonly IAuditService _audit;
+    private readonly IOcsfIngestionService _ocsf;
+
+    public AlertController(SocDbContext context, ICustomerScope customerScope, ISlaService slaService, IAuditService audit,
+        IOcsfIngestionService ocsf)
     {
         _context = context;
         _customerScope = customerScope;
         _slaService = slaService;
+        _audit = audit;
+        _ocsf = ocsf;
     }
+
+    // Een regel in de audit log voor een triage-actie op deze alert. Opslaan doet de aanroeper.
+    private Task AuditAsync(Alert alert, string action, string? details = null) =>
+        _audit.AddAsync(new AuditEvent(Enums.AuditCategory.Alert, action)
+        {
+            TargetType = AuditTargets.Alert,
+            TargetId = alert.Id.ToString(),
+            TargetName = AuditTargets.AlertReference(alert.Id),
+            CustomerId = alert.CustomerId,
+            Details = details
+        });
 
     // get api alerts
     // Sorteert zoals een alert queue: hoogste score bovenaan.
@@ -41,7 +62,7 @@ public class AlertController : ControllerBase
         // Welke klanten mag deze gebruiker zien? (null = alle)
         var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
 
-        IQueryable<Alert> query = _context.Alerts;
+        IQueryable<Alert> query = _context.Alerts.AsNoTracking();
 
         if (allowed != null)
         {
@@ -107,7 +128,7 @@ public class AlertController : ControllerBase
 
         if (filter.Sort == "received")
         {
-            query = query.OrderByDescending(a => a.Timestamp);
+            query = query.OrderByDescending(a => a.Timestamp).ThenByDescending(a => a.Id);
         }
         else if (filter.Sort == "sla")
         {
@@ -115,13 +136,17 @@ public class AlertController : ControllerBase
                 a.Severity == Severity.Critical ? a.Timestamp.AddHours(1) :
                 a.Severity == Severity.High ? a.Timestamp.AddHours(4) :
                 a.Severity == Severity.Medium ? a.Timestamp.AddHours(8) :
-                a.Timestamp.AddHours(24));
+                a.Timestamp.AddHours(24))
+                .ThenByDescending(a => a.Severity)
+                .ThenBy(a => a.Id);
         }
         else
         {
             query = query
-                .OrderByDescending(a => a.Score)
-                .ThenByDescending(a => a.Timestamp);
+                .OrderByDescending(a => a.Severity)
+                .ThenByDescending(a => a.Score)
+                .ThenBy(a => a.Timestamp)
+                .ThenBy(a => a.Id);
         }
 
         // Skip slaat de alerts van de vorige pagina's over en Take pakt alleen de alerts van deze pagina
@@ -130,6 +155,12 @@ public class AlertController : ControllerBase
             .Take(pageSize)
             .Select(ToDto)
             .ToListAsync();
+
+        var modifiable = await _customerScope.GetModifiableCustomerIdsAsync(User);
+        foreach (var alert in alerts)
+        {
+            alert.CanModify = modifiable == null || modifiable.Contains(alert.CustomerId);
+        }
 
         return Ok(new AlertPageDto
         {
@@ -156,6 +187,7 @@ public class AlertController : ControllerBase
             return NotFound();
         }
 
+        alert.CanModify = await _customerScope.CanModifyAsync(User, alert.CustomerId);
         return Ok(alert);
     }
 
@@ -170,13 +202,18 @@ public class AlertController : ControllerBase
 
         if (!customerExists)
         {
-            return BadRequest("Customer does not exist.");
+            return NotFound("Customer does not exist.");
         }
 
         // Je mag alleen alerts aanmaken voor klanten waar je toegang toe hebt.
         if (!await _customerScope.CanAccessAsync(User, dto.CustomerId))
         {
             return NotFound("Customer does not exist.");
+        }
+
+        if (!await _customerScope.CanModifyAsync(User, dto.CustomerId))
+        {
+            return Forbid();
         }
 
         var alert = new Alert
@@ -200,8 +237,67 @@ public class AlertController : ControllerBase
             .Select(ToDto)
             .FirstAsync();
 
+        result.CanModify = true;
         return CreatedAtAction(nameof(GetAlert), new { id = alert.Id }, result);
     }
+    [HttpPost("ingest/ocsf")]
+    [Authorize(Policy = Permissions.Alerts.Create)]
+    [EnableRateLimiting(RateLimitPolicies.Ingestion)]
+    [RequestSizeLimit(OcsfIngestionService.MaxRequestBytes)]
+    public async Task<ActionResult<OcsfIngestionResultDto>> IngestOcsf([FromQuery] int customerId, CancellationToken cancellationToken)
+    {
+        if (customerId <= 0 ||
+            !await _context.Customers.AnyAsync(c => c.Id == customerId, cancellationToken) ||
+            !await _customerScope.CanAccessAsync(User, customerId))
+        {
+            return NotFound("Customer does not exist.");
+        }
+
+        if (!await _customerScope.CanModifyAsync(User, customerId))
+        {
+            return Forbid();
+        }
+
+        if (Request.ContentLength is > OcsfIngestionService.MaxRequestBytes)
+        {
+            return StatusCode(StatusCodes.Status413PayloadTooLarge, "The request body is too large.");
+        }
+
+        if (Request.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            return StatusCode(StatusCodes.Status415UnsupportedMediaType, "Send the events as application/json.");
+        }
+
+        JsonDocument document;
+        try
+        {
+            document = await JsonDocument.ParseAsync(Request.Body, new JsonDocumentOptions { MaxDepth = 32 }, cancellationToken);
+        }
+        catch (JsonException)
+        {
+            return BadRequest("The body is not valid JSON.");
+        }
+
+        using (document)
+        {
+            try
+            {
+                var result = await _ocsf.IngestAsync(customerId, document.RootElement, cancellationToken);
+
+                if (result.Accepted == 0 && result.Duplicates == 0 && result.Rejected.Count > 0)
+                {
+                    return UnprocessableEntity(result);
+                }
+
+                return Ok(result);
+            }
+            catch (OcsfConflictException ex)
+            {
+                return Conflict(ex.Message);
+            }
+        }
+    }
+
      private static readonly Expression<Func<Alert, AlertDto>> ToDto = a => new AlertDto
     {
         Id = a.Id,
@@ -210,6 +306,7 @@ public class AlertController : ControllerBase
         Severity = a.Severity,
         Status = a.Status,
         Timestamp = a.Timestamp,
+        Description = a.Description,
         CustomerId = a.CustomerId,
         CustomerName = a.Customer.Name,
         TicketId = a.TicketId,
@@ -232,6 +329,11 @@ public class AlertController : ControllerBase
         if (alert == null || !await _customerScope.CanAccessAsync(User, alert.CustomerId))
         {
             return NotFound();
+        }
+
+        if (!await _customerScope.CanModifyAsync(User, alert.CustomerId))
+        {
+            return Forbid();
         }
 
         // Hangt de alert al aan een ticket? Dan niet nog een keer promoten.
@@ -262,10 +364,30 @@ public class AlertController : ControllerBase
         // nog geen Id, want het is nog niet opgeslagen. EF regelt dat zelf.
         alert.Ticket = ticket;
         alert.Status = "Promoted";
+        alert.ClosedAt = ticket.CreatedAt;
+
+        // Eerste regel in de geschiedenis van de nieuwe case, met wie hem aanmaakte.
+        ticket.History.Add(new TicketHistory
+        {
+            Action = $"Case created from alert ALR-{alert.Id}",
+            Timestamp = ticket.CreatedAt,
+            UserId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!)
+        });
 
         // Eén keer opslaan: EF slaat eerst het ticket op, krijgt het Id,
         // en vult dat daarna in bij alert.TicketId.
         _context.Tickets.Add(ticket);
+        await AuditAsync(alert, AuditActions.AlertPromoted);
+        await _context.SaveChangesAsync();
+
+        await _audit.AddAsync(new AuditEvent(Enums.AuditCategory.Case, AuditActions.CaseCreated)
+        {
+            TargetType = AuditTargets.Case,
+            TargetId = ticket.Id.ToString(),
+            TargetName = AuditTargets.CaseReference(ticket.Id),
+            CustomerId = ticket.CustomerId,
+            Details = $"Promoted from {AuditTargets.AlertReference(alert.Id)}"
+        });
         await _context.SaveChangesAsync();
 
         var result = await _context.Alerts
@@ -273,6 +395,7 @@ public class AlertController : ControllerBase
             .Select(ToDto)
             .FirstAsync();
 
+        result.CanModify = await _customerScope.CanModifyAsync(User, result.CustomerId);
         return Ok(result);
     }
         // PATCH api/alerts/5/link
@@ -290,6 +413,11 @@ public class AlertController : ControllerBase
             return NotFound();
         }
 
+        if (!await _customerScope.CanModifyAsync(User, alert.CustomerId))
+        {
+            return Forbid();
+        }
+
         if (alert.TicketId != null)
         {
             return Conflict("Alert is already linked to a case.");
@@ -297,9 +425,14 @@ public class AlertController : ControllerBase
 
         var ticket = await _context.Tickets.FindAsync(dto.TicketId);
 
-        if (ticket == null)
+        if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))
         {
             return BadRequest("Ticket does not exist.");
+        }
+
+        if (ticket.Status == TicketStatuses.Closed)
+        {
+            return Conflict("Alerts cannot be linked to a closed case.");
         }
 
         // Belangrijk voor de scheiding tussen klanten:
@@ -311,7 +444,9 @@ public class AlertController : ControllerBase
 
         alert.TicketId = ticket.Id;
         alert.Status = "Linked";
+        alert.ClosedAt = DateTime.UtcNow;
 
+        await AuditAsync(alert, AuditActions.AlertLinked, $"Linked to {AuditTargets.CaseReference(ticket.Id)}");
         await _context.SaveChangesAsync();
 
         var result = await _context.Alerts
@@ -319,6 +454,7 @@ public class AlertController : ControllerBase
             .Select(ToDto)
             .FirstAsync();
 
+        result.CanModify = await _customerScope.CanModifyAsync(User, result.CustomerId);
         return Ok(result);
     }
 
@@ -336,14 +472,26 @@ public class AlertController : ControllerBase
             return NotFound();
         }
 
+        if (!await _customerScope.CanModifyAsync(User, alert.CustomerId))
+        {
+            return Forbid();
+        }
+
         // Hangt hij al aan een case? Dan is het geen vals alarm meer.
         if (alert.TicketId != null)
         {
             return Conflict("Alert is linked to a case and cannot be closed as false positive.");
         }
 
-        alert.Status = "FalsePositive";
+        if (alert.Status == "FalsePositive")
+        {
+            return Conflict("Alert is already closed as false positive.");
+        }
 
+        alert.Status = "FalsePositive";
+        alert.ClosedAt = DateTime.UtcNow;
+
+        await AuditAsync(alert, AuditActions.AlertFalsePositive);
         await _context.SaveChangesAsync();
 
         var result = await _context.Alerts
@@ -351,6 +499,7 @@ public class AlertController : ControllerBase
             .Select(ToDto)
             .FirstAsync();
 
+        result.CanModify = await _customerScope.CanModifyAsync(User, result.CustomerId);
         return Ok(result);
     }
 
@@ -368,14 +517,14 @@ public class AlertController : ControllerBase
             return NotFound();
         }
 
-        if (dto.AssignedUserId.HasValue)
+        if (!await _customerScope.CanModifyAsync(User, alert.CustomerId))
         {
-            var userExists = await _context.Users.AnyAsync(u => u.Id == dto.AssignedUserId.Value);
+            return Forbid();
+        }
 
-            if (!userExists)
-            {
-                return BadRequest("Assigned user does not exist.");
-            }
+        if (dto.AssignedUserId.HasValue && !await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, alert.CustomerId))
+        {
+            return BadRequest("Assign the alert to an active SOC employee with access to this customer.");
         }
 
         alert.AssignedUserId = dto.AssignedUserId;
@@ -386,6 +535,7 @@ public class AlertController : ControllerBase
             alert.Status = "In triage";
         }
 
+        await AuditAsync(alert, dto.AssignedUserId.HasValue ? AuditActions.AlertAssigned : AuditActions.AlertAssignmentRemoved);
         await _context.SaveChangesAsync();
 
         var result = await _context.Alerts
@@ -393,6 +543,7 @@ public class AlertController : ControllerBase
             .Select(ToDto)
             .FirstAsync();
 
+        result.CanModify = await _customerScope.CanModifyAsync(User, result.CustomerId);
         return Ok(result);
     }
 }

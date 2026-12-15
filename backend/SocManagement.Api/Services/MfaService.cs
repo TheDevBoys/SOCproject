@@ -11,7 +11,9 @@ public class MfaService : IMfaService
         return Base32Encoding.ToString(secret);
     }
 
-    public bool VerifyCode(string secret, string code)
+    public bool VerifyCode(string secret, string code) => VerifyCode(secret, code, out _);
+
+    public bool VerifyCode(string secret, string code, out long timeStep)
     {
         var secretBytes = Base32Encoding.ToBytes(secret);
 
@@ -19,7 +21,7 @@ public class MfaService : IMfaService
 
         return totp.VerifyTotp(
             code,
-            out _,
+            out timeStep,
             new VerificationWindow(
                 previous: 1,
                 future: 1

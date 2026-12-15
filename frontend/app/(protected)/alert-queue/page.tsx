@@ -1,13 +1,17 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useTopbarTitle } from '../../../src/components/layout/PageTopbar'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import SearchField from '../../../src/components/ui/SearchField'
 import DropDown from '../../../src/components/ui/DropDown'
 import styles from './page.module.css'
-import { getAlerts } from '../../../src/services/alerts'
+import { assignAlert, closeAlertAsFalsePositive, getAlerts, linkAlert, promoteAlert } from '../../../src/services/alerts'
+import { useAuth } from '../../../src/hooks/useAuth'
+import { usePermission } from '../../../src/hooks/usePermission'
 import { getCustomers } from '../../../src/services/customers'
 import type { Alert, AlertFilters, AlertSeverity, AlertStatus } from '../../../src/types/alert'
 import type { CustomerSummary } from '../../../src/types/customer'
@@ -15,87 +19,6 @@ import type { CustomerSummary } from '../../../src/types/customer'
 /* =========================
    Types
 ========================= */
-
-type Verdict = 'malicious' | 'internal' | 'suspicious'
-
-type Observable = {
-  type: string
-  value: string
-  verdict: Verdict
-  seenBefore: string
-}
-
-type AlertDetail = {
-  summary: { label: string; value: string; mono?: boolean }[]
-  observables: Observable[]
-  slaProfile: string
-  retention: string
-  relatedAlerts: { title: string; meta: string }[]
-  activity: { time: string; text: string }[]
-  rawPayload: object
-}
-
-/* =========================
-   Sample data (replace with API data later)
-========================= */
-
-const alertDetails: Record<string, AlertDetail> = {
-  'Ransomware behaviour: mass file encryption': {
-    summary: [
-      { label: 'Title', value: 'Ransomware behaviour: mass file encryption' },
-      { label: 'Time', value: '2026-10-06 09:41:12 (UTC+2)', mono: true },
-      { label: 'Severity', value: 'Critical (severity_id 5)' },
-      { label: 'Device', value: 'BA-WKS-0412 · 10.20.4.112', mono: true },
-      { label: 'User', value: 'b.devries@bankalpha.example', mono: true },
-      { label: 'Process', value: 'svchost_upd.exe (parent: winword.exe)', mono: true },
-      { label: 'Detection', value: 'More than 1,800 files renamed and encrypted in 90 seconds' },
-      { label: 'Source', value: 'EDR agent, product name from metadata.product.name' },
-    ],
-    observables: [
-      {
-        type: 'Hash (SHA-256)',
-        value: '9f2c4b7e1a03d5c8b6e24f90a7d1c3e5b8f2a4d6c0e91735ab4cd2e8f6e41a',
-        verdict: 'malicious',
-        seenBefore: '2 alerts, last 14 days',
-      },
-      { type: 'IP address', value: '10.20.4.112', verdict: 'internal', seenBefore: '5 alerts, last 30 days' },
-      { type: 'File name', value: 'svchost_upd.exe', verdict: 'suspicious', seenBefore: 'Not seen before' },
-    ],
-    slaProfile: 'Premium 24/7',
-    retention: '30 days after closing',
-    relatedAlerts: [
-      { title: 'Suspicious macro run in winword.exe', meta: 'Same device, 6 minutes earlier' },
-      { title: 'Unusual SMB connections from BA-WKS-0412', meta: 'Same device, 5 minutes later' },
-      { title: 'Phishing email with attachment received by b.devries', meta: 'Same user, 38 minutes earlier' },
-    ],
-    activity: [
-      { time: '10:02', text: 'M. Jansen picked up the alert (status: in triage).' },
-      { time: '09:41', text: 'Alert received through the API and linked to Bank Alpha.' },
-      { time: '09:41', text: 'SLA clock started: critical, 1 hour to contain.' },
-    ],
-    rawPayload: {
-      class_uid: 2004,
-      class_name: 'Detection Finding',
-      time: 1791272472000,
-      severity_id: 5,
-      status_id: 1,
-      finding_info: {
-        title: 'Ransomware behaviour: mass file encryption',
-      },
-      device: { hostname: 'BA-WKS-0412', ip: '10.20.4.112' },
-      observables: [
-        { name: 'device.ip', type: 'IP Address', type_id: 2, value: '10.20.4.112' },
-        { name: 'file.hashes[0].value', type: 'Hash', type_id: 8, value: '9f2c4b7e...e41a' },
-      ],
-    },
-  },
-}
-
-const verdictLabels: Record<Verdict, string> = {
-  malicious: 'Malicious',
-  internal: 'Internal',
-  suspicious: 'Suspicious',
-}
 
 const severityClass: Record<AlertSeverity, string> = {
   Critical: styles.critical,
@@ -120,13 +43,6 @@ const statusLabels: Record<AlertStatus, string> = {
   FalsePositive: 'False positive',
 }
 
-const slaHours: Record<AlertSeverity, number> = {
-  Critical: 1,
-  High: 4,
-  Medium: 8,
-  Low: 24,
-}
-
 const defaultFilters: AlertFilters = {
   customerId: 'all',
   severity: 'all',
@@ -148,19 +64,6 @@ const formatTime = (timestamp: string) =>
   toDate(timestamp).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
 
 const isOpen = (alert: Alert) => alert.status === 'New' || alert.status === 'In triage'
-
-const slaSecondsLeft = (alert: Alert, now: number) => {
-  const deadline = toDate(alert.timestamp).getTime() + slaHours[alert.severity] * 3600000
-  return Math.max(0, Math.floor((deadline - now) / 1000))
-}
-
-// 4342 -> "01:12:22"
-const formatSla = (seconds: number) => {
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const rest = seconds % 60
-  return [hours, minutes, rest].map(part => String(part).padStart(2, '0')).join(':')
-}
 
 // 192 -> "3 h 12 min ago"
 const formatAgo = (minutes: number) => {
@@ -188,7 +91,7 @@ export default function AlertQueuePage() {
   return (
     <main className={styles.main}>
       {openAlert ? (
-        <AlertDetailView alert={openAlert} now={now} onBack={() => setOpenAlert(null)} />
+        <AlertDetailView alert={openAlert} now={now} onBack={() => setOpenAlert(null)} onChanged={setOpenAlert} />
       ) : (
         <AlertListView filters={filters} setFilters={setFilters} now={now} onOpen={setOpenAlert} />
       )}
@@ -212,21 +115,56 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
   const [totalCount, setTotalCount] = useState(0)
   const [pageSize, setPageSize] = useState(50)
   const [customers, setCustomers] = useState<CustomerSummary[]>([])
+  const [customersError, setCustomersError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [lastUpdate, setLastUpdate] = useState('')
   const [selected, setSelected] = useState<number[]>([])
+  // Raising this number reloads the list, for example after a bulk action.
+  const [reloadKey, setReloadKey] = useState(0)
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkError, setBulkError] = useState('')
+  const { user } = useAuth()
+  const canTriage = usePermission('alert.triage')
+  const canReadCustomers = usePermission('customer.read')
 
   useEffect(() => {
+    if (!canReadCustomers) {
+      setCustomers([])
+      setCustomersError('')
+      return
+    }
+
+    let cancelled = false
+    setCustomersError('')
     getCustomers()
-      .then(setCustomers)
-      .catch(() => setCustomers([]))
-  }, [])
+      .then(data => {
+        if (!cancelled) {
+          setCustomers(data)
+          setCustomersError('')
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCustomers([])
+          setCustomersError('Could not load customers.')
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [canReadCustomers])
 
   useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError('')
+
     const timer = setTimeout(async () => {
       try {
         const result = await getAlerts({ ...filters, search: filters.search.trim() })
+        if (cancelled) return
         setAlerts(result.items)
         setTotalCount(result.totalCount)
         setPageSize(result.pageSize)
@@ -234,22 +172,50 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
         setSelected([])
         setError('')
       } catch {
+        if (cancelled) return
+        setAlerts([])
+        setTotalCount(0)
+        setSelected([])
         setError('Could not load alerts. Try again later.')
       } finally {
-        setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     }, 300)
 
-    return () => clearTimeout(timer)
-  }, [filters])
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [filters, reloadKey])
 
   const changeFilter = (key: Exclude<keyof AlertFilters, 'page'>, value: string) => {
     setFilters({ ...filters, [key]: value, page: 1 })
   }
 
-  const firstShown = totalCount === 0 ? 0 : (filters.page - 1) * pageSize + 1
-  const lastShown = (filters.page - 1) * pageSize + alerts.length
+  const firstShown = totalCount === 0 || alerts.length === 0 ? 0 : (filters.page - 1) * pageSize + 1
+  const lastShown = totalCount === 0 || alerts.length === 0 ? 0 : (filters.page - 1) * pageSize + alerts.length
   const hasNextPage = filters.page * pageSize < totalCount
+
+  // Runs one action for every selected alert, one after the other, then reloads the list.
+  // Alerts that fail (for example already linked) are counted and reported.
+  const runBulk = async (action: (id: number) => Promise<unknown>, confirmText?: string) => {
+    if (!canTriage || selected.some(id => !alerts.find(alert => alert.id === id)?.canModify)) return
+    if (confirmText && !window.confirm(confirmText)) return
+    setBulkBusy(true)
+    let failed = 0
+    for (const id of selected) {
+      try {
+        await action(id)
+      } catch {
+        failed++
+      }
+    }
+    setBulkBusy(false)
+    setBulkError(failed > 0 ? `${failed} of ${selected.length} alerts could not be changed.` : '')
+    setReloadKey(key => key + 1)
+  }
 
   const toggleSelected = (id: number) => {
     setSelected(current =>
@@ -263,13 +229,13 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
         <div>
           <h1>Alert queue</h1>
           <p>
-            {totalCount.toLocaleString('en-US')} {filters.status === 'open' ? 'open alerts' : 'alerts'}, sorted by
-            priority: severity and remaining SLA time set the order, not arrival time.
+            {totalCount.toLocaleString('en-US')} {filters.status === 'open' ? 'open alerts' : 'alerts'}. Sorted by
+            severity, score and arrival time.
           </p>
         </div>
         <span className={styles.live}>
           <span className={styles.liveDot} aria-hidden="true" />
-          {lastUpdate ? `Live, last update ${lastUpdate}` : 'Loading'}
+          {error ? 'Update failed' : loading || !lastUpdate ? 'Loading' : `Live, last update ${lastUpdate}`}
         </span>
       </div>
 
@@ -282,12 +248,21 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
           onChange={event => changeFilter('search', event.target.value)}
           containerClassName={styles.searchFilter}
         />
-        <DropDown id="alert-customer" label="Customer" value={filters.customerId} onChange={event => changeFilter('customerId', event.target.value)}>
-          <option value="all">All assigned ({customers.length})</option>
-          {customers.map(customer => (
-            <option key={customer.id} value={customer.id}>{customer.name}</option>
-          ))}
-        </DropDown>
+        {canReadCustomers && (
+          <DropDown
+            id="alert-customer"
+            label="Customer"
+            value={filters.customerId}
+            disabled={Boolean(customersError)}
+            error={customersError || undefined}
+            onChange={event => changeFilter('customerId', event.target.value)}
+          >
+            <option value="all">All assigned ({customers.length})</option>
+            {customers.map(customer => (
+              <option key={customer.id} value={customer.id}>{customer.name}</option>
+            ))}
+          </DropDown>
+        )}
         <DropDown id="alert-severity" label="Severity" value={filters.severity} onChange={event => changeFilter('severity', event.target.value)}>
           <option value="all">All</option>
           <option value="Critical">Critical</option>
@@ -311,21 +286,47 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
         </DropDown>
         <DropDown id="alert-sort" label="Sort" value={filters.sort} onChange={event => changeFilter('sort', event.target.value)}>
           <option value="priority">Priority</option>
-          <option value="sla">SLA remaining</option>
           <option value="received">Newest first</option>
         </DropDown>
       </section>
 
-      {selected.length > 0 && (
+      {!loading && !error && selected.length > 0 && (
         <section className={styles.bulkBar} aria-label="Bulk actions">
           <strong>{selected.length} selected</strong>
-          {/* TODO: connect these actions to the backend */}
-          <Button className={styles.smallButton}>Promote to case</Button>
-          <Button variant="secondary" className={styles.smallButton}>Assign to me</Button>
-          <Button variant="secondary" className={styles.smallButton}>Close as false positive</Button>
+          {canTriage ? (
+            <>
+              <Button
+                className={styles.smallButton}
+                loading={bulkBusy}
+                onClick={() => runBulk(id => promoteAlert(id), `Promote ${selected.length} alerts? Each alert becomes its own case.`)}
+              >
+                Promote to case
+              </Button>
+              <Button
+                variant="secondary"
+                className={styles.smallButton}
+                disabled={bulkBusy || !user}
+                onClick={() => user && runBulk(id => assignAlert(id, user.id))}
+              >
+                Assign to me
+              </Button>
+              <Button
+                variant="secondary"
+                className={styles.smallButton}
+                disabled={bulkBusy}
+                onClick={() => runBulk(id => closeAlertAsFalsePositive(id), `Close ${selected.length} alerts as false positive?`)}
+              >
+                Close as false positive
+              </Button>
+            </>
+          ) : (
+            <span className={styles.bulkNote}>You do not have permission to triage alerts.</span>
+          )}
           <span className={styles.bulkNote}>Every action is recorded per alert in the audit log.</span>
         </section>
       )}
+
+      {bulkError && <p role="alert" className={styles.footnote}>{bulkError}</p>}
 
       <section className={styles.tableCard} aria-label="Open alerts">
         <div className={styles.tableScroll} role="region" aria-label="Open alerts table" tabIndex={0}>
@@ -337,61 +338,65 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                 <th scope="col">Alert</th>
                 <th scope="col">Customer</th>
                 <th scope="col">Received</th>
-                <th scope="col">SLA remaining</th>
                 <th scope="col">Assigned</th>
                 <th scope="col">Status</th>
               </tr>
             </thead>
             <tbody>
-              {alerts.map(alert => (
-                <tr key={alert.id} className={selected.includes(alert.id) ? styles.selectedRow : undefined}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      className={styles.checkbox}
-                      checked={selected.includes(alert.id)}
-                      onChange={() => toggleSelected(alert.id)}
-                      aria-label={`Select ${alert.title}`}
-                    />
-                  </td>
-                  <td>
-                    <span className={styles.severityCell}>
-                      <span className={`${styles.pill} ${severityClass[alert.severity]}`}>{alert.severity}</span>
-                      <span className={styles.score}>{alert.score}</span>
-                    </span>
-                  </td>
-                  <td>
-                    <button type="button" className={styles.alertLink} onClick={() => onOpen(alert)}>
-                      {alert.title}
-                    </button>
-                    <span className={styles.subText}>{alertCode(alert.id)} · {alert.source} · {alert.sourceDetail}</span>
-                  </td>
-                  <td>{alert.customerName}</td>
-                  <td>
-                    {formatTime(alert.timestamp)}
-                    <span className={styles.subText}>{formatAgo(minutesAgo(alert.timestamp, now))}</span>
-                  </td>
-                  <td>
-                    {isOpen(alert) ? (
-                      <span className={[styles.slaPill, slaSecondsLeft(alert, now) < 3600 && styles.slaUrgent].filter(Boolean).join(' ')}>
-                        {formatSla(slaSecondsLeft(alert, now))}
-                      </span>
-                    ) : (
-                      <span className={styles.unassigned}>Done</span>
-                    )}
-                  </td>
-                  <td className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
-                  <td>
-                    <span className={`${styles.pill} ${statusClass[alert.status]}`}>{statusLabels[alert.status]}</span>
-                  </td>
-                </tr>
-              ))}
-              {(loading || error || alerts.length === 0) && (
+              {loading ? (
                 <tr>
-                  <td colSpan={8} className={styles.emptyRow}>
-                    {loading ? 'Loading alerts...' : error || 'No alerts match these filters.'}
+                  <td colSpan={7} className={styles.emptyRow}>
+                    Loading alerts...
                   </td>
                 </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={7} className={styles.emptyRow} role="alert">
+                    {error}
+                  </td>
+                </tr>
+              ) : alerts.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className={styles.emptyRow}>
+                    No alerts match these filters.
+                  </td>
+                </tr>
+              ) : (
+                alerts.map(alert => (
+                  <tr key={alert.id} className={selected.includes(alert.id) ? styles.selectedRow : undefined}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={selected.includes(alert.id)}
+                        disabled={!canTriage || !alert.canModify || bulkBusy}
+                        onChange={() => toggleSelected(alert.id)}
+                        aria-label={`Select ${alert.title}`}
+                      />
+                    </td>
+                    <td>
+                      <span className={styles.severityCell}>
+                        <span className={`${styles.pill} ${severityClass[alert.severity]}`}>{alert.severity}</span>
+                        <span className={styles.score}>{alert.score}</span>
+                      </span>
+                    </td>
+                    <td>
+                      <button type="button" className={styles.alertLink} onClick={() => onOpen(alert)}>
+                        {alert.title}
+                      </button>
+                      <span className={styles.subText}>{alertCode(alert.id)} · {alert.source} · {alert.sourceDetail}</span>
+                    </td>
+                    <td>{alert.customerName}</td>
+                    <td>
+                      {formatTime(alert.timestamp)}
+                      <span className={styles.subText}>{formatAgo(minutesAgo(alert.timestamp, now))}</span>
+                    </td>
+                    <td className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
+                    <td>
+                      <span className={`${styles.pill} ${statusClass[alert.status]}`}>{statusLabels[alert.status]}</span>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
@@ -404,7 +409,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
             <Button
               variant="secondary"
               className={styles.smallButton}
-              disabled={filters.page === 1}
+              disabled={loading || filters.page === 1}
               onClick={() => setFilters({ ...filters, page: filters.page - 1 })}
             >
               Previous
@@ -412,7 +417,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
             <Button
               variant="secondary"
               className={styles.smallButton}
-              disabled={!hasNextPage}
+              disabled={loading || !hasNextPage}
               onClick={() => setFilters({ ...filters, page: filters.page + 1 })}
             >
               Next
@@ -420,11 +425,6 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
           </div>
         </footer>
       </section>
-
-      <p className={styles.footnote}>
-        SLA times are examples (Critical 1 hour, High 4 hours, Medium 8 hours, Low 24 hours) and are set per customer
-        contract.
-      </p>
     </>
   )
 }
@@ -433,34 +433,113 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
    Screen 2: alert detail
 ========================= */
 
-function AlertDetailView({ alert, now, onBack }: { alert: Alert; now: number; onBack: () => void }) {
-  const [copied, setCopied] = useState(false)
-  const detail = alertDetails[alert.title]
-  const payloadText = detail ? JSON.stringify(detail.rawPayload, null, 2) : ''
+type AlertDetailViewProps = {
+  alert: Alert
+  now: number
+  onBack: () => void
+  // Called with the updated alert after an action, so the screen shows the new state.
+  onChanged: (alert: Alert) => void
+}
+
+function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps) {
+  const router = useRouter()
+  const { user } = useAuth()
+  const canTriage = usePermission('alert.triage') && alert.canModify
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [related, setRelated] = useState<Alert[]>([])
+  const [relatedLoading, setRelatedLoading] = useState(true)
+  const [relatedError, setRelatedError] = useState('')
+
+  // Other alerts of the same customer, newest first: helps to see if this is part of a bigger attack.
+  useEffect(() => {
+    let cancelled = false
+    setRelated([])
+    setRelatedLoading(true)
+    setRelatedError('')
+    getAlerts({
+      customerId: String(alert.customerId),
+      severity: 'all',
+      source: 'all',
+      status: 'all',
+      search: '',
+      sort: 'received',
+      page: 1,
+    })
+      .then(result => {
+        if (!cancelled) {
+          setRelated(result.items.filter(item => item.id !== alert.id).slice(0, 5))
+          setRelatedError('')
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRelated([])
+          setRelatedError('Could not load related alerts.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setRelatedLoading(false)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [alert.id, alert.customerId])
+
+  const open = isOpen(alert)
+  const assignedToMe = alert.assignedUserId !== null && alert.assignedUserId === user?.id
+
+  // Runs one action and shows the updated alert, or the error from the backend.
+  async function run(action: () => Promise<Alert>) {
+    setBusy(true)
+    setActionError(null)
+    try {
+      const updated = await action()
+      onChanged(updated)
+      return updated
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'The action failed.')
+      return null
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function promote() {
+    const updated = await run(() => promoteAlert(alert.id))
+    // The new case opens right away, so the analyst can start working on it.
+    if (updated?.ticketId) router.push(`/cases/${updated.ticketId}`)
+  }
+
+  function link() {
+    const answer = window.prompt('Link this alert to which case? Enter the case number, for example CASE-0012.')
+    if (answer === null) return
+    const ticketId = Number(answer.trim().replace(/^case-/i, ''))
+    if (!Number.isInteger(ticketId) || ticketId <= 0) {
+      setActionError('Enter a case number, for example CASE-0012.')
+      return
+    }
+    void run(() => linkAlert(alert.id, ticketId))
+  }
+
+  function closeAsFalsePositive() {
+    if (!window.confirm(`Close ${alertCode(alert.id)} as false positive?`)) return
+    void run(() => closeAlertAsFalsePositive(alert.id))
+  }
+
+  function toggleAssign() {
+    if (!user) return
+    void run(() => assignAlert(alert.id, assignedToMe ? null : user.id))
+  }
 
   const properties = [
     { label: 'Customer', value: alert.customerName },
     { label: 'Assigned', value: alert.assignedUserName ?? 'Unassigned' },
     { label: 'Received', value: `${formatTime(alert.timestamp)} (${formatAgo(minutesAgo(alert.timestamp, now))})` },
-    { label: 'Case', value: alert.ticketId ? `Case ${alert.ticketId}` : 'Not linked to a case' },
-    ...(detail
-      ? [
-          { label: 'SLA profile', value: detail.slaProfile },
-          { label: 'Retention', value: detail.retention },
-        ]
-      : []),
     { label: 'Priority', value: `${alert.score} of 100` },
   ]
-
-  const copyPayload = async () => {
-    try {
-      await navigator.clipboard.writeText(payloadText)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      // Clipboard can be blocked (e.g. non-HTTPS or denied permission); fail silently for now.
-    }
-  }
 
   return (
     <>
@@ -477,97 +556,38 @@ function AlertDetailView({ alert, now, onBack }: { alert: Alert; now: number; on
             <span className={styles.mono}>{alertCode(alert.id)}</span>
             <span>{alert.customerName} · source: {alert.source} · {alert.sourceDetail}</span>
           </div>
-          <div className={styles.sla}>
-            <span>SLA remaining</span>
-            <strong>{isOpen(alert) ? formatSla(slaSecondsLeft(alert, now)) : 'Done'}</strong>
-          </div>
         </div>
         <h1 id="alert-title">{alert.title}</h1>
-        {/* TODO: connect these actions to the backend */}
-        <div className={styles.actions}>
-          <Button>Promote to case</Button>
-          <Button variant="secondary">Link to existing case</Button>
-          <Button variant="secondary">Close as false positive</Button>
-          <Button variant="secondary">Assign</Button>
-        </div>
+        {/* Triage actions: only for open alerts and users with alert.triage. */}
+        {canTriage && open && (
+          <div className={styles.actions}>
+            <Button loading={busy} onClick={promote}>Promote to case</Button>
+            <Button variant="secondary" disabled={busy} onClick={link}>Link to existing case</Button>
+            <Button variant="secondary" disabled={busy} onClick={closeAsFalsePositive}>Close as false positive</Button>
+            <Button variant="secondary" disabled={busy} onClick={toggleAssign}>{assignedToMe ? 'Unassign' : 'Assign to me'}</Button>
+          </div>
+        )}
+        {actionError && <p role="alert" className={styles.emptyText}>{actionError}</p>}
+        {alert.ticketId && (
+          <p className={styles.emptyText}>
+            This alert is part of <Link href={`/cases/${alert.ticketId}`}>CASE-{String(alert.ticketId).padStart(4, '0')}</Link>.
+          </p>
+        )}
       </section>
 
       <div className={styles.columns}>
         {/* Left column */}
         <div className={styles.column}>
-          {detail ? (
-            <>
-              <Card title="Summary" titleId="summary-title" subtitle="per OCSF, class Detection Finding (2004)">
-                <dl className={styles.details}>
-                  {detail.summary.map(item => (
-                    <div key={item.label}>
-                      <dt>{item.label}</dt>
-                      <dd className={item.mono ? styles.mono : undefined}>{item.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </Card>
-
-              <Card
-                title="Observables"
-                titleId="observables-title"
-                subtitle={`${detail.observables.length} taken from the payload`}
-                badge={<Button variant="secondary" className={`${styles.smallButton} ${styles.headerButton}`}>Add observable</Button>}
-                flush
-              >
-                <div className={styles.tableScroll} role="region" aria-label="Observables table" tabIndex={0}>
-                  <table className={styles.table}>
-                    <thead>
-                      <tr>
-                        <th scope="col">Type</th>
-                        <th scope="col">Value</th>
-                        <th scope="col">Verdict</th>
-                        <th scope="col">Seen before</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {detail.observables.map(observable => (
-                        <tr key={observable.value}>
-                          <td>{observable.type}</td>
-                          <td className={`${styles.mono} ${styles.breakValue}`}>{observable.value}</td>
-                          <td>
-                            <span className={`${styles.pill} ${styles[observable.verdict]}`}>
-                              {verdictLabels[observable.verdict]}
-                            </span>
-                          </td>
-                          <td>{observable.seenBefore}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <p className={styles.cardNote}>
-                  Seen before only counts alerts inside this customer environment; data of other customers is never visible.
-                </p>
-              </Card>
-
-              <Card
-                title="Raw payload"
-                titleId="payload-title"
-                subtitle="OCSF, JSON"
-                badge={
-                  <Button variant="secondary" className={`${styles.smallButton} ${styles.headerButton}`} onClick={copyPayload}>
-                    {copied ? 'Copied' : 'Copy'}
-                  </Button>
-                }
-              >
-                <pre className={styles.payload}>
-                  <code>{payloadText}</code>
-                </pre>
-              </Card>
-            </>
-          ) : (
-            <Card title="Details" titleId="details-title">
-              <p className={styles.emptyText}>
-                The summary, observables and raw payload for {alertCode(alert.id)} are not in the database yet.
-              </p>
-            </Card>
-          )}
+          <Card title="Details" titleId="details-title">
+            <dl className={styles.details}>
+              <div><dt>Title</dt><dd>{alert.title}</dd></div>
+              <div><dt>Time</dt><dd className={styles.mono}>{toDate(alert.timestamp).toLocaleString('en-GB')}</dd></div>
+              <div><dt>Severity</dt><dd>{alert.severity}</dd></div>
+              <div><dt>Source</dt><dd>{alert.source}</dd></div>
+              <div><dt>Source detail</dt><dd className={styles.mono}>{alert.sourceDetail}</dd></div>
+              <div><dt>Status</dt><dd>{statusLabels[alert.status]}</dd></div>
+            </dl>
+          </Card>
         </div>
 
         {/* Right column */}
@@ -583,37 +603,31 @@ function AlertDetailView({ alert, now, onBack }: { alert: Alert; now: number; on
             </dl>
           </Card>
 
-          {detail && (
-            <>
-              <Card
-                title="Related alerts"
-                titleId="related-title"
-                badge={<span className={styles.count}>{detail.relatedAlerts.length}</span>}
-                flush
-              >
-                <ul className={styles.related}>
-                  {detail.relatedAlerts.map(item => (
-                    <li key={item.title}>
-                      {/* TODO: open the related alert once it exists in the data */}
-                      <a href="#">{item.title}</a>
-                      <span>{item.meta}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-
-              <Card title="Activity" titleId="activity-title">
-                <ol className={styles.activity}>
-                  {detail.activity.map((item, index) => (
-                    <li key={index}>
-                      <time className={styles.mono}>{item.time}</time>
-                      <p>{item.text}</p>
-                    </li>
-                  ))}
-                </ol>
-              </Card>
-            </>
-          )}
+          <Card
+            title="Other alerts of this customer"
+            titleId="related-title"
+            badge={!relatedLoading && !relatedError ? <span className={styles.count}>{related.length}</span> : undefined}
+            flush
+          >
+            {relatedLoading ? (
+              <p className={styles.emptyText}>Loading alerts…</p>
+            ) : relatedError ? (
+              <p role="alert" className={styles.emptyText}>{relatedError}</p>
+            ) : related.length === 0 ? (
+              <p className={styles.emptyText}>No other alerts for this customer.</p>
+            ) : (
+              <ul className={styles.related}>
+                {related.map(item => (
+                  <li key={item.id}>
+                    <button type="button" className={styles.relatedButton} onClick={() => onChanged(item)}>
+                      {item.title}
+                    </button>
+                    <span>{alertCode(item.id)} · {item.source} · {formatAgo(minutesAgo(item.timestamp, now))}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
         </div>
       </div>
     </>

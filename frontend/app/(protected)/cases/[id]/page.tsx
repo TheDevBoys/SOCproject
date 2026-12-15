@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTopbarTitle } from '../../../../src/components/layout/PageTopbar'
 import Button from '../../../../src/components/ui/Button'
 import Card from '../../../../src/components/ui/Card'
@@ -11,6 +11,19 @@ import { useAuth } from '../../../../src/hooks/useAuth'
 import { useNow } from '../../../../src/hooks/useNow'
 import { usePermission } from '../../../../src/hooks/usePermission'
 import { getAlertsForTicket } from '../../../../src/services/alerts'
+import {
+  createObservable,
+  createTask,
+  evidenceDownloadUrl,
+  getEvidence,
+  getMessages,
+  getObservables,
+  getTasks,
+  sendMessage,
+  updateTask,
+  uploadEvidence,
+  type NewObservable,
+} from '../../../../src/services/caseWork'
 import {
   assignTicket,
   escalateTicket,
@@ -23,6 +36,16 @@ import { activeTimer, formatRemaining, liveTimer, slaStatusLabels } from '../../
 import listStyles from '../page.module.css'
 import styles from './detail.module.css'
 import type { Alert } from '../../../../src/types/alert'
+import {
+  observableTypes,
+  observableVerdicts,
+  type CaseMessage,
+  type CaseTask,
+  type EvidenceFile,
+  type Observable,
+  type ObservableType,
+  type ObservableVerdict,
+} from '../../../../src/types/caseWork'
 import type { Severity, Ticket, TicketHistoryItem, TicketStatus } from '../../../../src/types/ticket'
 
 /* =========================
@@ -30,77 +53,6 @@ import type { Severity, Ticket, TicketHistoryItem, TicketStatus } from '../../..
 ========================= */
 
 type Tab = 'overview' | 'tasks' | 'observables' | 'alerts' | 'evidence' | 'timeline'
-
-type Verdict = 'Malicious' | 'Suspicious' | 'Affected'
-
-type CaseTask = {
-  id: number
-  title: string
-  owner: string
-  done: boolean
-  note: string
-}
-
-type Observable = {
-  type: string
-  value: string
-  verdict: Verdict
-  context: string
-}
-
-type EvidenceFile = {
-  name: string
-  size: string
-  uploadedBy: string
-  retentionDays: number
-}
-
-type ChatMessage = {
-  id: number
-  author: string
-  role: string
-  external: boolean
-  time: string
-  text: string
-}
-
-/* =========================
-   Sample data
-   Tasks, observables, evidence and chat have no backend yet.
-   Replace these with API calls once the endpoints exist.
-========================= */
-
-const tasks: CaseTask[] = [
-  { id: 1, title: 'Validate alert and confirm severity', owner: 'M. Jansen (T1)', done: true, note: '09:58' },
-  { id: 2, title: 'Check phishing domain and IP in threat intel', owner: 'M. Jansen (T1)', done: true, note: '10:03' },
-  { id: 3, title: 'End sessions and block account', owner: 'R. Visser (T2)', done: true, note: '10:09' },
-  { id: 4, title: 'Inform customer contact via case chat', owner: 'R. Visser (T2)', done: true, note: '10:11' },
-  { id: 5, title: 'Request sign-in logs (last 72 hours)', owner: 'R. Visser (T2)', done: true, note: '10:14' },
-  { id: 6, title: 'Check mailbox rules and forwarding settings', owner: 'R. Visser (T2)', done: false, note: 'deadline 10:45' },
-  { id: 7, title: 'Reset password and re-register MFA', owner: 'Waiting on customer', done: false, note: 'after approval' },
-  { id: 8, title: 'Find other recipients of the phishing email', owner: 'Unassigned', done: false, note: '' },
-  { id: 9, title: 'Final report and lessons learned', owner: 'Unassigned', done: false, note: '' },
-]
-
-const observables: Observable[] = [
-  { type: 'Domain', value: 'secure-login-bankalpha.example', verdict: 'Malicious', context: 'Phishing site, link in the email' },
-  { type: 'Email address', value: 'hr-update@bankalpha-portal.example', verdict: 'Malicious', context: 'Sender of the phishing email' },
-  { type: 'IP address', value: '203.0.113.58', verdict: 'Suspicious', context: 'Second sign-in, other country' },
-  { type: 'User', value: 't.mulder@bankalpha.example', verdict: 'Affected', context: 'Account blocked 10:09' },
-]
-
-const evidence: EvidenceFile[] = [
-  { name: 'signin-logs-72u.json', size: '2.1 MB', uploadedBy: 'R. Visser, 10:14', retentionDays: 90 },
-  { name: 'mailbox-audit-export.csv', size: '640 kB', uploadedBy: 'R. Visser, 10:18', retentionDays: 90 },
-  { name: 'phishing-mail.eml', size: '48 kB', uploadedBy: 'M. Jansen, 10:00', retentionDays: 90 },
-]
-
-const chat: ChatMessage[] = [
-  { id: 1, author: 'M. Jansen', role: 'Tier 1', external: false, time: '10:06', text: 'Escalated to Tier 2: link clicked, then a sign-in from two countries and a forwarding rule to an external address.' },
-  { id: 2, author: 'R. Visser', role: 'Tier 2', external: false, time: '10:09', text: 'Account blocked and sessions ended. I will inform the customer contact.' },
-  { id: 3, author: 'J. Peeters', role: 'Customer contact', external: true, time: '10:13', text: 'Received. The employee is available. We can reset the password once you approve.' },
-  { id: 4, author: 'R. Visser', role: 'Tier 2', external: false, time: '10:15', text: 'The sign-in logs also show SharePoint access. Checking for a possible data leak.' },
-]
 
 /* =========================
    Labels and colours
@@ -122,10 +74,11 @@ const statusBadges: Record<TicketStatus, string> = {
   Closed: listStyles.closed,
 }
 
-const verdictBadges: Record<Verdict, string> = {
+const verdictBadges: Record<ObservableVerdict, string> = {
   Malicious: listStyles.critical,
   Suspicious: listStyles.medium,
   Affected: listStyles.low,
+  Clean: listStyles.resolved,
 }
 
 // Shorter names in the "Change status" dropdown, so it stays narrow.
@@ -140,6 +93,7 @@ const statusOptionLabels: Record<TicketStatus, string> = {
 
 // The SLA timers change on the server, so reload the case every minute.
 const refreshMs = 60_000
+const maxWaitingReasonLength = 500
 
 /* =========================
    Helpers
@@ -158,9 +112,18 @@ function formatFullDateTime(value: string) {
   return new Date(parseApiDate(value)).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-// Small pill that shows a block still uses sample data.
-function SampleBadge() {
-  return <span className={styles.sampleBadge}>Sample data</span>
+// "T2" for a tier role, "Customer" for a customer user, otherwise the role key itself.
+function roleShort(roleKey: string | null) {
+  if (!roleKey) return ''
+  const tier = /^Tier([123])$/.exec(roleKey)
+  return tier ? `T${tier[1]}` : roleKey
+}
+
+// "2.1 MB", "640 kB" or "48 B".
+function formatSize(bytes: number) {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} kB`
+  return `${bytes} B`
 }
 
 /* =========================
@@ -172,62 +135,145 @@ export default function CaseDetailPage() {
   const params = useParams<{ id: string }>()
   const id = Number(params.id)
   const validId = Number.isInteger(id) && id > 0
+  const routeId = validId ? id : null
 
   const { user } = useAuth()
-  const canUpdate = usePermission('ticket.update')
-  const canAssign = usePermission('ticket.assign')
+  const hasUpdatePermission = usePermission('ticket.update')
+  const hasAssignPermission = usePermission('ticket.assign')
   const canReadAlerts = usePermission('alert.read')
+  // Customer users write messages the customer can see; they cannot write internal notes.
+  const isCustomer = user?.role === 'Customer'
   const now = useNow()
 
-  const [ticket, setTicket] = useState<Ticket | null>(null)
+  const [loadedTicket, setLoadedTicket] = useState<Ticket | null>(null)
+  const ticket = routeId !== null && loadedTicket?.id === routeId ? loadedTicket : null
+  const canUpdate = hasUpdatePermission && ticket?.canModify === true
+  const canAssign = hasAssignPermission && ticket?.canModify === true
   const [history, setHistory] = useState<TicketHistoryItem[]>([])
   const [alerts, setAlerts] = useState<Alert[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [tasks, setTasks] = useState<CaseTask[]>([])
+  const [observables, setObservables] = useState<Observable[]>([])
+  const [messages, setMessages] = useState<CaseMessage[]>([])
+  const [evidence, setEvidence] = useState<EvidenceFile[]>([])
+  const [loading, setLoading] = useState(validId)
+  const [displayedRouteId, setDisplayedRouteId] = useState<number | null>(routeId)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState<Tab>('overview')
+
+  const activeRouteIdRef = useRef<number | null>(routeId)
+  const requestSeqRef = useRef(0)
+  const actionSeqRef = useRef(0)
 
   // Shows "Cases / CASE-0004" in the top bar.
   useTopbarTitle(validId ? `Cases / ${caseReference(id)}` : null)
 
   // Loads the case, its history and its alerts at the same time.
-  const load = useCallback(async () => {
-    if (!validId) return
+  const load = useCallback(async (targetId: number) => {
+    if (activeRouteIdRef.current !== targetId) return
+    const seq = ++requestSeqRef.current
 
     try {
-      const [caseData, historyData, alertData] = await Promise.all([
-        getTicket(id),
-        getTicketHistory(id),
-        canReadAlerts ? getAlertsForTicket(id) : Promise.resolve([]),
+      // The case itself must load. The blocks below load separately:
+      // if one of them fails, the rest of the page still works.
+      const [caseData, historyData] = await Promise.all([getTicket(targetId), getTicketHistory(targetId)])
+      if (activeRouteIdRef.current !== targetId || requestSeqRef.current !== seq) return
+
+      const [alertResult, taskResult, observableResult, messageResult, evidenceResult] = await Promise.allSettled([
+        canReadAlerts ? getAlertsForTicket(targetId) : Promise.resolve([]),
+        getTasks(targetId),
+        getObservables(targetId),
+        getMessages(targetId),
+        getEvidence(targetId),
       ])
-      setTicket(caseData)
+      if (activeRouteIdRef.current !== targetId || requestSeqRef.current !== seq) return
+
+      setLoadedTicket(caseData)
       setHistory(historyData)
-      setAlerts(alertData)
-      setError(null)
+      if (alertResult.status === 'fulfilled') setAlerts(alertResult.value)
+      if (taskResult.status === 'fulfilled') setTasks(taskResult.value)
+      if (observableResult.status === 'fulfilled') setObservables(observableResult.value)
+      if (messageResult.status === 'fulfilled') setMessages(messageResult.value)
+      if (evidenceResult.status === 'fulfilled') setEvidence(evidenceResult.value)
+
+      const failed = [alertResult, taskResult, observableResult, messageResult, evidenceResult]
+        .find(result => result.status === 'rejected')
+      setLoadError(failed && failed.status === 'rejected'
+        ? `Part of this case could not be loaded: ${failed.reason instanceof Error ? failed.reason.message : 'unknown error'}`
+        : null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load this case.')
+      if (activeRouteIdRef.current !== targetId || requestSeqRef.current !== seq) return
+      setLoadError(err instanceof Error ? err.message : 'Could not load this case.')
     } finally {
-      setLoading(false)
+      if (activeRouteIdRef.current === targetId && requestSeqRef.current === seq) {
+        setLoading(false)
+      }
     }
-  }, [id, validId, canReadAlerts])
+  }, [canReadAlerts])
 
   useEffect(() => {
-    void load()
-    const timer = window.setInterval(() => void load(), refreshMs)
-    return () => window.clearInterval(timer)
-  }, [load])
+    activeRouteIdRef.current = routeId
+    requestSeqRef.current += 1
+    actionSeqRef.current += 1
+    setLoadedTicket(null)
+    setHistory([])
+    setAlerts([])
+    setTasks([])
+    setObservables([])
+    setMessages([])
+    setEvidence([])
+    setLoadError(null)
+    setActionError(null)
+    setBusy(false)
+    setLoading(routeId !== null)
+    setDisplayedRouteId(routeId)
+    return () => {
+      activeRouteIdRef.current = null
+      requestSeqRef.current += 1
+      actionSeqRef.current += 1
+    }
+  }, [routeId])
 
-  // Runs one action, then reloads so the status, SLA and history are fresh.
-  async function run(action: () => Promise<unknown>) {
+  useEffect(() => {
+    if (routeId === null) return
+    void load(routeId)
+    const timer = window.setInterval(() => void load(routeId), refreshMs)
+    return () => {
+      window.clearInterval(timer)
+      requestSeqRef.current += 1
+    }
+  }, [load, routeId])
+
+  // Runs one action, then reloads so the status, SLA, history and lists are fresh.
+  // Returns true when the action worked, so a form knows it can clear its fields.
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    const targetId = routeId
+    if (targetId === null) return false
+
+    const actionSeq = ++actionSeqRef.current
     setBusy(true)
-    setError(null)
+    setActionError(null)
+    let succeeded = false
     try {
-      await action()
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'The action failed.')
+      try {
+        await action()
+        succeeded = true
+      } catch (err) {
+        if (activeRouteIdRef.current === targetId && actionSeqRef.current === actionSeq) {
+          setActionError(err instanceof Error ? err.message : 'The action failed.')
+        }
+      }
+
+      if (activeRouteIdRef.current === targetId) {
+        await load(targetId)
+      }
+
+      return succeeded
     } finally {
-      setBusy(false)
+      if (activeRouteIdRef.current === targetId && actionSeqRef.current === actionSeq) {
+        setBusy(false)
+      }
     }
   }
 
@@ -258,15 +304,22 @@ export default function CaseDetailPage() {
 
     // The SLA requires a reason when a case waits on the customer.
     if (status === 'Waiting on customer') {
-      const answer = window.prompt(
+      const basePrompt =
         `What are you waiting for from the customer on ${caseReference(current.id)}? The resolution time pauses until the customer responds.`
-      )
-      if (answer === null) return
-      if (answer.trim() === '') {
-        setError('Enter a reason to set a case to Waiting on customer.')
-        return
+      let promptMessage = basePrompt
+      let draft = ''
+
+      while (true) {
+        const answer = window.prompt(promptMessage, draft)
+        if (answer === null) return
+        const trimmed = answer.trim()
+        if (trimmed.length >= 1 && trimmed.length <= maxWaitingReasonLength) {
+          reason = trimmed
+          break
+        }
+        draft = answer
+        promptMessage = `${basePrompt}\n\nEnter a reason of 1–500 characters.`
       }
-      reason = answer.trim()
     }
 
     if (status === 'Closed' && !window.confirm(`Close ${caseReference(current.id)}? A closed case cannot be reopened.`)) {
@@ -280,11 +333,11 @@ export default function CaseDetailPage() {
     return (
       <main className={listStyles.main}>
         <Link href="/cases" className={listStyles.caseLink}>← Back to cases</Link>
-        {validId && loading ? (
+        {validId && (loading || displayedRouteId !== routeId) ? (
           <p className={listStyles.muted}>Loading case…</p>
         ) : (
           <p role="alert" className={listStyles.error}>
-            {validId ? error ?? 'Could not load this case.' : 'This is not a valid case number.'}
+            {validId ? loadError ?? 'Could not load this case.' : 'This is not a valid case number.'}
           </p>
         )}
       </main>
@@ -295,7 +348,7 @@ export default function CaseDetailPage() {
   const canEscalate = canUpdate && ticket.tier < 3 && !isFinished(ticket)
   const canClose = canUpdate && ticket.nextStatuses.includes('Closed')
   const otherStatuses = ticket.nextStatuses.filter(status => status !== 'Closed')
-  const doneTasks = tasks.filter(task => task.done).length
+  const doneTasks = tasks.filter(task => task.isDone).length
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
@@ -308,6 +361,7 @@ export default function CaseDetailPage() {
 
   return (
     <main className={listStyles.main}>
+      {!ticket.canModify && <p>You have read-only access to this customer.</p>}
       {/* Header: badges, title, actions and the SLA countdown */}
       <section className={styles.header}>
         <div className={styles.headerMain}>
@@ -364,7 +418,8 @@ export default function CaseDetailPage() {
         <SlaCountdown ticket={ticket} now={now} />
       </section>
 
-      {error && <p role="alert" className={listStyles.error}>{error}</p>}
+      {actionError && <p role="alert" className={listStyles.error}>{actionError}</p>}
+      {loadError && <p role="alert" className={listStyles.error}>{loadError}</p>}
 
       <nav className={styles.tabs} aria-label="Case sections">
         {tabs.map(item => (
@@ -386,22 +441,74 @@ export default function CaseDetailPage() {
             <Card title="Summary" titleId="summary-heading">
               <p className={styles.text}>{ticket.description || 'No description.'}</p>
             </Card>
-            <TasksCard />
-            <ObservablesCard />
+            <TasksCard
+              tasks={tasks}
+              canEdit={canUpdate}
+              busy={busy}
+              now={now}
+              onToggle={task => run(() => updateTask(ticket.id, task.id, !task.isDone))}
+              onAdd={title => run(() => createTask(ticket.id, title))}
+            />
+            <ObservablesCard
+              observables={observables}
+              canEdit={canUpdate}
+              busy={busy}
+              onAdd={observable => run(() => createObservable(ticket.id, observable))}
+            />
             <AlertsCard alerts={alerts} canRead={canReadAlerts} now={now} />
           </div>
           <div className={styles.column}>
             <PropertiesCard ticket={ticket} now={now} />
-            <ChatCard />
-            <EvidenceCard />
+            <ChatCard
+              messages={messages}
+              isCustomer={isCustomer}
+              busy={busy}
+              now={now}
+              onSend={(text, internal) => run(() => sendMessage(ticket.id, text, internal))}
+            />
+            <EvidenceCard
+              files={evidence}
+              ticketId={ticket.id}
+              canDownload={ticket.canDownloadEvidence}
+              canEdit={canUpdate}
+              busy={busy}
+              now={now}
+              onUpload={(file, days) => run(() => uploadEvidence(ticket.id, file, days))}
+            />
           </div>
         </div>
       )}
 
-      {tab === 'tasks' && <TasksCard />}
-      {tab === 'observables' && <ObservablesCard />}
+      {tab === 'tasks' && (
+        <TasksCard
+          tasks={tasks}
+          canEdit={canUpdate}
+          busy={busy}
+          now={now}
+          onToggle={task => run(() => updateTask(ticket.id, task.id, !task.isDone))}
+          onAdd={title => run(() => createTask(ticket.id, title))}
+        />
+      )}
+      {tab === 'observables' && (
+        <ObservablesCard
+          observables={observables}
+          canEdit={canUpdate}
+          busy={busy}
+          onAdd={observable => run(() => createObservable(ticket.id, observable))}
+        />
+      )}
       {tab === 'alerts' && <AlertsCard alerts={alerts} canRead={canReadAlerts} now={now} />}
-      {tab === 'evidence' && <EvidenceCard />}
+      {tab === 'evidence' && (
+        <EvidenceCard
+          files={evidence}
+          ticketId={ticket.id}
+          canDownload={ticket.canDownloadEvidence}
+          canEdit={canUpdate}
+          busy={busy}
+          now={now}
+          onUpload={(file, days) => run(() => uploadEvidence(ticket.id, file, days))}
+        />
+      )}
       {tab === 'timeline' && <TimelineCard history={history} />}
     </main>
   )
@@ -426,7 +533,7 @@ function SlaCountdown({ ticket, now }: { ticket: Ticket; now: number }) {
     <div className={styles.sla}>
       <p className={styles.slaLabel}>SLA: {kind.toLowerCase()} time · {slaStatusLabels[live.status]}</p>
       {finished ? (
-        <p className={styles.slaTime}>Met</p>
+        <p className={[styles.slaTime, styles[live.status]].join(' ')}>{slaStatusLabels[live.status]}</p>
       ) : (
         <p className={[styles.slaTime, styles[live.status]].join(' ')}>
           {formatRemaining(live.remainingMinutes, live.ticking)}
@@ -465,62 +572,175 @@ function PropertiesCard({ ticket, now }: { ticket: Ticket; now: number }) {
   )
 }
 
-function TasksCard() {
-  const done = tasks.filter(task => task.done).length
+type TasksCardProps = {
+  tasks: CaseTask[]
+  canEdit: boolean
+  busy: boolean
+  now: number
+  onToggle: (task: CaseTask) => Promise<boolean>
+  onAdd: (title: string) => Promise<boolean>
+}
+
+// The checklist of the case. Ticking a task off is saved right away and shows up in the timeline.
+function TasksCard({ tasks, canEdit, busy, now, onToggle, onAdd }: TasksCardProps) {
+  const [title, setTitle] = useState('')
+  const done = tasks.filter(task => task.isDone).length
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (title.trim() === '') return
+    // Only clear the field when saving worked, so nothing typed gets lost.
+    if (await onAdd(title.trim())) setTitle('')
+  }
+
+  // Time it was done, the deadline, or nothing.
+  function note(task: CaseTask) {
+    if (task.isDone && task.completedAt) return formatShortDateTime(task.completedAt, now)
+    if (task.dueAt) return `deadline ${formatShortDateTime(task.dueAt, now)}`
+    return ''
+  }
 
   return (
     <Card
       title="Tasks"
       titleId="tasks-heading"
-      subtitle="playbook: Account compromise, first response"
-      badge={<><SampleBadge /><span className={styles.count}>{done} of {tasks.length}</span></>}
+      subtitle="checklist of this case"
+      badge={<span className={styles.count}>{done} of {tasks.length}</span>}
       flush
     >
       <div className={styles.progress}>
-        <div style={{ width: `${(done / tasks.length) * 100}%` }} />
+        <div style={{ width: `${tasks.length === 0 ? 0 : (done / tasks.length) * 100}%` }} />
       </div>
-      <ul className={styles.taskList}>
-        {tasks.map(task => (
-          <li key={task.id} className={task.done ? styles.taskDone : undefined}>
-            <input type="checkbox" checked={task.done} readOnly aria-label={task.title} />
-            <span>{task.title}</span>
-            <span>{task.owner}</span>
-            <span className={listStyles.mono}>{task.note}</span>
-          </li>
-        ))}
-      </ul>
-      <div className={styles.cardFooter}>
-        <Button type="button" variant="secondary" disabled>Add task</Button>
-      </div>
+      {tasks.length === 0 ? (
+        <p className={listStyles.empty}>No tasks yet.</p>
+      ) : (
+        <ul className={styles.taskList}>
+          {tasks.map(task => (
+            <li key={task.id} className={task.isDone ? styles.taskDone : undefined}>
+              <input
+                type="checkbox"
+                checked={task.isDone}
+                disabled={!canEdit || busy}
+                onChange={() => void onToggle(task)}
+                aria-label={task.isDone ? `Reopen task: ${task.title}` : `Complete task: ${task.title}`}
+              />
+              <span>{task.title}</span>
+              <span>
+                {task.assignedUserName
+                  ? `${task.assignedUserName}${task.assignedUserRole ? ` (${roleShort(task.assignedUserRole)})` : ''}`
+                  : 'Unassigned'}
+              </span>
+              <span className={listStyles.mono}>{note(task)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canEdit && (
+        <form className={styles.inlineForm} onSubmit={submit}>
+          <input
+            className={styles.input}
+            placeholder="New task"
+            aria-label="New task"
+            maxLength={200}
+            value={title}
+            onChange={event => setTitle(event.target.value)}
+          />
+          <Button type="submit" variant="secondary" loading={busy} disabled={title.trim() === ''}>Add task</Button>
+        </form>
+      )}
     </Card>
   )
 }
 
-function ObservablesCard() {
+type ObservablesCardProps = {
+  observables: Observable[]
+  canEdit: boolean
+  busy: boolean
+  onAdd: (observable: NewObservable) => Promise<boolean>
+}
+
+const emptyObservable: NewObservable = { type: 'IP address', value: '', verdict: 'Suspicious', context: '' }
+
+// Traces that belong to the case: IP addresses, domains, users, hosts.
+function ObservablesCard({ observables, canEdit, busy, onAdd }: ObservablesCardProps) {
+  const [form, setForm] = useState<NewObservable>(emptyObservable)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (form.value.trim() === '') return
+    if (await onAdd({ ...form, value: form.value.trim(), context: form.context.trim() })) setForm(emptyObservable)
+  }
+
   return (
-    <Card title="Observables" titleId="observables-heading" badge={<SampleBadge />} flush>
-      <div className={styles.tableScroll}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">Type</th>
-              <th scope="col">Value</th>
-              <th scope="col">Verdict</th>
-              <th scope="col">In this case</th>
-            </tr>
-          </thead>
-          <tbody>
-            {observables.map(item => (
-              <tr key={item.value}>
-                <td>{item.type}</td>
-                <td className={listStyles.mono}>{item.value}</td>
-                <td><span className={[listStyles.pill, verdictBadges[item.verdict]].join(' ')}>{item.verdict}</span></td>
-                <td>{item.context}</td>
+    <Card
+      title="Observables"
+      titleId="observables-heading"
+      badge={<span className={styles.count}>{observables.length}</span>}
+      flush
+    >
+      {observables.length === 0 ? (
+        <p className={listStyles.empty}>No observables yet.</p>
+      ) : (
+        <div className={styles.tableScroll}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th scope="col">Type</th>
+                <th scope="col">Value</th>
+                <th scope="col">Verdict</th>
+                <th scope="col">In this case</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {observables.map(item => (
+                <tr key={item.id}>
+                  <td>{item.type}</td>
+                  <td className={listStyles.mono}>{item.value}</td>
+                  <td><span className={[listStyles.pill, verdictBadges[item.verdict]].join(' ')}>{item.verdict}</span></td>
+                  <td>{item.context}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {canEdit && (
+        <form className={styles.observableForm} onSubmit={submit}>
+          <select
+            className={styles.input}
+            aria-label="Observable type"
+            value={form.type}
+            onChange={event => setForm({ ...form, type: event.target.value as ObservableType })}
+          >
+            {observableTypes.map(type => <option key={type} value={type}>{type}</option>)}
+          </select>
+          <input
+            className={styles.input}
+            placeholder="Value, for example 203.0.113.58"
+            aria-label="Observable value"
+            maxLength={500}
+            value={form.value}
+            onChange={event => setForm({ ...form, value: event.target.value })}
+          />
+          <select
+            className={styles.input}
+            aria-label="Verdict"
+            value={form.verdict}
+            onChange={event => setForm({ ...form, verdict: event.target.value as ObservableVerdict })}
+          >
+            {observableVerdicts.map(verdict => <option key={verdict} value={verdict}>{verdict}</option>)}
+          </select>
+          <input
+            className={styles.input}
+            placeholder="What it means in this case"
+            aria-label="Context"
+            maxLength={300}
+            value={form.context}
+            onChange={event => setForm({ ...form, context: event.target.value })}
+          />
+          <Button type="submit" variant="secondary" loading={busy} disabled={form.value.trim() === ''}>Add</Button>
+        </form>
+      )}
     </Card>
   )
 }
@@ -551,51 +771,159 @@ function AlertsCard({ alerts, canRead, now }: { alerts: Alert[]; canRead: boolea
   )
 }
 
-function ChatCard() {
+type ChatCardProps = {
+  messages: CaseMessage[]
+  isCustomer: boolean
+  busy: boolean
+  now: number
+  onSend: (text: string, isInternal: boolean) => Promise<boolean>
+}
+
+// Messages between the SOC team and the customer, in place of email and phone.
+function ChatCard({ messages, isCustomer, busy, now, onSend }: ChatCardProps) {
+  const [text, setText] = useState('')
+  const [isInternal, setIsInternal] = useState(true)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (text.trim() === '') return
+    // A customer always writes a message the SOC and the customer can see.
+    if (await onSend(text.trim(), isCustomer ? false : isInternal)) setText('')
+  }
+
   return (
-    <Card title="Case chat" titleId="chat-heading" subtitle="replaces email and phone" badge={<SampleBadge />} flush>
-      <ul className={styles.chat}>
-        {chat.map(message => (
-          <li key={message.id}>
-            <p>
-              <strong>{message.author}</strong>{' '}
-              <span className={message.external ? styles.external : styles.internal}>
-                {message.role} · {message.external ? 'external' : 'internal'}
-              </span>{' '}
-              <span className={listStyles.muted}>{message.time}</span>
-            </p>
-            <p>{message.text}</p>
-          </li>
-        ))}
-      </ul>
-      <div className={styles.chatForm}>
-        <textarea placeholder="Message to the team or the customer" disabled />
-        <div className={styles.chatOptions}>
-          <label><input type="radio" name="visibility" defaultChecked disabled /> Internal only</label>
-          <label><input type="radio" name="visibility" disabled /> Visible to customer</label>
-        </div>
-        <Button type="button" disabled>Send</Button>
-      </div>
+    <Card title="Case chat" titleId="chat-heading" subtitle="replaces email and phone" flush>
+      {messages.length === 0 ? (
+        <p className={listStyles.empty}>No messages yet.</p>
+      ) : (
+        <ul className={styles.chat}>
+          {messages.map(message => {
+            const fromCustomer = message.userRole === 'Customer'
+            return (
+              <li key={message.id}>
+                <p>
+                  <strong>{message.userName}</strong>{' '}
+                  <span className={fromCustomer || !message.isInternal ? styles.external : styles.internal}>
+                    {fromCustomer ? 'Customer contact' : roleShort(message.userRole)} · {message.isInternal ? 'internal' : 'visible to customer'}
+                  </span>{' '}
+                  <span className={listStyles.muted}>{formatShortDateTime(message.createdAt, now)}</span>
+                </p>
+                <p className={styles.messageText}>{message.message}</p>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <form className={styles.chatForm} onSubmit={submit}>
+        <textarea
+          placeholder={isCustomer ? 'Message to the SOC team' : 'Message to the team or the customer'}
+          aria-label="Message"
+          maxLength={2000}
+          value={text}
+          onChange={event => setText(event.target.value)}
+        />
+        {!isCustomer && (
+          <div className={styles.chatOptions}>
+            <label>
+              <input type="radio" name="visibility" checked={isInternal} onChange={() => setIsInternal(true)} /> Internal only
+            </label>
+            <label>
+              <input type="radio" name="visibility" checked={!isInternal} onChange={() => setIsInternal(false)} /> Visible to customer
+            </label>
+          </div>
+        )}
+        <Button type="submit" loading={busy} disabled={text.trim() === ''}>Send</Button>
+      </form>
     </Card>
   )
 }
 
-function EvidenceCard() {
+type EvidenceCardProps = {
+  files: EvidenceFile[]
+  ticketId: number
+  canDownload: boolean
+  canEdit: boolean
+  busy: boolean
+  now: number
+  onUpload: (file: File, retentionDays: 30 | 90) => Promise<boolean>
+}
+
+const maxUploadBytes = 10 * 1024 * 1024
+
+// Files that support the investigation. Every download is written to the audit log.
+function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUpload }: EvidenceCardProps) {
+  const [file, setFile] = useState<File | null>(null)
+  const [retentionDays, setRetentionDays] = useState<30 | 90>(90)
+  const [fileError, setFileError] = useState<string | null>(null)
+  // A new key empties the file input after a successful upload.
+  const [inputKey, setInputKey] = useState(0)
+
+  function choose(chosen: File | null) {
+    if (chosen && chosen.size === 0) {
+      setFileError('The file is empty. Choose a non-empty file.')
+    } else if (chosen && chosen.size > maxUploadBytes) {
+      setFileError('The file is larger than 10 MB.')
+    } else {
+      setFileError(null)
+    }
+    setFile(chosen)
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!file || fileError) return
+    if (await onUpload(file, retentionDays)) {
+      setFile(null)
+      setInputKey(key => key + 1)
+    }
+  }
+
   return (
-    <Card title="Evidence" titleId="evidence-heading" badge={<SampleBadge />} flush>
-      <ul className={styles.evidence}>
-        {evidence.map(file => (
-          <li key={file.name}>
-            <div>
-              <p className={styles.fileName}>{file.name}</p>
-              <p className={listStyles.muted}>{file.size} · by {file.uploadedBy}</p>
-            </div>
-            <span className={styles.retention}>{file.retentionDays} days</span>
-          </li>
-        ))}
-      </ul>
+    <Card title="Evidence" titleId="evidence-heading" badge={<span className={styles.count}>{files.length}</span>} flush>
+      {files.length === 0 ? (
+        <p className={listStyles.empty}>No files yet.</p>
+      ) : (
+        <ul className={styles.evidence}>
+          {files.map(item => (
+            <li key={item.id}>
+              <div>
+                {/* A normal link: the browser downloads the file with the session cookie. */}
+                {canDownload ? (
+                  <a className={styles.fileName} href={evidenceDownloadUrl(ticketId, item.id)} download={item.fileName}>
+                    {item.fileName}
+                  </a>
+                ) : <span className={styles.fileName}>{item.fileName}</span>}
+                <p className={listStyles.muted}>
+                  {formatSize(item.sizeBytes)} · by {item.uploadedByName}, {formatShortDateTime(item.uploadedAt, now)}
+                </p>
+              </div>
+              <span className={styles.retention}>{item.retentionDays} days</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className={styles.cardFooter}>
-        <Button type="button" variant="secondary" disabled>Upload file</Button>
+        {canEdit && (
+          <form className={styles.uploadForm} onSubmit={submit}>
+            <input
+              key={inputKey}
+              type="file"
+              aria-label="Evidence file"
+              onChange={event => choose(event.target.files?.[0] ?? null)}
+            />
+            <select
+              className={styles.input}
+              aria-label="Retention"
+              value={retentionDays}
+              onChange={event => setRetentionDays(Number(event.target.value) === 30 ? 30 : 90)}
+            >
+              <option value={30}>Keep 30 days</option>
+              <option value={90}>Keep 90 days</option>
+            </select>
+            <Button type="submit" variant="secondary" loading={busy} disabled={!file || fileError !== null}>Upload file</Button>
+          </form>
+        )}
+        {fileError && <p role="alert" className={listStyles.error}>{fileError}</p>}
         <p className={listStyles.muted}>Downloads are logged. The retention label decides when a file is removed automatically.</p>
       </div>
     </Card>

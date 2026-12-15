@@ -21,20 +21,8 @@ export async function getAlerts(filters: AlertFilters): Promise<AlertPage> {
   return response.json()
 }
 
-async function changeAlert(path: string, method: 'POST' | 'PATCH', body?: object): Promise<Alert> {
-  const response = await fetch(`/api/alerts/${path}`, {
-    method,
-    credentials: 'include',
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  })
-
-  if (!response.ok) {
-    const message = response.status === 409 ? await response.text() : ''
-    throw new Error(message || `Could not update alert (${response.status}).`)
-  }
-
-  return response.json()
+function changeAlert(path: string, method: 'POST' | 'PATCH', body?: object): Promise<Alert> {
+  return apiFetch<Alert>(`/alerts/${path}`, { method, body })
 }
 
 export function assignAlert(id: number, assignedUserId: string | null) {

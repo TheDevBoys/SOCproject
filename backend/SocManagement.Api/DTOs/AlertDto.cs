@@ -5,6 +5,8 @@ namespace SocManagement.Api.DTOs;
 // Wat de server teruggeeft over een alert.
 public class AlertDto
 {
+    public bool CanModify { get; set; }
+
     public int Id { get; set; }
     public string Title { get; set; } = string.Empty;
 
@@ -13,6 +15,7 @@ public class AlertDto
     public Severity Severity { get; set; }
     public string Status { get; set; } = string.Empty;
     public DateTime Timestamp { get; set; }
+    public string? Description { get; set; }
 
     public int CustomerId { get; set; }
     public string CustomerName { get; set; } = string.Empty;

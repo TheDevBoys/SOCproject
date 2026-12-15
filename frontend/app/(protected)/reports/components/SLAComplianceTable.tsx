@@ -19,8 +19,7 @@ export default function SLAComplianceTable({ sla }: { sla: SlaStatistics }) {
         <div className={styles.unavailable}>
           <strong>SLA statistics are not available yet.</strong>
           <p>
-            {sla.unavailableReason ?? 'SLA statistics cannot be calculated with the current data.'} SLA compliance,
-            average first response time, average resolution time and breached SLAs will appear here once SLA tracking is integrated.
+            {sla.unavailableReason ?? 'SLA statistics cannot be calculated with the current data.'}
           </p>
         </div>
       ) : customers.length === 0 ? (
@@ -32,7 +31,9 @@ export default function SLAComplianceTable({ sla }: { sla: SlaStatistics }) {
               <tr>
                 <th>Customer</th>
                 <th>Cases</th>
+                <th>Completed</th>
                 <th>Within SLA</th>
+                <th>Breached</th>
                 <th>Compliance</th>
                 <th>Avg. resolution time</th>
               </tr>
@@ -43,7 +44,9 @@ export default function SLAComplianceTable({ sla }: { sla: SlaStatistics }) {
                 <tr key={customer.customerId}>
                   <td className={styles.customerName}>{customer.customerName}</td>
                   <td>{formatNumber(customer.cases)}</td>
+                  <td>{formatNumber(customer.measured)}</td>
                   <td>{formatNumber(customer.metWithinTarget)}</td>
+                  <td>{formatNumber(customer.breached)}</td>
                   <td>
                     <div className={styles.compliance}>
                       <div className={styles.progress}>
@@ -67,7 +70,8 @@ export default function SLAComplianceTable({ sla }: { sla: SlaStatistics }) {
       )}
 
       <p className={styles.footer}>
-        Only customers you have access to. An account manager never sees figures of other customers.
+        Cases created in this period. Compliance counts only cases whose response and resolution timers have both finished,
+        or that breached a target. Only customers you have access to.
       </p>
     </Card>
   )
