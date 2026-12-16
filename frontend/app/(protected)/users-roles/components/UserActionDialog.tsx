@@ -70,8 +70,8 @@ export default function UserActionDialog({ user, action, onCancel, onSaved }: {
             </label>
           </>
         )}
-        {error && <p role="alert" className={styles.inviteError}>{error}</p>}
         <div className={styles.inviteActions}>
+          {error && <p role="alert" className={styles.inviteError}>{error}</p>}
           <Button variant="secondary" autoFocus={removing || changingStatus} disabled={busy} onClick={onCancel}>Cancel</Button>
           <Button type="submit" loading={busy} className={removing ? styles.dangerButton : changingStatus && deactivating ? styles.warningButton : undefined}>
             {removing ? 'Delete user'

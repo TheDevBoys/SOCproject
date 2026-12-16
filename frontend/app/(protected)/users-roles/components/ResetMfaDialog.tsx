@@ -90,8 +90,8 @@ export default function ResetMfaDialog({ user, onClose }: { user: User; onClose:
         {confirming && (
           <p role="alert"><strong>Are you sure?</strong> This cannot be undone.</p>
         )}
-        {error && <p role="alert" className={styles.inviteError}>{error}</p>}
         <div className={styles.inviteActions}>
+          {error && <p role="alert" className={styles.inviteError}>{error}</p>}
           <Button variant="secondary" disabled={busy} onClick={confirming ? () => setConfirming(false) : onClose}>
             {confirming ? 'Back' : 'Cancel'}
           </Button>

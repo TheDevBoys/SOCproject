@@ -120,8 +120,8 @@ export default function RoleEditor({ mode, initial, catalog, customers = [], tar
             {removed.length > 0 && <p>Loses {removed.map(permission => permission.name).join(', ')}</p>}
           </div>
         )}
-        {error && <p className={styles.inviteError} role="alert">{error}</p>}
         <div className={styles.inviteActions}>
+          {error && <p className={styles.inviteError} role="alert">{error}</p>}
           <Button variant="secondary" disabled={saving} onClick={onCancel}>Cancel</Button>
           <Button type="submit" loading={saving}>{saving ? 'Saving…' : 'Save changes'}</Button>
         </div>
