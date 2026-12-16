@@ -38,6 +38,10 @@ jobs:
       # Draait ook als een unittest faalt, zodat je alle fouten in één keer ziet.
       - name: Integratietests
         if: ${{ !cancelled() }}
+        env:
+          # Ryuk ruimt testcontainers op, maar komt van Docker Hub en die weigert soms downloads (429).
+          # Hier is hij niet nodig: GitHub gooit de hele machine na afloop weg.
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
         run: dotnet test backend/SocManagement.Api.IntegrationTests
 
   frontend:
