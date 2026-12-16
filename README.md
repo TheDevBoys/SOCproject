@@ -25,3 +25,16 @@ De frontend laadt wijzigingen automatisch. Herstart de backend na wijzigingen aa
 Met Ctrl+C stop je de gestarte servers.
 
 Vanuit de map `frontend` kun je ook rechtstreeks `npm ci` en `npm run dev` uitvoeren.
+
+## Tests
+
+Draai de tests vanuit de hoofdmap:
+
+```sh
+dotnet test backend/SocManagement.Api.UnitTests
+dotnet test backend/SocManagement.Api.IntegrationTests
+npm --prefix frontend test
+```
+
+Voor de integratietests moet Docker draaien: ze starten zelf een tijdelijke SQL Server.
+Bij elke pull request naar `staging` of `main` draaien alle tests automatisch in GitHub Actions.
