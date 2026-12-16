@@ -229,7 +229,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
         <SearchField
           id="alert-search"
           label="Search"
-          placeholder="IP, hash, domain or title"
+          placeholder="Title, host or ALR number"
           value={filters.search}
           onChange={event => changeFilter('search', event.target.value)}
           containerClassName={styles.searchFilter}
