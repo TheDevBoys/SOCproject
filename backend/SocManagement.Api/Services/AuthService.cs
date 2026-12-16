@@ -385,14 +385,17 @@ public class AuthService : IAuthService
 
     private async Task RegisterFailedAttemptAsync(User user, string action, string reason)
     {
-        var lockedUntil = DateTime.UtcNow.Add(LockoutDuration);
+        var now = DateTime.UtcNow;
+        var lockedUntil = now.Add(LockoutDuration);
 
         await _context.Users
             .Where(u => u.Id == user.Id)
             .ExecuteUpdateAsync(set => set
-                .SetProperty(u => u.FailedLoginAttempts, u => u.FailedLoginAttempts + 1)
+                .SetProperty(u => u.FailedLoginAttempts,
+                    u => u.LockedUntil != null && u.LockedUntil <= now ? 1 : u.FailedLoginAttempts + 1)
                 .SetProperty(u => u.LockedUntil,
-                    u => u.FailedLoginAttempts + 1 >= MaxFailedAttempts ? lockedUntil : u.LockedUntil));
+                    u => u.LockedUntil != null && u.LockedUntil <= now ? null
+                        : u.FailedLoginAttempts + 1 >= MaxFailedAttempts ? lockedUntil : u.LockedUntil));
 
         var failedAttempts = await _context.Users.AsNoTracking()
             .Where(u => u.Id == user.Id)

@@ -225,6 +225,9 @@ public static class DevDataSeeder
         ("r.visser@soc.example", "Care Beta", AccessLevel.FullAccess, null),
         ("r.visser@soc.example", "Municipality Gamma", AccessLevel.FullAccess, null),
         ("r.visser@soc.example", "Logistics Delta", AccessLevel.FullAccess, null),
+        // Kritieke cases horen bij tier 3, dus die heeft ook toegang tot deze klanten nodig.
+        ("l.smit@soc.example", "Bank Alpha", AccessLevel.FullAccess, null),
+        ("l.smit@soc.example", "Energy Zeta", AccessLevel.FullAccess, null),
         ("l.smit@soc.example", "Care Beta", AccessLevel.FullAccess, null),
         ("l.smit@soc.example", "Insurer Theta", AccessLevel.FullAccess, null),
         ("d.dejong@soc.example", "Logistics Delta", AccessLevel.ReadOnly, null),
@@ -394,6 +397,8 @@ public static class DevDataSeeder
     // geëscaleerd, wachten, opgelost) met dezelfde regels als de API (SlaTimers).
     // CreatedMinutesAgo  = hoe lang geleden het ticket is aangemaakt.
     // LastStepMinutesAgo = moment van de laatste stap: escalatie, wachten op de klant of oplossen.
+    // Tier volgt TicketTiers.ForPriority: Critical op tier 3, High op minimaal tier 2. Een escalatie
+    // begint ook daar, dus een High case gaat van tier 2 naar 3. De eigenaar heeft toegang tot de klant.
     private record MockCase(string Title, Severity Severity, string Customer, string Status,
         string? OwnerEmail, int Tier, int CreatedMinutesAgo, int AlertCount, int LastStepMinutesAgo,
         string? EscalatedByEmail = null, string? WaitingReason = null);
@@ -401,17 +406,19 @@ public static class DevDataSeeder
     private static readonly MockCase[] MockCases =
     [
         // Open: de afhandeltimer loopt (Critical: 4 uur op de 24/7-klok).
-        new("Account compromise after phishing email", Severity.Critical, "Bank Alpha", TicketStatuses.Open, "r.visser@soc.example", 2, 200, 3, 6),
-        // Geëscaleerd en nog niet opgepakt: staat in de wachtrij van tier 2.
-        new("Unusual data export to external IP", Severity.Critical, "Energy Zeta", TicketStatuses.Open, null, 2, 150, 5, 10, "s.bakker@soc.example"),
+        new("Account compromise after phishing email", Severity.Critical, "Bank Alpha", TicketStatuses.Open, "l.smit@soc.example", 3, 200, 3, 6),
+        // Nog geen eigenaar: ligt in de wachtrij van tier 3.
+        new("Unusual data export to external IP", Severity.Critical, "Energy Zeta", TicketStatuses.Open, null, 3, 150, 5, 10),
         // New: de reactietimer loopt (High: 30 minuten).
-        new("Suspicious sign-ins on admin portal", Severity.High, "Municipality Gamma", TicketStatuses.New, null, 1, 12, 2, 12),
-        new("Malware detected on file server", Severity.High, "Bank Alpha", TicketStatuses.New, null, 1, 26, 1, 26),
-        new("Backups being deleted on file server", Severity.High, "Care Beta", TicketStatuses.Open, null, 2, 300, 2, 7, "m.jansen@soc.example"),
+        new("Suspicious sign-ins on admin portal", Severity.High, "Municipality Gamma", TicketStatuses.New, null, 2, 12, 2, 12),
+        new("Malware detected on file server", Severity.High, "Bank Alpha", TicketStatuses.New, null, 2, 26, 1, 26),
+        // Geëscaleerd en nog niet opgepakt: één naar de wachtrij van tier 3 en één naar die van tier 2.
+        new("Backups being deleted on file server", Severity.High, "Care Beta", TicketStatuses.Open, null, 3, 300, 2, 7, "r.visser@soc.example"),
+        new("Repeated failed logins on service account", Severity.Medium, "Municipality Gamma", TicketStatuses.Open, null, 2, 60 * 25, 3, 15, "s.bakker@soc.example"),
         // Afhandeltermijn (8 uur) overschreden.
         new("Suspected mailbox forwarding", Severity.High, "Insurer Theta", TicketStatuses.Open, "l.smit@soc.example", 3, 520, 4, 23),
         // Reactietermijn (30 minuten) overschreden.
-        new("Exploit attempt on web application", Severity.High, "Insurer Theta", TicketStatuses.New, null, 1, 45, 1, 45),
+        new("Exploit attempt on web application", Severity.High, "Insurer Theta", TicketStatuses.New, null, 2, 45, 1, 45),
         // Medium en Low lopen op de kantoortijden-klok.
         new("Credential stuffing on customer portal", Severity.Medium, "Retail Epsilon", TicketStatuses.Open, "s.bakker@soc.example", 1, 60 * 26, 7, 20),
         // Wacht op de klant: de afhandeltimer staat op pauze.

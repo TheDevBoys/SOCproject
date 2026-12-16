@@ -111,8 +111,10 @@ public class AlertController : ControllerBase
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var search = filter.Search.Trim();
-            // int.TryParse kijkt of de zoektekst een getal is, zodat je ook op alert id kunt zoeken
-            var isNumber = int.TryParse(search, out var searchId);
+            // Zoeken op alert id kan als "515" en als "ALR-515", zoals het in de lijst staat.
+            // int.TryParse kijkt of de rest van de zoektekst een getal is.
+            var idText = search.StartsWith("ALR-", StringComparison.OrdinalIgnoreCase) ? search[4..] : search;
+            var isNumber = int.TryParse(idText, out var searchId);
 
             query = query.Where(a =>
                 a.Title.Contains(search) ||
@@ -343,6 +345,8 @@ public class AlertController : ControllerBase
             return Conflict("Alert is already linked to a case.");
         }
 
+        var priority = TicketPriorities.FromSeverity(alert.Severity);
+
         // Nieuw ticket met de gegevens van de alert.
         var ticket = new Ticket
         {
@@ -351,7 +355,8 @@ public class AlertController : ControllerBase
             Status = TicketStatuses.New,   // nog niemand is met de analyse begonnen
             Severity = alert.Severity,
             // Startwaarde: de ernst van de alert. De Security Coordinator kan dit later aanpassen.
-            Priority = TicketPriorities.FromSeverity(alert.Severity).ToString(),
+            Priority = priority.ToString(),
+            Tier = TicketTiers.ForPriority(priority),
             CreatedAt = DateTime.UtcNow,
             CustomerId = alert.CustomerId  // zelfde klant als de alert
         };

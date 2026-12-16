@@ -44,9 +44,16 @@
 - **Oplossing:** hetzelfde wachtwoord wordt geweigerd, bij wijzigen en bij "wachtwoord vergeten". De resetlink blijft daarna bruikbaar.
 - **Tests:** `CurrentPassword_CannotBeReusedAsNewPassword` en `CurrentPassword_CannotBeReusedAndKeepsTokenValid`
 
+## 6. Teller blijft staan na een verlopen lockout `Opgelost`
+
+- **Waar:** `AuthService.cs`, `RegisterFailedAttemptAsync`
+- **Wat ging er mis:** na een verlopen lockout bleef de teller op vijf staan.
+- **Gevolg:** één nieuwe fout, zoals een typfout in de MFA-code, vergrendelde het account direct weer voor 15 minuten.
+- **Oplossing:** is de lockout verlopen, dan telt de eerste nieuwe fout weer als poging één.
+- **Test:** `FailedMfaCodeAfterExpiredLock_StartsNewCount`
+
 ## Overige aandachtspunten
 
-- Na een verlopen lockout blijft de teller staan. Eén nieuwe fout vergrendelt het account direct weer.
 - Een actieve sessie wordt steeds verlengd en heeft geen maximale duur.
 - Het accepteren van uitnodigingen heeft geen rate limiting.
 

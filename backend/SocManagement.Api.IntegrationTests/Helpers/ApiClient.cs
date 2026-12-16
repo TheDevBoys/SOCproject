@@ -50,7 +50,7 @@ public sealed class ApiClient(HttpClient http, string remoteIp) : IDisposable
 
         if (body is not null)
         {
-            request.Content = JsonContent.Create(body, body.GetType());
+            request.Content = body as HttpContent ?? JsonContent.Create(body, body.GetType());
         }
 
         var response = await http.SendAsync(request);
