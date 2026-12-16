@@ -382,7 +382,8 @@ export default function CaseDetailPage() {
       <section className={styles.header}>
         <div className={styles.headerMain}>
           <div className={styles.badges}>
-            <span className={[listStyles.pill, severityBadges[ticket.severity]].join(' ')}>{ticket.severity}</span>
+            <span className={[listStyles.pill, severityBadges[ticket.severity]].join(' ')}>Severity: {ticket.severity}</span>
+            <span className={[listStyles.pill, severityBadges[ticket.priority]].join(' ')}>Priority: {ticket.priority}</span>
             <span className={[listStyles.pill, statusBadges[ticket.status]].join(' ')}>{ticket.status}</span>
             <span className={listStyles.mono}>{caseReference(ticket.id)}</span>
             <span className={listStyles.muted}>{ticket.customerName}</span>
