@@ -112,8 +112,7 @@ public class CustomersController : ControllerBase
         await _context.SaveChangesAsync();
 
         // Pas na het opslaan weten we het Id van de klant, dus de audit-regel komt erna.
-        await _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(),
-            AuditCategory.Customer, "Customer created", customer.Name, customer.Id);
+        await _audit.AddAsync(CustomerEvent(AuditActions.CustomerCreated, customer));
         await _context.SaveChangesAsync();
 
         // Zet het opgeslagen model om naar een DTO voor het antwoord.
@@ -138,10 +137,18 @@ public class CustomersController : ControllerBase
             return NotFound();
         }
 
+        if (!await _customerScope.CanModifyAsync(User, id))
+        {
+            return Forbid();
+        }
+
         // Is er iets veranderd aan de status? Dan noemen we dat apart in de audit log.
         var action = customer.Status != dto.Status && dto.Status == CustomerStatus.Inactive
-            ? "Customer deactivated"
-            : "Customer updated";
+            ? AuditActions.CustomerDeactivated
+            : AuditActions.CustomerUpdated;
+        var retentionChange = customer.RetentionDays != dto.RetentionDays
+            ? $"Retention {customer.RetentionDays} -> {dto.RetentionDays} days"
+            : null;
 
         customer.Name = dto.Name.Trim();
         customer.Sector = dto.Sector.Trim();
@@ -152,10 +159,18 @@ public class CustomersController : ControllerBase
         customer.ContactEmail = dto.ContactEmail.Trim();
         customer.Status = dto.Status;
 
-        await _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(),
-            AuditCategory.Customer, action, customer.Name, customer.Id);
+        await _audit.AddAsync(CustomerEvent(action, customer) with { Details = retentionChange });
         await _context.SaveChangesAsync();
 
         return Ok(CustomerDto.FromModel(customer));
     }
+
+    private static AuditEvent CustomerEvent(string action, Customer customer) =>
+        new(AuditCategory.Customer, action)
+        {
+            TargetType = AuditTargets.Customer,
+            TargetId = customer.Id.ToString(),
+            TargetName = customer.Name,
+            CustomerId = customer.Id
+        };
 }

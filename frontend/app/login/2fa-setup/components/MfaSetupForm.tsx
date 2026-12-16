@@ -60,8 +60,20 @@ export default function MfaSetupForm() {
     setLoading(true)
 
     try {
-      if (await verifyMfa(code)) {
+      const result = await verifyMfa(code)
+
+      if (result.status === 'verified') {
         router.replace('/dashboard')
+        return
+      }
+
+      if (result.status === 'session_expired') {
+        router.replace('/login')
+        return
+      }
+
+      if (result.status === 'rate_limited') {
+        setError(result.message)
         return
       }
 

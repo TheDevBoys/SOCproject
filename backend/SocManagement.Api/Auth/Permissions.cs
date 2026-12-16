@@ -23,6 +23,7 @@ public static class Permissions
         public const string Update = "user.update";
         public const string Delete = "user.delete";
         public const string Invite = "user.invite";
+        public const string ResetMfa = "user.mfa.reset";
     }
 
     public static class Customers
@@ -41,6 +42,11 @@ public static class Permissions
         public const string Update = "ticket.update";
         // Een ticket aan een analist toewijzen.
         public const string Assign = "ticket.assign";
+    }
+
+    public static class Evidence
+    {
+        public const string Download = "evidence.download";
     }
 
     public static class Alerts
@@ -90,6 +96,8 @@ public static class Permissions
 
     public static bool IsSuperuser(Role role) => role.Key == SuperuserRole;
 
+    public static IReadOnlyList<string> SuperuserOnly { get; } = [Roles.Manage, Users.ResetMfa];
+
     public static bool CanAssignRole(ClaimsPrincipal actor, Role role) =>
         IsSuperuser(actor) ||
         (role.Key == nameof(UserRole.Tier1) &&
@@ -109,6 +117,6 @@ public static class Permissions
         var granted = role.Permissions.Concat(directPermissions)
             .Select(permission => permission.Key)
             .ToHashSet(StringComparer.Ordinal);
-        return All.Where(key => key != Roles.Manage && granted.Contains(key)).ToArray();
+        return All.Where(key => !SuperuserOnly.Contains(key) && granted.Contains(key)).ToArray();
     }
 }

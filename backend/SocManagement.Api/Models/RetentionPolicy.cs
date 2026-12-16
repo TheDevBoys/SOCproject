@@ -25,3 +25,12 @@ public class RetentionPolicy
 
     public List<Ticket> Tickets { get; set; } = new();
 }
+
+public static class RetentionDataTypes
+{
+    public const string FalsePositiveAlerts = "Alerts, false positive";
+    public const string PromotedAlerts = "Alerts, promoted to case";
+    public const string ClosedCases = "Closed cases (tasks, chat, timeline)";
+    public const string EvidenceAttachments = "Evidence attachments";
+    public const string AuditLog = "Audit log";
+}

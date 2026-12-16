@@ -5,7 +5,7 @@ import styles from './page.module.css'
 import DropDown from '../../../src/components/ui/DropDown'
 import Button from '../../../src/components/ui/Button'
 import { usePermission } from '../../../src/hooks/usePermission'
-import { getReport } from '../../../src/services/reports'
+import { getReport, recordReportExport } from '../../../src/services/reports'
 import type { Report, ReportCustomer, ReportPeriod } from '../../../src/types/reports'
 import ReportFilters from './components/ReportFilters'
 import ReportMetrics from './components/ReportMetrics'
@@ -91,7 +91,10 @@ export default function ReportsPage() {
             customers={customers}
             customerId={customerId}
             onCustomerChange={setCustomerId}
-            onExport={() => window.print()}
+            onExport={() => {
+              void recordReportExport({ period, customerId }).catch(() => undefined)
+              window.print()
+            }}
             exportDisabled={loading || !report}
           />
 

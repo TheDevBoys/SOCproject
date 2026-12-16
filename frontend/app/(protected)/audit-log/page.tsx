@@ -5,22 +5,47 @@ import styles from './page.module.css'
 import Button from '../../../src/components/ui/Button'
 import SearchField from '../../../src/components/ui/SearchField'
 import DropDown from '../../../src/components/ui/DropDown'
-import { auditLogExportUrl, getAuditLog, getAuditLogUsers } from '../../../src/services/auditLog'
+import { auditLogExportUrl, getAuditLog, getAuditLogActors } from '../../../src/services/auditLog'
 import { getCustomers } from '../../../src/services/customers'
 import { parseApiDate } from '../../../src/utils/dates'
-import { auditCategories, type AuditCategory, type AuditLogFilters, type AuditLogPage, type AuditLogUser } from '../../../src/types/auditLog'
+import {
+  auditCategories,
+  auditResults,
+  type AuditCategory,
+  type AuditLogActor,
+  type AuditLogEntry,
+  type AuditLogFilters,
+  type AuditLogPage,
+  type AuditResult,
+} from '../../../src/types/auditLog'
 import type { CustomerSummary } from '../../../src/types/customer'
 
 const categoryLabels: Record<AuditCategory, string> = {
   Authentication: 'Sign-in and 2FA',
   UserManagement: 'User management',
+  RoleManagement: 'Roles and permissions',
   CustomerAccess: 'Customer access',
   Customer: 'Customers',
   Case: 'Cases',
   Alert: 'Alerts',
   Evidence: 'Evidence',
   Report: 'Reports',
+  Retention: 'Retention',
   AuditLog: 'Audit log',
+}
+
+const resultLabels: Record<AuditResult, string> = {
+  Success: 'Success',
+  Failure: 'Failure',
+  Unknown: 'Not recorded',
+}
+
+function resultText(success: boolean | null) {
+  return success === null ? 'Not recorded' : success ? 'Success' : 'Failure'
+}
+
+function targetText(entry: AuditLogEntry) {
+  return entry.targetName ?? entry.targetId ?? '-'
 }
 
 const periods = [
@@ -30,7 +55,7 @@ const periods = [
   { hours: 0, label: 'All time' },
 ]
 
-const emptyFilters: AuditLogFilters = { search: '', hours: 24 * 7, userId: '', customerId: '', category: '', page: 1 }
+const emptyFilters: AuditLogFilters = { search: '', hours: 24 * 7, actorId: '', customerId: '', category: '', result: '', page: 1 }
 
 // Wait this long after the last key press before searching, so not every letter is a request.
 const searchDelayMs = 300
@@ -47,16 +72,16 @@ export default function AuditLogPage() {
   // What is typed in the search box; copied into filters after a short pause.
   const [searchText, setSearchText] = useState('')
   const [result, setResult] = useState<AuditLogPage | null>(null)
-  const [users, setUsers] = useState<AuditLogUser[]>([])
+  const [actors, setActors] = useState<AuditLogActor[]>([])
   const [customers, setCustomers] = useState<CustomerSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   // Options for the user and customer filters: loaded once.
   useEffect(() => {
-    Promise.all([getAuditLogUsers(), getCustomers()])
-      .then(([userData, customerData]) => {
-        setUsers(userData)
+    Promise.all([getAuditLogActors(), getCustomers()])
+      .then(([actorData, customerData]) => {
+        setActors(actorData)
         setCustomers(customerData)
       })
       .catch(err => setError(err instanceof Error ? err.message : 'Could not load the filters.'))
@@ -102,6 +127,7 @@ export default function AuditLogPage() {
   const pageSize = result?.pageSize ?? 25
   const lastPage = Math.max(Math.ceil(totalCount / pageSize), 1)
   const firstShown = totalCount === 0 ? 0 : (filters.page - 1) * pageSize + 1
+  const showIp = result?.canViewIpAddresses ?? false
 
   return (
     <main className={styles.main}>
@@ -120,7 +146,7 @@ export default function AuditLogPage() {
           <SearchField
             id="audit-log-search"
             label="Search"
-            placeholder="Action, object, user or IP"
+            placeholder={showIp ? 'Action, object, user or IP' : 'Action, object or user'}
             value={searchText}
             onChange={event => setSearchText(event.target.value)}
           />
@@ -129,9 +155,9 @@ export default function AuditLogPage() {
           <DropDown id="audit-log-period" label="Period" value={filters.hours} onChange={event => changeFilter({ hours: Number(event.target.value) })}>
             {periods.map(period => <option key={period.hours} value={period.hours}>{period.label}</option>)}
           </DropDown>
-          <DropDown id="audit-log-user" label="User" value={filters.userId} onChange={event => changeFilter({ userId: event.target.value })}>
+          <DropDown id="audit-log-user" label="User" value={filters.actorId} onChange={event => changeFilter({ actorId: event.target.value })}>
             <option value="">All users</option>
-            {users.map(user => <option key={user.userId} value={user.userId}>{user.userName}</option>)}
+            {actors.map(actor => <option key={actor.actorId} value={actor.actorId}>{actor.actorName}</option>)}
           </DropDown>
           <DropDown id="audit-log-customer" label="Customer" value={filters.customerId} onChange={event => changeFilter({ customerId: event.target.value })}>
             <option value="">All customers</option>
@@ -140,6 +166,10 @@ export default function AuditLogPage() {
           <DropDown id="audit-log-actionType" label="Action Type" value={filters.category} onChange={event => changeFilter({ category: event.target.value })}>
             <option value="">All actions</option>
             {auditCategories.map(category => <option key={category} value={category}>{categoryLabels[category]}</option>)}
+          </DropDown>
+          <DropDown id="audit-log-result" label="Result" value={filters.result} onChange={event => changeFilter({ result: event.target.value })}>
+            <option value="">All results</option>
+            {auditResults.map(value => <option key={value} value={value}>{resultLabels[value]}</option>)}
           </DropDown>
         </div>
       </div>
@@ -151,22 +181,26 @@ export default function AuditLogPage() {
             <thead>
               <tr>
                 <th scope="col">Timestamp</th>
-                <th scope="col">User</th>
+                <th scope="col">Actor</th>
+                <th scope="col">Category</th>
                 <th scope="col">Action</th>
-                <th scope="col">Object</th>
+                <th scope="col">Target</th>
                 <th scope="col">Customer</th>
-                <th scope="col">IP address</th>
+                <th scope="col">Result</th>
+                {showIp && <th scope="col">IP address</th>}
               </tr>
             </thead>
             <tbody>
               {entries.map(entry => (
                 <tr key={entry.id}>
                   <td className={styles.muted}>{formatTimestamp(entry.occurredAt)}</td>
-                  <td className={styles.userName}>{entry.userName}</td>
-                  <td>{entry.action}</td>
-                  <td>{entry.target}</td>
+                  <td className={styles.userName}>{entry.actorName}</td>
+                  <td className={styles.muted}>{categoryLabels[entry.category] ?? entry.category}</td>
+                  <td title={entry.details ?? undefined}>{entry.action}</td>
+                  <td>{targetText(entry)}</td>
                   <td>{entry.customerName ?? '-'}</td>
-                  <td className={styles.muted}>{entry.ipAddress}</td>
+                  <td className={entry.success === null ? styles.muted : undefined}>{resultText(entry.success)}</td>
+                  {showIp && <td className={styles.muted}>{entry.ipAddress ?? 'Not recorded'}</td>}
                 </tr>
               ))}
             </tbody>

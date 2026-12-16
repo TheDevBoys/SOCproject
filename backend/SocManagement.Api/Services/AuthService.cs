@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using SocManagement.Api.Auth;
 using SocManagement.Api.Data;
 using SocManagement.Api.DTOs;
 using SocManagement.Api.Enums;
@@ -13,11 +14,15 @@ public class AuthService : IAuthService
 {
     private const int MaxFailedAttempts = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+    private static readonly string PlaceholderPasswordHash =
+        new PasswordHasher<User>().HashPassword(new User(), NewSecurityStamp());
 
     private readonly SocDbContext _context;
     private readonly IPasswordHasher<User> _passwordHasher;
     private readonly IMfaService _mfaService;
     private readonly ISessionService _sessionService;
+    private readonly IAuditService _audit;
+    private readonly IEmailQueue _emailQueue;
     private readonly IDataProtector _protector;
 
     public AuthService(
@@ -25,12 +30,16 @@ public class AuthService : IAuthService
         IPasswordHasher<User> passwordHasher,
         IMfaService mfaService,
         ISessionService sessionService,
+        IAuditService audit,
+        IEmailQueue emailQueue,
         IDataProtectionProvider dataProtectionProvider)
     {
         _context = context;
         _passwordHasher = passwordHasher;
         _mfaService = mfaService;
         _sessionService = sessionService;
+        _audit = audit;
+        _emailQueue = emailQueue;
 
         _protector = dataProtectionProvider.CreateProtector(
             "SocManagement.MfaSecrets.v1"
@@ -39,11 +48,15 @@ public class AuthService : IAuthService
 
     public async Task<LoginResult> LoginAsync(LoginRequestDto request)
     {
+        var email = request.Email.Trim();
         var user = await _context.Users
-            .FirstOrDefaultAsync(u => u.Email == request.Email);
+            .FirstOrDefaultAsync(u => u.Email == email);
 
         if (user == null || user.Status != UserStatus.Active || IsLocked(user))
         {
+            _passwordHasher.VerifyHashedPassword(user ?? new User(), PlaceholderPasswordHash, request.Password);
+            await AuditFailureAsync(AuditActions.LoginFailed, user,
+                user == null ? "Unknown account" : user.Status != UserStatus.Active ? "Account not active" : "Account locked");
             return Failed();
         }
 
@@ -55,12 +68,14 @@ public class AuthService : IAuthService
 
         if (result == PasswordVerificationResult.Failed)
         {
-            await RegisterFailedAttemptAsync(user);
+            await RegisterFailedAttemptAsync(user, AuditActions.LoginFailed, "Invalid password");
             return Failed();
         }
 
-        user.FailedLoginAttempts = 0;
-        user.LockedUntil = null;
+        if (result == PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
+        }
 
         if (user.MfaEnabled)
         {
@@ -74,6 +89,8 @@ public class AuthService : IAuthService
             }, user);
         }
 
+        user.FailedLoginAttempts = 0;
+        user.LockedUntil = null;
         user.LastSignIn = DateTime.UtcNow;
         await _context.SaveChangesAsync();
 
@@ -84,13 +101,14 @@ public class AuthService : IAuthService
             Message = "Login successful"
         }, user);
     }
-    public async Task<bool> ChangePasswordAsync(Guid userId, Guid currentSessionId, ChangePasswordDto request)
+
+    public async Task<ChangePasswordResult> ChangePasswordAsync(Guid userId, Guid currentSessionId, ChangePasswordDto request)
     {
         var user = await _context.Users.FindAsync(userId);
 
         if (user == null || user.Status != UserStatus.Active || IsLocked(user))
         {
-            return false;
+            return ChangePasswordResult.Failed();
         }
 
         var result = _passwordHasher.VerifyHashedPassword(
@@ -101,29 +119,57 @@ public class AuthService : IAuthService
 
         if (result == PasswordVerificationResult.Failed)
         {
-            await RegisterFailedAttemptAsync(user);
-            return false;
+            await RegisterFailedAttemptAsync(user, AuditActions.PasswordChangeFailed, "Current password incorrect");
+            return ChangePasswordResult.Failed();
         }
 
-        if (request.NewPassword != request.ConfirmNewPassword)
+        if (request.NewPassword != request.ConfirmNewPassword || !PasswordRules.IsValid(request.NewPassword))
         {
-            return false;
+            return ChangePasswordResult.Invalid();
         }
 
+        if (request.NewPassword == request.CurrentPassword)
+        {
+            return ChangePasswordResult.Reused();
+        }
+
+        var now = DateTime.UtcNow;
         user.PasswordHash = _passwordHasher.HashPassword(user, request.NewPassword);
-        user.LastSignIn = DateTime.UtcNow;
+        user.SecurityStamp = NewSecurityStamp();
+        user.FailedLoginAttempts = 0;
+        user.LockedUntil = null;
 
-        await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        try
         {
-            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await _audit.AddAsync(new AuditEvent(AuditCategory.Authentication, AuditActions.PasswordChanged)
+            {
+                TargetType = AuditTargets.User,
+                TargetId = user.Id.ToString(),
+                TargetName = user.Name
+            });
 
-            await _context.SaveChangesAsync(acceptAllChangesOnSuccess: false);
-            await _sessionService.RevokeOthersAsync(userId, currentSessionId);
-            await transaction.CommitAsync();
-        });
+            await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var transaction = await _context.Database.BeginTransactionAsync();
+
+                await _context.SaveChangesAsync(acceptAllChangesOnSuccess: false);
+                await _sessionService.RevokeOthersAsync(userId, currentSessionId);
+                await _context.PasswordResetTokens
+                    .Where(t => t.UserId == userId && t.UsedAt == null && t.RevokedAt == null)
+                    .ExecuteUpdateAsync(set => set.SetProperty(t => t.RevokedAt, now));
+                await transaction.CommitAsync();
+            });
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return ChangePasswordResult.Failed();
+        }
+
         _context.ChangeTracker.AcceptAllChanges();
 
-        return true;
+        _emailQueue.EnqueueSecurityNotification(user.Email, user.Name, SecurityNotification.PasswordChanged, now);
+
+        return ChangePasswordResult.Changed(user.SecurityStamp);
     }
 
     public async Task<MfaSetupResponseDto?> GetMfaSetupAsync(Guid userId)
@@ -151,7 +197,14 @@ public class AuthService : IAuthService
             decryptedSecret = _mfaService.GenerateSecret();
             user.MfaSecret = _protector.Protect(decryptedSecret);
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return null;
+            }
         }
 
         return new MfaSetupResponseDto
@@ -177,27 +230,69 @@ public class AuthService : IAuthService
             return null;
         }
 
-        var decryptedSecret = await ReadMfaSecretAsync(user);
-
-        if (decryptedSecret == null)
+        if (!await TryVerifyTotpAsync(user, code))
         {
+            await RegisterFailedAttemptAsync(user, AuditActions.MfaVerificationFailed, "Invalid or reused code");
             return null;
         }
 
-        if (!_mfaService.VerifyCode(decryptedSecret, code))
-        {
-            await RegisterFailedAttemptAsync(user);
-            return null;
-        }
-
+        var firstConfirmation = !user.MfaConfirmed;
         user.MfaConfirmed = true;
         user.FailedLoginAttempts = 0;
         user.LockedUntil = null;
         user.LastSignIn = DateTime.UtcNow;
 
-        await _context.SaveChangesAsync();
+        if (firstConfirmation)
+        {
+            await _audit.AddAsync(new AuditEvent(AuditCategory.Authentication, AuditActions.MfaConfigured)
+            {
+                Actor = new AuditActor(user.Id, user.Name),
+                TargetType = AuditTargets.User,
+                TargetId = user.Id.ToString(),
+                TargetName = user.Name
+            });
+        }
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return null;
+        }
 
         return user;
+    }
+
+    public async Task<StepUpResult> VerifyStepUpAsync(Guid userId, string code)
+    {
+        var user = await _context.Users.FindAsync(userId);
+
+        if (user == null || user.Status != UserStatus.Active || IsLocked(user) ||
+            !user.MfaConfirmed || string.IsNullOrEmpty(user.MfaSecret))
+        {
+            return StepUpResult.Unavailable;
+        }
+
+        if (!await TryVerifyTotpAsync(user, code))
+        {
+            await RegisterFailedAttemptAsync(user, AuditActions.MfaVerificationFailed, "Step-up verification failed");
+            return StepUpResult.Failed;
+        }
+
+        user.FailedLoginAttempts = 0;
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return StepUpResult.Failed;
+        }
+
+        return StepUpResult.Verified;
     }
 
     public async Task<User?> GetUserAsync(Guid userId)
@@ -206,6 +301,53 @@ public class AuthService : IAuthService
             .Include(user => user.AccessRole).ThenInclude(role => role.Permissions)
             .Include(user => user.DirectPermissions)
             .FirstOrDefaultAsync(user => user.Id == userId && user.Status == UserStatus.Active);
+    }
+
+    public Task<string?> GetSecurityStampAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        _context.Users.AsNoTracking()
+            .Where(user => user.Id == userId && user.Status == UserStatus.Active)
+            .Select(user => user.SecurityStamp)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task AuditSignInAsync(User user) =>
+        _audit.WriteAsync(new AuditEvent(AuditCategory.Authentication, AuditActions.LoginSuccessful)
+        {
+            Actor = new AuditActor(user.Id, user.Name),
+            TargetType = AuditTargets.User,
+            TargetId = user.Id.ToString(),
+            TargetName = user.Name
+        });
+
+    public static string NewSecurityStamp() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+
+    private async Task<bool> TryVerifyTotpAsync(User user, string code)
+    {
+        var secret = await ReadMfaSecretAsync(user);
+
+        if (secret == null || !_mfaService.VerifyCode(secret, code, out var timeStep))
+        {
+            return false;
+        }
+
+        if (user.MfaLastTimeStep.HasValue && timeStep <= user.MfaLastTimeStep.Value)
+        {
+            return false;
+        }
+
+        var consumed = await _context.Users
+            .Where(u => u.Id == user.Id && (u.MfaLastTimeStep == null || u.MfaLastTimeStep < timeStep))
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.MfaLastTimeStep, timeStep));
+
+        if (consumed != 1)
+        {
+            return false;
+        }
+
+        var lastTimeStep = _context.Entry(user).Property(u => u.MfaLastTimeStep);
+        lastTimeStep.CurrentValue = timeStep;
+        lastTimeStep.OriginalValue = timeStep;
+        lastTimeStep.IsModified = false;
+        return true;
     }
 
     private async Task<string?> ReadMfaSecretAsync(User user)
@@ -241,17 +383,40 @@ public class AuthService : IAuthService
     private static bool IsLocked(User user) =>
         user.LockedUntil.HasValue && user.LockedUntil.Value > DateTime.UtcNow;
 
-    private async Task RegisterFailedAttemptAsync(User user)
+    private async Task RegisterFailedAttemptAsync(User user, string action, string reason)
     {
-        user.FailedLoginAttempts++;
+        var lockedUntil = DateTime.UtcNow.Add(LockoutDuration);
 
-        if (user.FailedLoginAttempts >= MaxFailedAttempts)
+        await _context.Users
+            .Where(u => u.Id == user.Id)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(u => u.FailedLoginAttempts, u => u.FailedLoginAttempts + 1)
+                .SetProperty(u => u.LockedUntil,
+                    u => u.FailedLoginAttempts + 1 >= MaxFailedAttempts ? lockedUntil : u.LockedUntil));
+
+        var failedAttempts = await _context.Users.AsNoTracking()
+            .Where(u => u.Id == user.Id)
+            .Select(u => u.FailedLoginAttempts)
+            .FirstOrDefaultAsync();
+
+        await AuditFailureAsync(action, user, reason);
+
+        if (failedAttempts >= MaxFailedAttempts)
         {
-            user.LockedUntil = DateTime.UtcNow.Add(LockoutDuration);
+            await AuditFailureAsync(AuditActions.AccountLocked, user, $"Locked for {LockoutDuration.TotalMinutes:0} minutes after {MaxFailedAttempts} failed attempts");
         }
-
-        await _context.SaveChangesAsync();
     }
+
+    private Task AuditFailureAsync(string action, User? user, string reason) =>
+        _audit.WriteAsync(new AuditEvent(AuditCategory.Authentication, action)
+        {
+            Actor = AuditActor.Anonymous,
+            TargetType = AuditTargets.User,
+            TargetId = user?.Id.ToString(),
+            TargetName = user?.Name ?? "Unknown account",
+            Success = false,
+            Details = reason
+        });
 
     private static LoginResult Failed() => new(new LoginResponseDto
     {

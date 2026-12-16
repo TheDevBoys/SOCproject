@@ -7,6 +7,8 @@ using System.Security.Claims;
 using SocManagement.Api.DTOs;
 using SocManagement.Api.Services;
 using SocManagement.Api.Auth;
+using SocManagement.Api.DTOs.Users;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace SocManagement.Api.Controllers;
 
@@ -17,12 +19,15 @@ public class UsersController : ControllerBase
 {
     private readonly IUserService _userService;
     private readonly SocDbContext _context;
+    private readonly IMfaResetService _mfaResetService;
     private readonly ILogger<UsersController> _logger;
 
-    public UsersController(IUserService userService, SocDbContext context, ILogger<UsersController> logger)
+    public UsersController(IUserService userService, SocDbContext context, IMfaResetService mfaResetService,
+        ILogger<UsersController> logger)
     {
         _userService = userService;
         _context = context;
+        _mfaResetService = mfaResetService;
         _logger = logger;
     }
 
@@ -226,6 +231,40 @@ public class UsersController : ControllerBase
                 message = "This user has not accepted the invitation yet. Delete the user instead."
             }),
             _ => NoContent()
+        };
+    }
+
+    [HttpPost("{id:guid}/reset-mfa")]
+    [Authorize(Policy = Permissions.Users.ResetMfa)]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveAction)]
+    public async Task<IActionResult> ResetMfa(Guid id, [FromBody] ResetMfaDto request, CancellationToken cancellationToken)
+    {
+        var administratorId = CurrentUserId();
+
+        if (administratorId is null || !Permissions.IsSuperuser(User))
+        {
+            return Forbid();
+        }
+
+        if (!request.IdentityVerified)
+        {
+            return BadRequest(new { message = "Confirm that you have verified the user's identity." });
+        }
+
+        var outcome = await _mfaResetService.ResetAsync(administratorId.Value, id, request.Reason.Trim(),
+            request.AdministratorCode, cancellationToken);
+
+        return outcome switch
+        {
+            MfaResetOutcome.Completed => Ok(new { message = "MFA has been reset. The user must set up MFA again at the next sign-in." }),
+            MfaResetOutcome.NotFound => NotFound(new { message = "User not found." }),
+            MfaResetOutcome.SelfReset => BadRequest(new { message = "You cannot reset your own MFA. Ask another Superuser." }),
+            MfaResetOutcome.Conflict => Conflict(new { message = "This user has not accepted the invitation yet and has no MFA to reset." }),
+            MfaResetOutcome.StepUpUnavailable => StatusCode(StatusCodes.Status403Forbidden,
+                new { message = "Your own MFA must be set up and your account must not be locked before you can reset another user's MFA." }),
+            MfaResetOutcome.StepUpFailed => StatusCode(StatusCodes.Status403Forbidden,
+                new { message = "The verification code is invalid or was already used. Enter a new code from your authenticator app." }),
+            _ => Forbid()
         };
     }
 

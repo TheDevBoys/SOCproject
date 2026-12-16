@@ -7,6 +7,8 @@ export type Severity = 'Low' | 'Medium' | 'High' | 'Critical'
 
 // Mirrors DTOs/TicketDto.cs.
 export type Ticket = {
+  canModify: boolean
+  canDownloadEvidence: boolean
   id: number
   title: string
   description: string

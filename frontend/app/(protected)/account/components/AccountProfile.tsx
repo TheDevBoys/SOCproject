@@ -3,6 +3,7 @@
 import { useAuth } from '../../../../src/hooks/useAuth'
 import TextField from '../../../../src/components/ui/TextField'
 import { roleLabel } from '../../../../src/types/roleLabels'
+import { canRequestAccess } from '../../../../src/utils/accessRequests'
 import styles from '../page.module.css'
 
 export default function AccountProfile() {
@@ -13,7 +14,7 @@ export default function AccountProfile() {
   const role = roleLabel(user.role, user.roleName)
   const initials = user.name.trim().split(/\s+/).slice(0, 2)
     .map(part => Array.from(part)[0] ?? '').join('').toUpperCase()
-  const customerAccess = user.customerAccessCount === 1 ? '1 customer' : `${user.customerAccessCount} customers`
+  const customerAccess = user.role === 'Superuser' ? 'All customers' : user.customerAccessCount === 1 ? '1 customer' : `${user.customerAccessCount} customers`
 
   return (
     <div className={styles.content}>
@@ -34,7 +35,7 @@ export default function AccountProfile() {
             <TextField id="account-role" label="Role" value={role} readOnly className={styles.readOnly} />
             <TextField id="account-access" label="Customer access" value={customerAccess} readOnly className={styles.readOnly} />
           </div>
-          <p className={styles.help}>Your role and customer access are managed by a superuser.</p>
+          <p className={styles.help}>Your role and customer access are managed by a superuser.{canRequestAccess(user.role) && ' You can request temporary access to a customer under Customer access.'}</p>
         </div>
       </section>
     </div>

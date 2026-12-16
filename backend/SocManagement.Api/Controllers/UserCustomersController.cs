@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SocManagement.Api.DTOs;
+using SocManagement.Api.Enums;
 using SocManagement.Api.Auth;
 using SocManagement.Api.Services;
 
@@ -37,14 +38,17 @@ public class UserCustomersController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> GrantAccess(Guid userId, [FromBody] GrantCustomerAccessDto request)
     {
-        var result = await _tenantService.GrantAsync(userId, request.CustomerId);
+        if (request.AccessLevel is not (AccessLevel.ReadOnly or AccessLevel.FullAccess))
+        {
+            return BadRequest(new { message = "Access level must be ReadOnly or FullAccess." });
+        }
+        var result = await _tenantService.GrantAsync(userId, request.CustomerId, request.AccessLevel);
 
         return result switch
         {
             TenantAccessResult.UserNotFound => NotFound(new { message = "User not found." }),
             TenantAccessResult.CustomerNotFound => NotFound(new { message = "Customer not found." }),
             TenantAccessResult.NotAnEmployee => BadRequest(new { message = "Customer users cannot be given customer access." }),
-            TenantAccessResult.AlreadyGranted => Conflict(new { message = "This user already has access to this customer." }),
             _ => CreatedAtAction(nameof(GetCustomers), new { userId }, null)
         };
     }

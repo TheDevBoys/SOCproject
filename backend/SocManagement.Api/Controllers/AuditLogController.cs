@@ -1,10 +1,11 @@
+using System.Linq.Expressions;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Auth;
 using SocManagement.Api.Data;
-using SocManagement.Api.DTOs;
+using SocManagement.Api.DTOs.AuditLog;
 using SocManagement.Api.Enums;
 using SocManagement.Api.Models;
 using SocManagement.Api.Services;
@@ -19,6 +20,7 @@ public class AuditLogController : ControllerBase
 {
     // Maximaal aantal regels in één export.
     private const int MaxExportRows = 5000;
+    private const int MaxSearchLength = 100;
 
     private readonly SocDbContext _context;
     private readonly ICustomerScope _customerScope;
@@ -31,14 +33,13 @@ public class AuditLogController : ControllerBase
         _audit = audit;
     }
 
-    // GET api/audit-log?search=...&hours=24&userId=...&customerId=1&category=Case&page=1&pageSize=25
     [HttpGet]
     [Authorize(Policy = Permissions.Audit.Read)]
-    public async Task<ActionResult<AuditLogPageDto>> GetAuditLog([FromQuery] AuditLogFilterDto filter)
+    public async Task<ActionResult<AuditLogPageDto>> GetAuditLog([FromQuery] AuditLogFilterDto filter, CancellationToken cancellationToken)
     {
         var query = await FilteredAsync(filter);
 
-        var totalCount = await query.CountAsync();
+        var totalCount = await query.CountAsync(cancellationToken);
 
         // Math.Clamp houdt het tussen 1 en 100 regels per pagina.
         var pageSize = Math.Clamp(filter.PageSize, 1, 100);
@@ -49,85 +50,115 @@ public class AuditLogController : ControllerBase
             .ThenByDescending(a => a.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(ToDto)
-            .ToListAsync();
+            .Select(ToDto(CanViewIpAddresses))
+            .ToListAsync(cancellationToken);
 
-        return Ok(new AuditLogPageDto { Items = items, TotalCount = totalCount, Page = page, PageSize = pageSize });
+        return Ok(new AuditLogPageDto
+        {
+            Items = items,
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize,
+            CanViewIpAddresses = CanViewIpAddresses
+        });
     }
 
-    // GET api/audit-log/users
-    // De gebruikers die in de audit log voorkomen, voor het filter "User".
     [HttpGet("users")]
     [Authorize(Policy = Permissions.Audit.Read)]
-    public async Task<ActionResult<List<AuditLogUserDto>>> GetUsers()
+    public async Task<ActionResult<List<AuditLogActorDto>>> GetActors(CancellationToken cancellationToken)
     {
-        var users = await (await FilteredAsync(new AuditLogFilterDto()))
-            .Where(a => a.UserId != null)
-            .GroupBy(a => new { a.UserId, a.UserName })
-            .OrderBy(g => g.Key.UserName)
-            .Select(g => new AuditLogUserDto { UserId = g.Key.UserId!.Value, UserName = g.Key.UserName })
-            .ToListAsync();
+        var actors = await (await FilteredAsync(new AuditLogFilterDto()))
+            .Where(a => a.ActorId != null)
+            .GroupBy(a => a.ActorId)
+            .Select(g => new AuditLogActorDto
+            {
+                ActorId = g.Key!.Value,
+                ActorName = g.OrderByDescending(a => a.OccurredAt).Select(a => a.ActorName).First()
+            })
+            .OrderBy(a => a.ActorName)
+            .Take(500)
+            .ToListAsync(cancellationToken);
 
-        return Ok(users);
+        return Ok(actors);
     }
 
-    // GET api/audit-log/export?...dezelfde filters...
-    // Geeft een CSV-bestand. Het exporteren zelf komt ook in de audit log.
     [HttpGet("export")]
     [Authorize(Policy = Permissions.Audit.Read)]
-    public async Task<IActionResult> Export([FromQuery] AuditLogFilterDto filter)
+    public async Task<IActionResult> Export([FromQuery] AuditLogFilterDto filter, CancellationToken cancellationToken)
     {
+        if (filter.CustomerId is int customerId &&
+            (customerId <= 0 || !await _customerScope.CanAccessAsync(User, customerId) ||
+             !await _context.Customers.AnyAsync(c => c.Id == customerId, cancellationToken)))
+        {
+            return NotFound();
+        }
+
+        var includeIp = CanViewIpAddresses;
         var rows = await (await FilteredAsync(filter))
             .OrderByDescending(a => a.OccurredAt)
             .ThenByDescending(a => a.Id)
             .Take(MaxExportRows)
-            .Select(ToDto)
-            .ToListAsync();
+            .Select(ToDto(includeIp))
+            .ToListAsync(cancellationToken);
 
         var csv = new StringBuilder();
-        csv.AppendLine("Timestamp (UTC),User,Category,Action,Object,Customer,IP address");
+        csv.AppendLine(includeIp
+            ? "Timestamp (UTC),Actor,Category,Action,Target,Customer,Result,IP address"
+            : "Timestamp (UTC),Actor,Category,Action,Target,Customer,Result");
         foreach (var row in rows)
         {
-            csv.AppendLine(string.Join(',',
+            var cells = new List<string>
+            {
                 Csv(row.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")),
-                Csv(row.UserName),
+                Csv(row.ActorName),
                 Csv(row.Category.ToString()),
                 Csv(row.Action),
-                Csv(row.Target),
+                Csv(row.TargetName ?? row.TargetId ?? string.Empty),
                 Csv(row.CustomerName ?? string.Empty),
-                Csv(row.IpAddress)));
+                Csv(row.Success switch { true => "Success", false => "Failure", null => "Not recorded" })
+            };
+            if (includeIp)
+            {
+                cells.Add(Csv(row.IpAddress ?? string.Empty));
+            }
+            csv.AppendLine(string.Join(',', cells));
         }
 
-        await _audit.AddAsync(User, HttpContext.Connection.RemoteIpAddress?.ToString(), AuditCategory.AuditLog,
-            "Audit log exported", $"{rows.Count} entries");
-        await _context.SaveChangesAsync();
+        await _audit.AddAsync(new AuditEvent(AuditCategory.AuditLog, AuditActions.AuditLogExported)
+        {
+            TargetType = AuditTargets.AuditLog,
+            TargetName = "Audit log",
+            CustomerId = filter.CustomerId,
+            Details = $"{rows.Count} entries exported"
+        }, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
 
         // UTF-8 met BOM, zodat Excel de tekens goed leest.
         var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
         return File(bytes, "text/csv", $"audit-log-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv");
     }
 
-    // Past klantscheiding en filters toe. Regels zonder klant (bijvoorbeeld inloggen)
-    // ziet iedereen met audit.read; regels van een klant alleen wie bij die klant mag.
+    private bool CanViewIpAddresses => Permissions.IsSuperuser(User);
+
     private async Task<IQueryable<AuditLog>> FilteredAsync(AuditLogFilterDto filter)
     {
         var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
-        IQueryable<AuditLog> query = _context.AuditLogs;
+        IQueryable<AuditLog> query = _context.AuditLogs.AsNoTracking();
 
         if (allowed != null)
         {
-            query = query.Where(a => a.CustomerId == null || allowed.Contains(a.CustomerId.Value));
+            query = query.Where(a => a.CustomerId != null && allowed.Contains(a.CustomerId.Value));
         }
 
         if (filter.Hours is > 0)
         {
-            var since = DateTime.UtcNow.AddHours(-filter.Hours.Value);
+            var since = DateTime.UtcNow.AddHours(-Math.Min(filter.Hours.Value, 24 * 3650));
             query = query.Where(a => a.OccurredAt >= since);
         }
 
-        if (filter.UserId.HasValue)
+        if (filter.ActorId.HasValue)
         {
-            query = query.Where(a => a.UserId == filter.UserId.Value);
+            query = query.Where(a => a.ActorId == filter.ActorId.Value);
         }
 
         if (filter.CustomerId.HasValue)
@@ -140,14 +171,29 @@ public class AuditLogController : ControllerBase
             query = query.Where(a => a.Category == filter.Category.Value);
         }
 
+        query = filter.Result switch
+        {
+            AuditResultFilter.Success => query.Where(a => a.Success == true),
+            AuditResultFilter.Failure => query.Where(a => a.Success == false),
+            AuditResultFilter.Unknown => query.Where(a => a.Success == null),
+            _ => query
+        };
+
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var search = filter.Search.Trim();
+            if (search.Length > MaxSearchLength)
+            {
+                search = search[..MaxSearchLength];
+            }
+
+            var includeIp = CanViewIpAddresses;
             query = query.Where(a =>
                 a.Action.Contains(search) ||
-                a.Target.Contains(search) ||
-                a.UserName.Contains(search) ||
-                a.IpAddress.Contains(search));
+                (a.TargetName != null && a.TargetName.Contains(search)) ||
+                (a.TargetId != null && a.TargetId.Contains(search)) ||
+                a.ActorName.Contains(search) ||
+                (includeIp && a.IpAddress != null && a.IpAddress.Contains(search)));
         }
 
         return query;
@@ -157,25 +203,31 @@ public class AuditLogController : ControllerBase
     // aan het begin onschadelijk maken (CSV-injectie in Excel).
     private static string Csv(string value)
     {
-        if (value.Length > 0 && "=+-@".Contains(value[0]))
+        var trimmed = value.TrimStart();
+        if (trimmed.Length > 0 && "=+-@\t\r|%".Contains(trimmed[0]))
         {
             value = "'" + value;
         }
 
+        value = value.Replace("\r", " ").Replace("\n", " ");
         return $"\"{value.Replace("\"", "\"\"")}\"";
     }
 
-    private static readonly System.Linq.Expressions.Expression<Func<AuditLog, AuditLogDto>> ToDto = a => new AuditLogDto
+    private static Expression<Func<AuditLog, AuditLogDto>> ToDto(bool includeIp) => a => new AuditLogDto
     {
         Id = a.Id,
         OccurredAt = a.OccurredAt,
-        UserId = a.UserId,
-        UserName = a.UserName,
+        ActorId = a.ActorId,
+        ActorName = a.ActorName,
         Category = a.Category,
         Action = a.Action,
-        Target = a.Target,
+        TargetType = a.TargetType,
+        TargetId = a.TargetId,
+        TargetName = a.TargetName,
         CustomerId = a.CustomerId,
         CustomerName = a.Customer != null ? a.Customer.Name : null,
-        IpAddress = a.IpAddress
+        IpAddress = includeIp ? a.IpAddress : null,
+        Success = a.Success,
+        Details = a.Details
     };
 }

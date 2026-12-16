@@ -1,3 +1,13 @@
+import type { Customer } from './customer'
+
+export type CustomerAccessGrant = Customer & {
+  accessLevel: AccessLevel
+  expiresAt: string | null
+  grantedByName: string | null
+}
+
+export type GrantedAccessLevel = Exclude<AccessLevel, 'NoAccess'>
+
 export type AccessLevel = 'NoAccess' | 'ReadOnly' | 'FullAccess'
 
 export type CustomerAccess = {
@@ -16,7 +26,7 @@ export type AccessRequest = {
   duration: string
 }
 
-// Mirrors DTOs/AccessRequestDto.cs: an open request from the backend.
+// Mirrors DTOs/AccessRequestDto.cs: a request from the backend.
 export type OpenAccessRequest = {
   id: number
   userId: string
@@ -31,4 +41,22 @@ export type OpenAccessRequest = {
   status: 'Pending' | 'Approved' | 'Rejected'
   // UTC, without a time zone suffix.
   requestedAt: string
+  // Null until a Superuser has decided.
+  decidedAt: string | null
+}
+
+// Mirrors DTOs/MyCustomerAccessDto.cs.
+export type MyCustomerAccess = {
+  customerId: number
+  customerName: string
+  accessLevel: GrantedAccessLevel
+  // UTC. Null when the access has no end date.
+  expiresAt: string | null
+}
+
+// Mirrors DTOs/CreateAccessRequestDto.cs.
+export type NewAccessRequest = {
+  customerId: number
+  reason: string
+  durationInHours: number
 }
