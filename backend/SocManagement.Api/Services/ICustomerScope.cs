@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using SocManagement.Api.Models;
 
 namespace SocManagement.Api.Services;
 
@@ -21,4 +22,8 @@ public interface ICustomerScope
     Task<List<int>?> GetModifiableCustomerIdsAsync(ClaimsPrincipal user);
 
     Task<bool> CanBeAssignedAsync(Guid userId, int customerId);
+
+    // De medewerkers die een ticket van deze klant en tier mogen behandelen.
+    // Alleen aan hen kan het ticket worden toegewezen.
+    IQueryable<User> TicketAssignees(int customerId, int ticketTier);
 }

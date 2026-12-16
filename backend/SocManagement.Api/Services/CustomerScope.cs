@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Auth;
 using SocManagement.Api.Data;
 using SocManagement.Api.Enums;
+using SocManagement.Api.Models;
 
 namespace SocManagement.Api.Services;
 
@@ -87,6 +88,22 @@ public class CustomerScope : ICustomerScope
             .Where(t => t.UserId == userId && t.AccessLevel == AccessLevel.FullAccess &&
                 (t.ExpiresAt == null || t.ExpiresAt > now))
             .Select(t => t.CustomerId).ToListAsync();
+    }
+
+    public IQueryable<User> TicketAssignees(int customerId, int ticketTier)
+    {
+        var now = DateTime.UtcNow;
+        string[] excludedRoles = [nameof(UserRole.Customer), .. TicketTiers.RolesBelow(ticketTier)];
+
+        return _context.Users.AsNoTracking()
+            .Where(u => u.Status == UserStatus.Active)
+            .Where(u => u.AccessRole.Key == Permissions.SuperuserRole ||
+                (!excludedRoles.Contains(u.AccessRole.Key) &&
+                 (u.AccessRole.Permissions.Any(p => p.Key == Permissions.Tickets.Update) ||
+                  u.DirectPermissions.Any(p => p.Key == Permissions.Tickets.Update)) &&
+                 u.TenantAccesses.Any(t => t.CustomerId == customerId &&
+                     t.AccessLevel == AccessLevel.FullAccess &&
+                     (t.ExpiresAt == null || t.ExpiresAt > now))));
     }
 
     public async Task<bool> CanBeAssignedAsync(Guid userId, int customerId)

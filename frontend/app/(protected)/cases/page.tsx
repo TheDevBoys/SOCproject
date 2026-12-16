@@ -332,7 +332,7 @@ export default function CasesPage() {
                     {/* No owner yet: you can pick the case up right here. */}
                     <div className={styles.owner}>
                       <span>{ownerLabel(item)}</span>
-                      {canAssign && item.canModify && item.assignedUserId === null && !isFinished(item) && (
+                      {canAssign && canUpdate && item.canModify && item.assignedUserId === null && !isFinished(item) && (
                         <button
                           type="button"
                           className={styles.pickUp}

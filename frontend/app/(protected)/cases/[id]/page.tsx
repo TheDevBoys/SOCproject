@@ -28,6 +28,7 @@ import {
   assignTicket,
   escalateTicket,
   getTicket,
+  getTicketAssignees,
   getTicketHistory,
   updateTicketStatus,
 } from '../../../../src/services/tickets'
@@ -46,7 +47,7 @@ import {
   type ObservableType,
   type ObservableVerdict,
 } from '../../../../src/types/caseWork'
-import type { Severity, Ticket, TicketHistoryItem, TicketStatus } from '../../../../src/types/ticket'
+import type { Severity, Ticket, TicketAssignee, TicketHistoryItem, TicketStatus } from '../../../../src/types/ticket'
 
 /* =========================
    Types
@@ -149,6 +150,7 @@ export default function CaseDetailPage() {
   const ticket = routeId !== null && loadedTicket?.id === routeId ? loadedTicket : null
   const canUpdate = hasUpdatePermission && ticket?.canModify === true
   const canAssign = hasAssignPermission && ticket?.canModify === true
+  const [assignees, setAssignees] = useState<TicketAssignee[]>([])
   const [history, setHistory] = useState<TicketHistoryItem[]>([])
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [tasks, setTasks] = useState<CaseTask[]>([])
@@ -180,12 +182,14 @@ export default function CaseDetailPage() {
       const [caseData, historyData] = await Promise.all([getTicket(targetId), getTicketHistory(targetId)])
       if (activeRouteIdRef.current !== targetId || requestSeqRef.current !== seq) return
 
-      const [alertResult, taskResult, observableResult, messageResult, evidenceResult] = await Promise.allSettled([
+      const mayAssign = hasAssignPermission && caseData.canModify && !isFinished(caseData)
+      const [alertResult, taskResult, observableResult, messageResult, evidenceResult, assigneeResult] = await Promise.allSettled([
         canReadAlerts ? getAlertsForTicket(targetId) : Promise.resolve([]),
         getTasks(targetId),
         getObservables(targetId),
         getMessages(targetId),
         getEvidence(targetId),
+        mayAssign ? getTicketAssignees(targetId) : Promise.resolve([]),
       ])
       if (activeRouteIdRef.current !== targetId || requestSeqRef.current !== seq) return
 
@@ -196,8 +200,9 @@ export default function CaseDetailPage() {
       if (observableResult.status === 'fulfilled') setObservables(observableResult.value)
       if (messageResult.status === 'fulfilled') setMessages(messageResult.value)
       if (evidenceResult.status === 'fulfilled') setEvidence(evidenceResult.value)
+      if (assigneeResult.status === 'fulfilled') setAssignees(assigneeResult.value)
 
-      const failed = [alertResult, taskResult, observableResult, messageResult, evidenceResult]
+      const failed = [alertResult, taskResult, observableResult, messageResult, evidenceResult, assigneeResult]
         .find(result => result.status === 'rejected')
       setLoadError(failed && failed.status === 'rejected'
         ? `Part of this case could not be loaded: ${failed.reason instanceof Error ? failed.reason.message : 'unknown error'}`
@@ -210,7 +215,7 @@ export default function CaseDetailPage() {
         setLoading(false)
       }
     }
-  }, [canReadAlerts])
+  }, [canReadAlerts, hasAssignPermission])
 
   useEffect(() => {
     activeRouteIdRef.current = routeId
@@ -223,6 +228,7 @@ export default function CaseDetailPage() {
     setObservables([])
     setMessages([])
     setEvidence([])
+    setAssignees([])
     setLoadError(null)
     setActionError(null)
     setBusy(false)
@@ -289,6 +295,15 @@ export default function CaseDetailPage() {
     })
   }
 
+  // Assigning to a colleague keeps the status: the analysis starts when they begin.
+  function assignTo(current: Ticket, userId: string) {
+    if (userId === user?.id) {
+      pickUp(current)
+      return
+    }
+    void run(() => assignTicket(current.id, userId))
+  }
+
   // Unassigning puts the case back in the queue of its tier.
   function unassign(current: Ticket) {
     void run(() => assignTicket(current.id, null))
@@ -348,6 +363,7 @@ export default function CaseDetailPage() {
   const canEscalate = canUpdate && ticket.tier < 3 && !isFinished(ticket)
   const canClose = canUpdate && ticket.nextStatuses.includes('Closed')
   const otherStatuses = ticket.nextStatuses.filter(status => status !== 'Closed')
+  const otherAssignees = assignees.filter(assignee => assignee.id !== ticket.assignedUserId)
   const doneTasks = tasks.filter(task => task.isDone).length
 
   const tabs: { id: Tab; label: string }[] = [
@@ -380,11 +396,27 @@ export default function CaseDetailPage() {
                 Escalate to Tier {ticket.tier + 1}
               </Button>
             )}
-            {canAssign && ticket.assignedUserId === null && !isFinished(ticket) && (
+            {canAssign && canUpdate && ticket.assignedUserId === null && !isFinished(ticket) && (
               <Button type="button" variant="secondary" loading={busy} onClick={() => pickUp(ticket)}>Assign to me</Button>
             )}
             {canAssign && assignedToMe && !isFinished(ticket) && (
               <Button type="button" variant="secondary" loading={busy} onClick={() => unassign(ticket)}>Unassign</Button>
+            )}
+            {canAssign && !isFinished(ticket) && otherAssignees.length > 0 && (
+              <DropDown
+                className={styles.statusSelect}
+                aria-label={`Assign ${caseReference(ticket.id)} to a colleague`}
+                value=""
+                loading={busy}
+                onChange={event => assignTo(ticket, event.target.value)}
+              >
+                <option value="" disabled>Assign to…</option>
+                {otherAssignees.map(assignee => (
+                  <option key={assignee.id} value={assignee.id}>
+                    {assignee.name} ({assignee.id === user?.id ? 'you' : roleShort(assignee.role)})
+                  </option>
+                ))}
+              </DropDown>
             )}
             {canUpdate && otherStatuses.length > 0 && (
               <DropDown

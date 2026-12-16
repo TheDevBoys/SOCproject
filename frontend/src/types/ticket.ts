@@ -30,6 +30,14 @@ export type Ticket = {
   escalatedByName: string | null
 }
 
+// Mirrors DTOs/TicketAssigneeDto.cs: a colleague who can handle this case.
+export type TicketAssignee = {
+  id: string
+  name: string
+  // Role key, for example "Tier2".
+  role: string
+}
+
 // Mirrors DTOs/TicketHistoryDto.cs: one line in the history of a case.
 export type TicketHistoryItem = {
   id: number

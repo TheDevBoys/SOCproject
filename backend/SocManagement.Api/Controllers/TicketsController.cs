@@ -21,6 +21,9 @@ namespace SocManagement.Api.Controllers;
 
 public class TicketsController : ControllerBase
 {
+    private const string CannotBeAssignedMessage =
+        "This employee cannot handle this case. They need full access to the customer, permission to update cases and a high enough tier.";
+
     // verbinding met de database. private en readonly dit betekend dat dit alleen deze klasse er bij mag en na het instellen niet meer aangepast kan worden.
     private readonly SocDbContext _context;
     // De statussen van een case staan in Models/TicketStatuses.cs, precies zoals de standaard-SLA ze noemt.
@@ -137,11 +140,11 @@ public class TicketsController : ControllerBase
         // HasValue = true als AssignedUserId niet null is.
         if (dto.AssignedUserId.HasValue)
         {
-            // Zoek of er een gebruiker met dit Id in de database staat.
+            // Mag deze medewerker het ticket behandelen? Een nieuw ticket begint op tier 1.
             // .Value haalt de echte Guid uit de Guid? (die mag null zijn).
-            if (!await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, dto.CustomerId))
+            if (!await _customerScope.TicketAssignees(dto.CustomerId, 1).AnyAsync(u => u.Id == dto.AssignedUserId.Value))
             {
-                return BadRequest("Assign the case to an active SOC employee with access to this customer.");
+                return BadRequest(CannotBeAssignedMessage);
             }
         }
 
@@ -260,6 +263,33 @@ public class TicketsController : ControllerBase
         // nu geven de aangepast dto terug dus de 2e ronden van de dto waar die na de database weer na de model word terug gestuurd.
         return Ok(await GetDtoAsync(ticket.Id));
     }
+
+    // GET api/tickets/5/assignees
+    // De collega's aan wie dit ticket kan worden toegewezen, voor de keuzelijst op het casescherm.
+    [HttpGet("{id:int}/assignees")]
+    [Authorize(Policy = Permissions.Tickets.Assign)]
+    public async Task<ActionResult<List<TicketAssigneeDto>>> GetAssignees(int id)
+    {
+        var ticket = await _context.Tickets.FindAsync(id);
+
+        if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))
+        {
+            return NotFound();
+        }
+
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
+        {
+            return Forbid();
+        }
+
+        var assignees = await _customerScope.TicketAssignees(ticket.CustomerId, ticket.Tier)
+            .OrderBy(u => u.Name)
+            .Select(u => new TicketAssigneeDto { Id = u.Id, Name = u.Name, Role = u.AccessRole.Key })
+            .ToListAsync();
+
+        return Ok(assignees);
+    }
+
     [HttpPatch("{id:int}/assign")]
     [Authorize(Policy = Permissions.Tickets.Assign)] // recht ticket.assign
     public async Task<ActionResult<TicketDto>> AssignTicket(int id, AssignTicketDto dto)
@@ -281,15 +311,15 @@ public class TicketsController : ControllerBase
 
         if (dto.AssignedUserId.HasValue) 
         {
-            if (!await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, ticket.CustomerId))
-            {
-                return BadRequest("Assign the case to an active SOC employee with access to this customer.");
-            }
-
-            assigneeName = await _context.Users
+            assigneeName = await _customerScope.TicketAssignees(ticket.CustomerId, ticket.Tier)
                 .Where(u => u.Id == dto.AssignedUserId.Value)
                 .Select(u => u.Name)
-                .FirstAsync();
+                .FirstOrDefaultAsync();
+
+            if (assigneeName == null)
+            {
+                return BadRequest(CannotBeAssignedMessage);
+            }
         }
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 

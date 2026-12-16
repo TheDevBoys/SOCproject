@@ -1,5 +1,5 @@
 import { apiFetch } from './api'
-import type { Ticket, TicketHistoryItem, TicketStatus } from '../types/ticket'
+import type { Ticket, TicketAssignee, TicketHistoryItem, TicketStatus } from '../types/ticket'
 
 export function getTickets() {
   return apiFetch<Ticket[]>('/tickets')
@@ -18,6 +18,11 @@ export function getTicketHistory(id: number) {
 // A reason is required for "Waiting on customer": it pauses the SLA.
 export function updateTicketStatus(id: number, status: TicketStatus, reason?: string) {
   return apiFetch<Ticket>(`/tickets/${id}/status`, { method: 'PATCH', body: { status, reason } })
+}
+
+// The colleagues this case can be assigned to.
+export function getTicketAssignees(id: number) {
+  return apiFetch<TicketAssignee[]>(`/tickets/${id}/assignees`)
 }
 
 // userId null removes the assignment.
