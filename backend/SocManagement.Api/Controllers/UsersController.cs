@@ -246,11 +246,6 @@ public class UsersController : ControllerBase
             return Forbid();
         }
 
-        if (administratorId == id)
-        {
-            return BadRequest(new { message = "You cannot reset your own MFA. Ask another Superuser." });
-        }
-
         if (!request.IdentityVerified)
         {
             return BadRequest(new { message = "Confirm that you have verified the user's identity." });
