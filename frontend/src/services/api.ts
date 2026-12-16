@@ -7,6 +7,8 @@ export class ApiError extends Error {
   }
 }
 
+const serverUnavailable = 'The server is not available. Try again in a moment.'
+
 type ApiOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
@@ -23,6 +25,9 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
     cache: 'no-store',
     headers: hasBody && !isForm ? { 'Content-Type': 'application/json' } : undefined,
     body: !hasBody ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
+  }).catch(() => {
+    // No response at all, for example without a network connection.
+    throw new ApiError(serverUnavailable, 0)
   })
 
   // The backend answers with JSON, plain text (for example BadRequest("...")) or nothing.
@@ -45,6 +50,11 @@ function parseBody(text: string): unknown {
 }
 
 function errorMessage(status: number, data: unknown): string {
+  // Plain text with a 5xx status comes from the proxy when the backend is down ("Internal Server Error").
+  if (typeof data === 'string' && status >= 500) {
+    return serverUnavailable
+  }
+
   if (typeof data === 'string' && data.trim() !== '') {
     return data
   }
