@@ -28,6 +28,10 @@ export default function ChangePasswordForm() {
       setError('Passwords do not match.')
       return
     }
+    if (newPassword === currentPassword) {
+      setError('Your new password must be different from your current password.')
+      return
+    }
     setLoading(true)
     try {
       const result = await changePassword({

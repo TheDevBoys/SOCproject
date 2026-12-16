@@ -31,9 +31,10 @@ public enum StepUpResult
     Unavailable
 }
 
-public record ChangePasswordResult(bool Succeeded, bool InvalidRequest, string? SecurityStamp)
+public record ChangePasswordResult(bool Succeeded, bool InvalidRequest, string? SecurityStamp, bool PasswordReused = false)
 {
     public static ChangePasswordResult Changed(string securityStamp) => new(true, false, securityStamp);
     public static ChangePasswordResult Failed() => new(false, false, null);
     public static ChangePasswordResult Invalid() => new(false, true, null);
+    public static ChangePasswordResult Reused() => new(false, false, null, true);
 }
