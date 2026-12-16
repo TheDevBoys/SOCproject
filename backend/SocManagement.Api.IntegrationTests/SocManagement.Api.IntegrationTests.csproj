@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\SocManagement.Api\SocManagement.Api.csproj" />
     <Content Include="TestData\test-accounts.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\testdata\ocsf-alerts.json" Link="TestData\ocsf-alerts.json" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>
