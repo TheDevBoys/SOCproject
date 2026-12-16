@@ -30,6 +30,24 @@ export type Ticket = {
   escalatedByName: string | null
 }
 
+// Mirrors DTOs/CreateTicketDto.cs. The backend sets the status, tier and SLA timers.
+export type NewTicket = {
+  title: string
+  description: string
+  severity: Severity
+  // Empty: the backend uses the severity.
+  priority: Priority | ''
+  customerId: number
+}
+
+// The filters on the Cases page. Empty = no filter. Dates are "2026-12-16".
+export type TicketFilters = {
+  customerId: string
+  priority: Priority | ''
+  from: string
+  to: string
+}
+
 // Mirrors DTOs/TicketAssigneeDto.cs: a colleague who can handle this case.
 export type TicketAssignee = {
   id: string

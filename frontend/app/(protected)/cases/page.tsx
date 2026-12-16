@@ -4,16 +4,18 @@ import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Button from '../../../src/components/ui/Button'
 import DropDown from '../../../src/components/ui/DropDown'
+import TextField from '../../../src/components/ui/TextField'
 import SlaBadge from '../../../src/components/sla/SlaBadge'
 import { useAuth } from '../../../src/hooks/useAuth'
 import { useNow } from '../../../src/hooks/useNow'
 import { usePermission } from '../../../src/hooks/usePermission'
-import { assignTicket, getTickets, updateTicketStatus } from '../../../src/services/tickets'
+import { assignTicket, getTickets, noTicketFilters, updateTicketStatus } from '../../../src/services/tickets'
 import { formatShortDateTime } from '../../../src/utils/dates'
 import { slaSortKey } from '../../../src/utils/sla'
+import NewCaseDialog from './components/NewCaseDialog'
 import styles from './page.module.css'
 import type { CaseTab } from '../../../src/types/case'
-import type { Severity, Ticket, TicketStatus } from '../../../src/types/ticket'
+import type { Severity, Ticket, TicketFilters, TicketStatus } from '../../../src/types/ticket'
 
 const severityBadges: Record<Severity, string> = {
   Critical: styles.critical,
@@ -82,9 +84,15 @@ export default function CasesPage() {
   const { user } = useAuth()
   const canUpdate = usePermission('ticket.update')
   const canAssign = usePermission('ticket.assign')
+  const canCreate = usePermission('ticket.create')
   const now = useNow()
 
   const [tickets, setTickets] = useState<Ticket[]>([])
+  const [filters, setFilters] = useState<TicketFilters>(noTicketFilters)
+  // The customers seen in the list so far, so the options stay when a filter is active.
+  const [customerNames, setCustomerNames] = useState<Record<number, string>>({})
+  const [creating, setCreating] = useState(false)
+  const [createdCase, setCreatedCase] = useState<Ticket | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -100,9 +108,10 @@ export default function CasesPage() {
   const load = useCallback(async () => {
     const requestId = ++loadRequestRef.current
     try {
-      const data = await getTickets()
+      const data = await getTickets(filters)
       if (!mountedRef.current || requestId !== loadRequestRef.current) return
       setTickets(data)
+      setCustomerNames(current => ({ ...current, ...Object.fromEntries(data.map(item => [item.customerId, item.customerName])) }))
       setLoadError(null)
     } catch (err) {
       if (!mountedRef.current || requestId !== loadRequestRef.current) return
@@ -112,7 +121,7 @@ export default function CasesPage() {
         setLoading(false)
       }
     }
-  }, [])
+  }, [filters])
 
   useEffect(() => {
     mountedRef.current = true
@@ -165,6 +174,18 @@ export default function CasesPage() {
       return openCases.filter(item => item.status === 'Waiting on customer')
     }
     return openCases
+  }
+
+  function changeFilter(changes: Partial<TicketFilters>) {
+    setFilters(current => ({ ...current, ...changes }))
+    setPage(0)
+  }
+
+  function showCreated(ticket: Ticket) {
+    setCreating(false)
+    setCreatedCase(ticket)
+    selectTab('open')
+    void load()
   }
 
   function ownerLabel(ticket: Ticket) {
@@ -233,12 +254,44 @@ export default function CasesPage() {
   return (
     <main className={styles.main}>
       <div className={styles.pageHeader}>
-        <h1>Cases</h1>
-        <p>
-          Investigations created from alerts. Every case has two SLA timers: the response time runs until the case is
-          opened, the resolution time until it is resolved. Waiting on the customer pauses the resolution time.
-        </p>
+        <div>
+          <h1>Cases</h1>
+          <p>
+            Investigations created from alerts or registered by hand. Every case has two SLA timers: the response time
+            runs until the case is opened, the resolution time until it is resolved. Waiting on the customer pauses the resolution time.
+          </p>
+        </div>
+        {canCreate && <Button onClick={() => setCreating(true)}>New case</Button>}
       </div>
+
+      {creating && <NewCaseDialog onClose={() => setCreating(false)} onCreated={showCreated} />}
+      {createdCase && (
+        <p role="status" className={styles.success}>
+          <Link href={`/cases/${createdCase.id}`} className={styles.caseLink}>{caseReference(createdCase)}</Link>{' '}
+          was created for {createdCase.customerName}.
+        </p>
+      )}
+
+      <section className={styles.filters} aria-label="Filter cases">
+        <DropDown id="case-customer" label="Customer" value={filters.customerId} onChange={event => changeFilter({ customerId: event.target.value })}>
+          <option value="">All customers</option>
+          {Object.entries(customerNames).sort(([, a], [, b]) => a.localeCompare(b)).map(([id, name]) => (
+            <option key={id} value={id}>{name}</option>
+          ))}
+        </DropDown>
+        <DropDown id="case-priority" label="Priority" value={filters.priority} onChange={event => changeFilter({ priority: event.target.value as TicketFilters['priority'] })}>
+          <option value="">All priorities</option>
+          <option value="Critical">Critical</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </DropDown>
+        <TextField id="case-from" label="Created from" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter({ from: event.target.value })} />
+        <TextField id="case-to" label="Created until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter({ to: event.target.value })} />
+        <Button variant="secondary" disabled={Object.values(filters).every(value => value === '')} onClick={() => changeFilter(noTicketFilters)}>
+          Clear filters
+        </Button>
+      </section>
 
       {loadError && <p role="alert" className={styles.error}>{loadError}</p>}
       {actionError && <p role="alert" className={styles.error}>{actionError}</p>}
