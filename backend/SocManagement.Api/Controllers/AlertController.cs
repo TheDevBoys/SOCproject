@@ -343,6 +343,8 @@ public class AlertController : ControllerBase
             return Conflict("Alert is already linked to a case.");
         }
 
+        var priority = TicketPriorities.FromSeverity(alert.Severity);
+
         // Nieuw ticket met de gegevens van de alert.
         var ticket = new Ticket
         {
@@ -351,7 +353,8 @@ public class AlertController : ControllerBase
             Status = TicketStatuses.New,   // nog niemand is met de analyse begonnen
             Severity = alert.Severity,
             // Startwaarde: de ernst van de alert. De Security Coordinator kan dit later aanpassen.
-            Priority = TicketPriorities.FromSeverity(alert.Severity).ToString(),
+            Priority = priority.ToString(),
+            Tier = TicketTiers.ForPriority(priority),
             CreatedAt = DateTime.UtcNow,
             CustomerId = alert.CustomerId  // zelfde klant als de alert
         };

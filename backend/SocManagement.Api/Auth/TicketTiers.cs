@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using SocManagement.Api.Enums;
+using SocManagement.Api.Models;
 
 namespace SocManagement.Api.Auth;
 
@@ -7,6 +8,15 @@ namespace SocManagement.Api.Auth;
 // Tickets van een hogere tier mag hij wel bekijken.
 public static class TicketTiers
 {
+    // Op welke tier een nieuw ticket begint. Volgens de standaard-SLA behandelt minimaal Tier 3
+    // de kritieke tickets en minimaal Tier 2 de hoge: Tier 1 behandelt die nooit.
+    public static int ForPriority(TicketPriority priority) => priority switch
+    {
+        TicketPriority.Critical => 3,
+        TicketPriority.High => 2,
+        _ => 1
+    };
+
     public static bool CanModify(ClaimsPrincipal user, int ticketTier) =>
         ticketTier <= HighestTier(user.FindFirstValue(Permissions.RoleClaimType));
 

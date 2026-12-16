@@ -198,18 +198,6 @@ public class TicketsController : ControllerBase
             return Forbid();
         }
 
-        // Is er een gebruiker meegegeven? Dan moet die echt bestaan.
-        // HasValue = true als AssignedUserId niet null is.
-        if (dto.AssignedUserId.HasValue)
-        {
-            // Mag deze medewerker het ticket behandelen? Een nieuw ticket begint op tier 1.
-            // .Value haalt de echte Guid uit de Guid? (die mag null zijn).
-            if (!await _customerScope.TicketAssignees(dto.CustomerId, 1).AnyAsync(u => u.Id == dto.AssignedUserId.Value))
-            {
-                return BadRequest(CannotBeAssignedMessage);
-            }
-        }
-
         // Prioriteit: één van de vier uit de standaard-SLA. Leeg = de ernst als startwaarde.
         TicketPriority priority;
         if (string.IsNullOrWhiteSpace(dto.Priority))
@@ -221,6 +209,20 @@ public class TicketsController : ControllerBase
             return BadRequest("Priority must be Low, Medium, High or Critical.");
         }
 
+        var tier = TicketTiers.ForPriority(priority);
+
+        // Is er een gebruiker meegegeven? Dan moet die echt bestaan.
+        // HasValue = true als AssignedUserId niet null is.
+        if (dto.AssignedUserId.HasValue)
+        {
+            // Mag deze medewerker een ticket van deze tier behandelen?
+            // .Value haalt de echte Guid uit de Guid? (die mag null zijn).
+            if (!await _customerScope.TicketAssignees(dto.CustomerId, tier).AnyAsync(u => u.Id == dto.AssignedUserId.Value))
+            {
+                return BadRequest(CannotBeAssignedMessage);
+            }
+        }
+
         // new ticket model van de data uit de dto
         var ticket = new Ticket
         {
@@ -229,6 +231,7 @@ public class TicketsController : ControllerBase
             Status = TicketStatuses.New,  // een nieuwe case begint als New: nog niemand is begonnen
             Severity = dto.Severity,
             Priority = priority.ToString(),
+            Tier = tier,
             CreatedAt = DateTime.UtcNow,
             CustomerId = dto.CustomerId,
             AssignedUserId = dto.AssignedUserId
