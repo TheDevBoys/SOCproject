@@ -1,0 +1,127 @@
+{
+  "customers": [
+    "Test Bank Alpha",
+    "Test Care Beta"
+  ],
+  "rolePermissions": {
+    "Tier1": [
+      "ticket.read",
+      "alert.read"
+    ],
+    "Tier2": [
+      "ticket.read",
+      "ticket.update",
+      "alert.read",
+      "alert.triage"
+    ],
+    "AccountManager": [
+      "user.read",
+      "user.create",
+      "user.update",
+      "user.invite",
+      "customer.read"
+    ],
+    "Customer": [
+      "ticket.read"
+    ]
+  },
+  "accounts": [
+    {
+      "key": "Erim",
+      "name": "ErimTest Yıldırım",
+      "email": "erim.yildirim@devboyzTest.com",
+      "password": "Fictief-Kompas-2806!",
+      "role": "Superuser",
+      "status": "Active",
+      "mfaEnabled": true,
+      "mfaSecret": "PL5VRY64763NMGJR7TDO5RHGULSB3J25",
+      "customer": null,
+      "directPermissions": [],
+      "customerAccess": []
+    },
+    {
+      "key": "Nazih",
+      "name": "NazihTest Karadağ",
+      "email": "nazih.karadag@devboyzTest.com",
+      "password": "Fictief-Lantaarn-8938!",
+      "role": "Superuser",
+      "status": "Active",
+      "mfaEnabled": true,
+      "mfaSecret": "BSEL4C4EPQFWB2VQWTOBO7QWPLXKOAML",
+      "customer": null,
+      "directPermissions": [],
+      "customerAccess": []
+    },
+    {
+      "key": "Yannick",
+      "name": "YannickTest Aksoy",
+      "email": "yannick.aksoy@devboyzTest.com",
+      "password": "Fictief-Molen-2452!",
+      "role": "Tier1",
+      "status": "Active",
+      "mfaEnabled": true,
+      "mfaSecret": null,
+      "customer": null,
+      "directPermissions": [],
+      "customerAccess": []
+    },
+    {
+      "key": "Boran",
+      "name": "BoranTest Demirci",
+      "email": "boran.demirci@devboyzTest.com",
+      "password": "Fictief-Anker-2840!",
+      "role": "Tier2",
+      "status": "Active",
+      "mfaEnabled": true,
+      "mfaSecret": "YHNHIOQU7JLUZ2XWPP5SKSMLW2HCIMUS",
+      "customer": null,
+      "directPermissions": [
+        "audit.read"
+      ],
+      "customerAccess": [
+        {
+          "customer": "Test Bank Alpha",
+          "accessLevel": "FullAccess",
+          "expired": false
+        }
+      ]
+    },
+    {
+      "key": "Stijn",
+      "name": "StijnTest Korkmaz",
+      "email": "stijn.korkmaz@devboyzTest.com",
+      "password": "Fictief-Duinen-1435!",
+      "role": "AccountManager",
+      "status": "Active",
+      "mfaEnabled": false,
+      "mfaSecret": null,
+      "customer": null,
+      "directPermissions": [],
+      "customerAccess": [
+        {
+          "customer": "Test Bank Alpha",
+          "accessLevel": "ReadOnly",
+          "expired": false
+        },
+        {
+          "customer": "Test Care Beta",
+          "accessLevel": "FullAccess",
+          "expired": true
+        }
+      ]
+    },
+    {
+      "key": "Mesto",
+      "name": "MestoTest Özdemir",
+      "email": "mesto.ozdemir@devboyzTest.com",
+      "password": "Fictief-Veerpont-8299!",
+      "role": "Customer",
+      "status": "Active",
+      "mfaEnabled": true,
+      "mfaSecret": "WGFM6KV5CKC7GBVCWZUXDDUJGZITAFBX",
+      "customer": "Test Care Beta",
+      "directPermissions": [],
+      "customerAccess": []
+    }
+  ]
+}
