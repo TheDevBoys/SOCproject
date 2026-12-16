@@ -15,6 +15,7 @@ import { usePermission } from '../../../src/hooks/usePermission'
 import { getCustomers } from '../../../src/services/customers'
 import type { Alert, AlertFilters, AlertSeverity, AlertStatus } from '../../../src/types/alert'
 import type { CustomerSummary } from '../../../src/types/customer'
+import { formatAge, formatShortDateTime, parseApiDate } from '../../../src/utils/dates'
 
 /* =========================
    Types
@@ -55,22 +56,7 @@ const defaultFilters: AlertFilters = {
 
 const alertCode = (id: number) => `ALR-${id}`
 
-const toDate = (timestamp: string) => new Date(timestamp.endsWith('Z') ? timestamp : `${timestamp}Z`)
-
-const minutesAgo = (timestamp: string, now: number) =>
-  Math.max(0, Math.floor((now - toDate(timestamp).getTime()) / 60000))
-
-const formatTime = (timestamp: string) =>
-  toDate(timestamp).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
-
 const isOpen = (alert: Alert) => alert.status === 'New' || alert.status === 'In triage'
-
-// 192 -> "3 h 12 min ago"
-const formatAgo = (minutes: number) => {
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  return hours > 0 ? `${hours} h ${rest} min ago` : `${rest} min ago`
-}
 
 /* =========================
    Page
@@ -388,8 +374,8 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                     </td>
                     <td>{alert.customerName}</td>
                     <td>
-                      {formatTime(alert.timestamp)}
-                      <span className={styles.subText}>{formatAgo(minutesAgo(alert.timestamp, now))}</span>
+                      {formatShortDateTime(alert.timestamp, now)}
+                      <span className={styles.subText}>{formatAge(alert.timestamp, now)}</span>
                     </td>
                     <td className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
                     <td>
@@ -537,7 +523,7 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
   const properties = [
     { label: 'Customer', value: alert.customerName },
     { label: 'Assigned', value: alert.assignedUserName ?? 'Unassigned' },
-    { label: 'Received', value: `${formatTime(alert.timestamp)} (${formatAgo(minutesAgo(alert.timestamp, now))})` },
+    { label: 'Received', value: `${formatShortDateTime(alert.timestamp, now)} (${formatAge(alert.timestamp, now)})` },
     { label: 'Priority', value: `${alert.score} of 100` },
   ]
 
@@ -581,7 +567,7 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
           <Card title="Details" titleId="details-title">
             <dl className={styles.details}>
               <div><dt>Title</dt><dd>{alert.title}</dd></div>
-              <div><dt>Time</dt><dd className={styles.mono}>{toDate(alert.timestamp).toLocaleString('en-GB')}</dd></div>
+              <div><dt>Time</dt><dd className={styles.mono}>{new Date(parseApiDate(alert.timestamp)).toLocaleString('en-GB')}</dd></div>
               <div><dt>Severity</dt><dd>{alert.severity}</dd></div>
               <div><dt>Source</dt><dd>{alert.source}</dd></div>
               <div><dt>Source detail</dt><dd className={styles.mono}>{alert.sourceDetail}</dd></div>
@@ -622,7 +608,7 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
                     <button type="button" className={styles.relatedButton} onClick={() => onChanged(item)}>
                       {item.title}
                     </button>
-                    <span>{alertCode(item.id)} · {item.source} · {formatAgo(minutesAgo(item.timestamp, now))}</span>
+                    <span>{alertCode(item.id)} · {item.source} · {formatAge(item.timestamp, now)}</span>
                   </li>
                 ))}
               </ul>
