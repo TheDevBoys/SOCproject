@@ -361,7 +361,7 @@ export default function CaseDetailPage() {
 
   return (
     <main className={listStyles.main}>
-      {!ticket.canModify && <p>You have read-only access to this customer.</p>}
+      {!ticket.canModify && <p>You have read-only access to this case.</p>}
       {/* Header: badges, title, actions and the SLA countdown */}
       <section className={styles.header}>
         <div className={styles.headerMain}>

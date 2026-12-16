@@ -56,6 +56,9 @@ public class CustomerScope : ICustomerScope
     public Task<bool> CanModifyAsync(ClaimsPrincipal user, int customerId) =>
         HasAccessAsync(user, customerId, true);
 
+    public async Task<bool> CanModifyTicketAsync(ClaimsPrincipal user, int customerId, int ticketTier) =>
+        TicketTiers.CanModify(user, ticketTier) && await CanModifyAsync(user, customerId);
+
     private async Task<bool> HasAccessAsync(ClaimsPrincipal user, int customerId, bool modify)
     {
         if (Permissions.IsSuperuser(user)) return true;

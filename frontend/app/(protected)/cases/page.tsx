@@ -332,7 +332,7 @@ export default function CasesPage() {
                     {/* No owner yet: you can pick the case up right here. */}
                     <div className={styles.owner}>
                       <span>{ownerLabel(item)}</span>
-                      {canAssign && item.assignedUserId === null && !isFinished(item) && (
+                      {canAssign && item.canModify && item.assignedUserId === null && !isFinished(item) && (
                         <button
                           type="button"
                           className={styles.pickUp}
@@ -352,7 +352,7 @@ export default function CasesPage() {
                   {showActions && (
                     <td>
                       <div className={styles.rowActions}>
-                        {canUpdate && item.nextStatuses.length > 0 && (
+                        {canUpdate && item.canModify && item.nextStatuses.length > 0 && (
                           <DropDown
                             aria-label={`Change status of ${caseReference(item)}`}
                             value=""

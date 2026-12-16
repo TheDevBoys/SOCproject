@@ -85,8 +85,9 @@ public class TicketsController : ControllerBase
         tickets.ForEach(ticket =>
         {
             Complete(ticket, now);
-            ticket.CanModify = modifiable == null || modifiable.Contains(ticket.CustomerId);
-            ticket.CanDownloadEvidence = ticket.CanModify && canDownload;
+            var canModifyCustomer = modifiable == null || modifiable.Contains(ticket.CustomerId);
+            ticket.CanModify = canModifyCustomer && TicketTiers.CanModify(User, ticket.Tier);
+            ticket.CanDownloadEvidence = canModifyCustomer && canDownload;
         });
 
         return Ok(tickets);// returnt de lijst met tickets in een ok response. dankzijn ActionResult<list..
@@ -206,7 +207,7 @@ public class TicketsController : ControllerBase
             return NotFound();
         }
 
-        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
         {
             return Forbid();
         }
@@ -270,7 +271,7 @@ public class TicketsController : ControllerBase
             return NotFound();
         }
 
-        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
         {
             return Forbid();
         }
@@ -374,7 +375,7 @@ public class TicketsController : ControllerBase
             return NotFound();
         }
 
-        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
         {
             return Forbid();
         }
@@ -425,8 +426,10 @@ public class TicketsController : ControllerBase
 
     private async Task SetCapabilitiesAsync(TicketDto ticket)
     {
-        ticket.CanModify = await _customerScope.CanModifyAsync(User, ticket.CustomerId);
-        ticket.CanDownloadEvidence = ticket.CanModify &&
+        // Bewijs downloaden is lezen: daarvoor telt de tier van het ticket niet.
+        var canModifyCustomer = await _customerScope.CanModifyAsync(User, ticket.CustomerId);
+        ticket.CanModify = canModifyCustomer && TicketTiers.CanModify(User, ticket.Tier);
+        ticket.CanDownloadEvidence = canModifyCustomer &&
             (Permissions.IsSuperuser(User) || User.HasClaim(Permissions.ClaimType, Permissions.Evidence.Download));
     }
 

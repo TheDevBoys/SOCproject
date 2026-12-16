@@ -15,6 +15,9 @@ public interface ICustomerScope
 
     Task<bool> CanModifyAsync(ClaimsPrincipal user, int customerId);
 
+    // Mag deze gebruiker dit ticket wijzigen? Kijkt naar de klant én naar de tier van het ticket.
+    Task<bool> CanModifyTicketAsync(ClaimsPrincipal user, int customerId, int ticketTier);
+
     Task<List<int>?> GetModifiableCustomerIdsAsync(ClaimsPrincipal user);
 
     Task<bool> CanBeAssignedAsync(Guid userId, int customerId);

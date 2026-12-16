@@ -43,6 +43,66 @@ public sealed class RolesAndPermissionsScenarioTests(SqlServerFixture database) 
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task Scenario2_Tier1WithTicketPermissions_CannotChangeTicketOfHigherTier(int tier)
+    {
+        var ticket = await AddTicketAsync(Alpha, tier);
+        await GrantToTier1Async(Permissions.Tickets.Update, Permissions.Tickets.Assign, Permissions.Evidence.Download);
+        using var tier1 = await SignInTier1Async();
+        var self = await UserAsync(Yannick);
+        var changes = new (HttpMethod Method, string Path, object? Body)[]
+        {
+            (HttpMethod.Patch, "status", new { status = TicketStatuses.Open }),
+            (HttpMethod.Patch, "assign", new { assignedUserId = self.Id }),
+            (HttpMethod.Patch, "escalate", null),
+            (HttpMethod.Post, "tasks", new { title = "Taak" }),
+            (HttpMethod.Patch, "tasks/1", new { isDone = true }),
+            (HttpMethod.Post, "observables", new { type = "IP", value = "192.0.2.1", verdict = "Unknown", context = "" }),
+            (HttpMethod.Post, "evidence", new MultipartFormDataContent
+            {
+                { new ByteArrayContent([1]), "file", "bewijs.txt" },
+                { new StringContent("30"), "retentionDays" }
+            })
+        };
+
+        foreach (var (method, path, body) in changes)
+        {
+            using var response = await tier1.SendAsync(method, $"/api/tickets/{ticket}/{path}", body);
+            Assert.Equal((path, HttpStatusCode.Forbidden), (path, response.StatusCode));
+        }
+
+        using var detail = await tier1.GetAsync($"/api/tickets/{ticket}");
+        var dto = await ApiClient.JsonAsync(detail);
+        var unchanged = await TicketAsync(ticket);
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        Assert.False(dto.GetProperty("canModify").GetBoolean());
+        Assert.True(dto.GetProperty("canDownloadEvidence").GetBoolean());
+        Assert.Equal((TicketStatuses.New, tier, (Guid?)null), (unchanged.Status, unchanged.Tier, unchanged.AssignedUserId));
+    }
+
+    [Fact]
+    public async Task Scenario2_Analyst_CanEscalateOwnTierButNotChangeItAfterwards()
+    {
+        var ticket = await AddTicketAsync(Alpha);
+        await GrantToTier1Async(Permissions.Tickets.Update);
+        using var tier1 = await SignInTier1Async();
+        using var tier2 = await SignInAsync(Boran);
+
+        using var toTier2 = await EscalateAsync(tier1, ticket);
+        using var byTier1 = await SetStatusAsync(tier1, ticket);
+        using var byTier2 = await SetStatusAsync(tier2, ticket);
+        using var toTier3 = await EscalateAsync(tier2, ticket);
+        using var byTier2Again = await SetStatusAsync(tier2, ticket, TicketStatuses.Resolved);
+
+        Assert.Equal(HttpStatusCode.OK, toTier2.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, byTier1.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, byTier2.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, toTier3.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, byTier2Again.StatusCode);
+    }
+
     [Fact]
     public async Task Scenario3_CustomerUser_CannotOpenTicketOfOtherCustomer()
     {
@@ -132,17 +192,31 @@ public sealed class RolesAndPermissionsScenarioTests(SqlServerFixture database) 
         return await SignInAsync(Yannick with { MfaEnabled = false });
     }
 
-    private Task<int> AddTicketAsync(string customerName) => WithDatabaseAsync(async context =>
+    private Task<int> AddTicketAsync(string customerName, int tier = 1) => WithDatabaseAsync(async context =>
     {
         var ticket = new Ticket
         {
-            Title = "Testticket", Description = "Testticket", Status = TicketStatuses.New, Priority = "Low",
+            Title = "Testticket", Description = "Testticket", Status = TicketStatuses.New, Priority = "Low", Tier = tier,
             CreatedAt = DateTime.UtcNow, Customer = await context.Customers.SingleAsync(customer => customer.Name == customerName)
         };
         context.Tickets.Add(ticket);
         await context.SaveChangesAsync();
         return ticket.Id;
     });
+
+    private Task GrantToTier1Async(params string[] keys) => WithDatabaseAsync(async context =>
+    {
+        var role = await context.Roles.Include(r => r.Permissions).SingleAsync(r => r.Key == nameof(UserRole.Tier1));
+        foreach (var permission in await context.Permissions.Where(p => keys.Contains(p.Key)).ToListAsync())
+        {
+            role.Permissions.Add(permission);
+        }
+
+        return await context.SaveChangesAsync();
+    });
+
+    private static Task<HttpResponseMessage> EscalateAsync(ApiClient client, int ticket) =>
+        client.SendAsync(HttpMethod.Patch, $"/api/tickets/{ticket}/escalate");
 
     private Task<Ticket> TicketAsync(int id) =>
         WithDatabaseAsync(context => context.Tickets.AsNoTracking().SingleAsync(ticket => ticket.Id == id));
