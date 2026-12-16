@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect } from 'react'
 import styles from './PageTopbar.module.css'
+import SearchBar from './SearchBar'
 import { useAuth } from '../../hooks/useAuth'
 import { roleLabel } from '../../types/roleLabels'
 
@@ -28,6 +29,7 @@ export default function PageTopbar({ title, sampleData = false }: PageTopbarProp
   return (
     <header className={styles.topbar}>
       <p>{title}</p>
+      <SearchBar />
       <div className={styles.badges}>{sampleData && <span>Sample data</span>}
         {user && (
           <>
