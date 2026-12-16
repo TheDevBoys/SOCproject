@@ -56,8 +56,18 @@ public class TicketsController : ControllerBase
 
     [HttpGet]// dit is een get methode. deze methode wordt uitgevoerd als er een get request naar de route gestuurd wordt.
     [Authorize(Policy = Permissions.Tickets.Read)] // alleen gebruikers met het recht ticket.read
-    public async Task<ActionResult<List<TicketDto>>> GetTickets()
+    public async Task<ActionResult<List<TicketDto>>> GetTickets([FromQuery] TicketFilterDto filter)
     {
+        if (!string.IsNullOrWhiteSpace(filter.Status) && !TicketStatuses.All.Contains(filter.Status))
+        {
+            return BadRequest($"Status must be {string.Join(", ", TicketStatuses.All)}.");
+        }
+
+        if (filter.From > filter.To)
+        {
+            return BadRequest("From must be before to.");
+        }
+
         // Welke klanten mag deze gebruiker zien? (null = alle)
         var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
 
@@ -68,6 +78,39 @@ public class TicketsController : ControllerBase
         {
             // Contains wordt in SQL: WHERE CustomerId IN (1, 4, 7)
             query = query.Where(t => allowed.Contains(t.CustomerId));
+        }
+
+        // De filters komen bovenop de klantscheiding: filteren op een klant zonder toegang geeft een lege lijst.
+        if (filter.CustomerId.HasValue)
+        {
+            query = query.Where(t => t.CustomerId == filter.CustomerId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Status))
+        {
+            query = query.Where(t => t.Status == filter.Status);
+        }
+
+        if (filter.Priority.HasValue)
+        {
+            var priority = filter.Priority.Value.ToString();
+            query = query.Where(t => t.Priority == priority);
+        }
+
+        if (filter.From.HasValue)
+        {
+            query = query.Where(t => t.CreatedAt >= filter.From.Value);
+        }
+
+        if (filter.To.HasValue)
+        {
+            query = query.Where(t => t.CreatedAt <= filter.To.Value);
+        }
+
+        if (filter.AssignedToMe)
+        {
+            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            query = query.Where(t => t.AssignedUserId == userId);
         }
 
         var tickets = await query // de gefilterde tickets uit de db

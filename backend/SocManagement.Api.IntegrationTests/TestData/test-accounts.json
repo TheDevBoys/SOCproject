@@ -1,7 +1,8 @@
 {
   "customers": [
     "Test Bank Alpha",
-    "Test Care Beta"
+    "Test Care Beta",
+    "Test Energy Gamma"
   ],
   "rolePermissions": {
     "Tier1": [
