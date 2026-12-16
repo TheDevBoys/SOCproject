@@ -1,15 +1,15 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { Suspense, useState, useEffect } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useTopbarTitle } from '../../../src/components/layout/PageTopbar'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import SearchField from '../../../src/components/ui/SearchField'
 import DropDown from '../../../src/components/ui/DropDown'
 import styles from './page.module.css'
-import { assignAlert, closeAlertAsFalsePositive, getAlerts, linkAlert, promoteAlert } from '../../../src/services/alerts'
+import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlerts, linkAlert, promoteAlert } from '../../../src/services/alerts'
 import { useAuth } from '../../../src/hooks/useAuth'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { getCustomers } from '../../../src/services/customers'
@@ -63,6 +63,16 @@ const isOpen = (alert: Alert) => alert.status === 'New' || alert.status === 'In 
 ========================= */
 
 export default function AlertQueuePage() {
+  return (
+    <Suspense>
+      <AlertQueue />
+    </Suspense>
+  )
+}
+
+function AlertQueue() {
+  const router = useRouter()
+  const alertId = useSearchParams().get('alert')
   const [openAlert, setOpenAlert] = useState<Alert | null>(null)
   const [filters, setFilters] = useState<AlertFilters>(defaultFilters)
   const [now, setNow] = useState(Date.now())
@@ -74,10 +84,23 @@ export default function AlertQueuePage() {
     return () => clearInterval(timer)
   }, [])
 
+  useEffect(() => {
+    if (!alertId) return
+
+    getAlert(Number(alertId))
+      .then(setOpenAlert)
+      .catch(() => router.replace('/alert-queue'))
+  }, [alertId, router])
+
+  const closeAlert = () => {
+    setOpenAlert(null)
+    if (alertId) router.replace('/alert-queue')
+  }
+
   return (
     <main className={styles.main}>
       {openAlert ? (
-        <AlertDetailView alert={openAlert} now={now} onBack={() => setOpenAlert(null)} onChanged={setOpenAlert} />
+        <AlertDetailView alert={openAlert} now={now} onBack={closeAlert} onChanged={setOpenAlert} />
       ) : (
         <AlertListView filters={filters} setFilters={setFilters} now={now} onOpen={setOpenAlert} />
       )}
