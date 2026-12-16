@@ -155,6 +155,25 @@ public class TicketsController : ControllerBase
     return Ok(Complete(ticket, DateTime.UtcNow));
     }
 
+    // GET api/tickets/customers
+    // De klanten waarvoor deze gebruiker een ticket mag aanmaken, voor de keuzelijst in het formulier.
+    // Alleen id en naam: daarom is het recht customer.read hier niet nodig.
+    [HttpGet("customers")]
+    [Authorize(Policy = Permissions.Tickets.Create)]
+    public async Task<ActionResult<List<RequestableCustomerDto>>> GetCustomersForNewTicket()
+    {
+        // null = alle klanten (Superuser).
+        var modifiable = await _customerScope.GetModifiableCustomerIdsAsync(User);
+
+        var customers = await _context.Customers
+            .Where(c => modifiable == null || modifiable.Contains(c.Id))
+            .OrderBy(c => c.Name)
+            .Select(c => new RequestableCustomerDto { Id = c.Id, Name = c.Name })
+            .ToListAsync();
+
+        return Ok(customers);
+    }
+
     [HttpPost]
     [Authorize(Policy = Permissions.Tickets.Create)]
    public async Task<ActionResult<TicketDto>> CreateTicket(CreateTicketDto dto)
