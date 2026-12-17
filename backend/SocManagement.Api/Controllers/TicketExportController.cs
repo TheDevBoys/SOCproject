@@ -177,14 +177,11 @@ public class TicketExportController : ControllerBase
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (ticket == null)
+        // Bestaat niet, of hoort bij een klant waar je geen toegang toe hebt: allebei 404,
+        // net als bij GET /api/tickets/{id}. Een 403 zou verraden dat het ticket bestaat.
+        if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))
         {
             return NotFound();
-        }
-
-        if (!await _customerScope.CanAccessAsync(User, ticket.CustomerId))
-        {
-            return Forbid();
         }
 
         var canReadAlerts = Permissions.IsSuperuser(User) || User.HasClaim(Permissions.ClaimType, Permissions.Alerts.Read);

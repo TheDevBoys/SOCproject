@@ -80,14 +80,15 @@ public sealed class TicketExportTests(SqlServerFixture database) : Authenticatio
     }
 
     [Fact]
-    public async Task Pdf_ForTicketOfCustomerWithoutAccess_Returns403()
+    public async Task Pdf_ForTicketOfCustomerWithoutAccess_Returns404()
     {
+        // 404 en geen 403: net als GET /api/tickets/{id} mag de export niet verraden dat het ticket bestaat.
         var ticket = await AddTicketAsync(Beta, "Malware bij Beta");
         using var client = await SignInAsync(Boran);
 
         using var response = await client.GetAsync($"/api/tickets/{ticket}/export");
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.NotEqual("application/pdf", response.Content.Headers.ContentType?.MediaType);
         Assert.Empty(await AuditAsync(AuditActions.CaseExported));
     }
