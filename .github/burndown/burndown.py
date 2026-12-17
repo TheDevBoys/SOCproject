@@ -13,7 +13,8 @@ Story points: heeft minstens één issue in de sprint een waarde in het veld "Si
 op het projectbord (PROJECT_OWNER/PROJECT_NUMBER), dan telt het script punten in
 plaats van issues. Een issue zonder Size telt dan als 0 punten. Het bord lezen kan
 niet met de standaard GITHUB_TOKEN: daarvoor is PROJECT_TOKEN nodig. Zonder dat
-token, of zonder Size-waarden, telt het script gewoon issues.
+token, of zonder Size-waarden, telt het script gewoon issues. Size mag een getal zijn
+of een maat; maten worden omgerekend met SIZE_POINTS (XS=1, S=2, M=3, L=5, XL=8).
 
 Dagen van vóór de overstap naar GitHub kunnen uit seed/<sprint>.csv komen
 (kolommen datum,open,scope). Werk dat toen al klaar was, telt daarna mee in de scope.
@@ -42,6 +43,8 @@ PROJECT_TOKEN = os.environ.get("PROJECT_TOKEN", "")
 PROJECT_OWNER = os.environ.get("PROJECT_OWNER", REPO.split("/")[0])
 PROJECT_NUMBER = int(os.environ.get("PROJECT_NUMBER", "2"))
 SIZE_FIELD = os.environ.get("SIZE_FIELD", "Size")
+# Maat op het bord -> story points (Fibonacci). Hoofdletters maken niet uit.
+SIZE_POINTS = {"XS": 1, "S": 2, "M": 3, "L": 5, "XL": 8}
 ISSUE_TITLE = "📉 Burndown van de lopende sprint"
 API = f"https://api.github.com/repos/{REPO}/"
 MAANDEN = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
@@ -115,15 +118,26 @@ def points():
             content, value = node.get("content") or {}, node.get("fieldValueByName") or {}
             if (content.get("repository") or {}).get("nameWithOwner") != REPO:
                 continue
-            raw = value.get("number", value.get("name", value.get("text")))
-            try:
-                res[content["number"]] = float(str(raw).replace(",", "."))
-            except (TypeError, ValueError):
-                pass                                     # leeg of geen getal: telt niet mee
+            pts = size_to_points(value.get("number", value.get("name", value.get("text"))))
+            if pts is not None:                          # leeg of onbekend: telt niet mee
+                res[content["number"]] = pts
         if not items["pageInfo"]["hasNextPage"]:
             print(f"projectbord gelezen: {seen} kaarten, {len(res)} issues met een {SIZE_FIELD}")
             return res
         after = items["pageInfo"]["endCursor"]
+
+
+def size_to_points(raw):
+    """Waarde van het veld Size naar punten: een maat (XS..XL) of een getal. None als het geen van beide is."""
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if text.upper() in SIZE_POINTS:
+        return float(SIZE_POINTS[text.upper()])
+    try:
+        return float(text.replace(",", "."))
+    except ValueError:
+        return None
 
 
 def getal(x):
