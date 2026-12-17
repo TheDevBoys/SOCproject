@@ -29,6 +29,7 @@ import {
   getTicket,
   getTicketAssignees,
   getTicketHistory,
+  ticketPdfUrl,
   updateTicketStatus,
 } from '../../../../src/services/tickets'
 import { formatShortDateTime, parseApiDate } from '../../../../src/utils/dates'
@@ -457,6 +458,9 @@ export default function CaseDetailPage() {
                 Close case
               </Button>
             )}
+            <a className={listStyles.exportLink} href={ticketPdfUrl(ticket.id)} download>
+              Export (PDF)
+            </a>
           </div>
 
           {/* Only show the explanation when the escalate button is there. */}

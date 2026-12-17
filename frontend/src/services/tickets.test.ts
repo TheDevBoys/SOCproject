@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { escalateTicket, handoverTicket, noTicketFilters, ticketQuery } from './tickets'
+import { escalateTicket, handoverTicket, noTicketFilters, ticketPdfUrl, ticketQuery, ticketsExportUrl } from './tickets'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -39,5 +39,16 @@ describe('handoverTicket', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/tickets/7/handover', expect.objectContaining({
       method: 'PATCH', body: '{"toUserId":"u-2","explanation":"Half done","attentionPoints":"Check host X"}',
     }))
+  })
+})
+
+describe('export urls', () => {
+  it('exports the list with the same filters as the list', () => {
+    expect(ticketsExportUrl(noTicketFilters)).toBe('/api/tickets/export')
+    expect(ticketsExportUrl({ ...noTicketFilters, customerId: '4', priority: 'High' })).toBe('/api/tickets/export?customerId=4&priority=High')
+  })
+
+  it('exports one case as pdf', () => {
+    expect(ticketPdfUrl(12)).toBe('/api/tickets/12/export')
   })
 })
