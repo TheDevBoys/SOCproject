@@ -29,6 +29,7 @@ import os
 import pathlib
 import re
 import sys
+import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
 
@@ -92,19 +93,24 @@ def points():
     if not PROJECT_TOKEN:
         print("geen PROJECT_TOKEN: de burndown telt issues")
         return {}
-    res, after = {}, None
+    res, after, seen = {}, None, 0
     while True:
         req = urllib.request.Request(
             "https://api.github.com/graphql", method="POST",
             data=json.dumps({"query": SIZE_QUERY, "variables": {
                 "owner": PROJECT_OWNER, "number": PROJECT_NUMBER, "field": SIZE_FIELD, "after": after}}).encode(),
             headers={"Authorization": f"Bearer {PROJECT_TOKEN}", "Content-Type": "application/json"})
-        with urllib.request.urlopen(req) as r:
-            data = json.loads(r.read())
-        if data.get("errors"):
-            print("projectbord niet te lezen, de burndown telt issues:", data["errors"][0].get("message"))
+        try:
+            with urllib.request.urlopen(req) as r:
+                data = json.loads(r.read())
+        except urllib.error.URLError as e:              # bv. 401: token verlopen of ingetrokken
+            print("projectbord niet te lezen, de burndown telt issues:", e)
+            return {}
+        if data.get("errors") or not (data.get("data") or {}).get("organization"):
+            print("projectbord niet te lezen, de burndown telt issues:", (data.get("errors") or [{}])[0].get("message"))
             return {}
         items = data["data"]["organization"]["projectV2"]["items"]
+        seen += len(items["nodes"])
         for node in items["nodes"]:
             content, value = node.get("content") or {}, node.get("fieldValueByName") or {}
             if (content.get("repository") or {}).get("nameWithOwner") != REPO:
@@ -115,6 +121,7 @@ def points():
             except (TypeError, ValueError):
                 pass                                     # leeg of geen getal: telt niet mee
         if not items["pageInfo"]["hasNextPage"]:
+            print(f"projectbord gelezen: {seen} kaarten, {len(res)} issues met een {SIZE_FIELD}")
             return res
         after = items["pageInfo"]["endCursor"]
 
