@@ -79,3 +79,11 @@ export type Handover = {
 export function handoverTicket(id: number, handover: Handover) {
   return apiFetch<Ticket>(`/tickets/${id}/handover`, { method: 'PATCH', body: handover })
 }
+
+export function ticketsExportUrl(filters: TicketFilters) {
+  return `/api/tickets/export${ticketQuery(filters)}`
+}
+
+export function ticketPdfUrl(id: number) {
+  return `/api/tickets/${id}/export`
+}

@@ -9,7 +9,7 @@ import SlaBadge from '../../../src/components/sla/SlaBadge'
 import { useAuth } from '../../../src/hooks/useAuth'
 import { useNow } from '../../../src/hooks/useNow'
 import { usePermission } from '../../../src/hooks/usePermission'
-import { assignTicket, getTickets, noTicketFilters, updateTicketStatus } from '../../../src/services/tickets'
+import { assignTicket, getTickets, noTicketFilters, ticketsExportUrl, updateTicketStatus } from '../../../src/services/tickets'
 import { formatShortDateTime } from '../../../src/utils/dates'
 import { slaSortKey } from '../../../src/utils/sla'
 import NewCaseDialog from './components/NewCaseDialog'
@@ -261,7 +261,12 @@ export default function CasesPage() {
             runs until the case is opened, the resolution time until it is resolved. Waiting on the customer pauses the resolution time.
           </p>
         </div>
-        {canCreate && <Button onClick={() => setCreating(true)}>New case</Button>}
+        <div className={styles.headerActions}>
+          <a className={styles.exportLink} href={ticketsExportUrl(filters)} download>
+            Export (CSV)
+          </a>
+          {canCreate && <Button onClick={() => setCreating(true)}>New case</Button>}
+        </div>
       </div>
 
       {creating && <NewCaseDialog onClose={() => setCreating(false)} onCreated={showCreated} />}
