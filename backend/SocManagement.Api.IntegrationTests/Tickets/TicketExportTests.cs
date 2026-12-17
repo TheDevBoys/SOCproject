@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Auth;
 using SocManagement.Api.IntegrationTests.Fixtures;
 using SocManagement.Api.Models;
+using UglyToad.PdfPig;
 
 namespace SocManagement.Api.IntegrationTests.Tickets;
 
@@ -33,7 +34,23 @@ public sealed class TicketExportTests(SqlServerFixture database) : Authenticatio
     }
 
     [Fact]
-    public async Task Csv_UsesTheFilters()
+    public async Task Csv_ForCustomerUser_ContainsOnlyOwnCustomer()
+    {
+        var alpha = await AddTicketAsync(Alpha, "Phishing bij Alpha");
+        var beta = await AddTicketAsync(Beta, "Malware bij Beta");
+        using var client = await SignInAsync(Mesto);
+
+        using var response = await client.GetAsync("/api/tickets/export");
+        var csv = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains($"CASE-{beta:D4}", csv);
+        Assert.DoesNotContain($"CASE-{alpha:D4}", csv);
+        Assert.DoesNotContain(Alpha, csv);
+    }
+
+    [Fact]
+    public async Task Csv_UsesTheSameFiltersAsTheList()
     {
         await AddTicketAsync(Alpha, "Alpha");
         var beta = await AddTicketAsync(Beta, "Beta");
@@ -60,7 +77,7 @@ public sealed class TicketExportTests(SqlServerFixture database) : Authenticatio
     }
 
     [Fact]
-    public async Task Pdf_ReturnsFileAndIsWrittenToAuditLog()
+    public async Task Pdf_ContainsTicketAlertsAndHistory()
     {
         var ticket = await AddTicketAsync(Alpha, "Ransomware bij Alpha");
         await AddAlertAsync(ticket, "Mass file encryption");
@@ -68,15 +85,36 @@ public sealed class TicketExportTests(SqlServerFixture database) : Authenticatio
         using var client = await SignInAsync(Boran);
 
         using var response = await client.GetAsync($"/api/tickets/{ticket}/export");
-        var pdf = await response.Content.ReadAsByteArrayAsync();
+        var text = await PdfTextAsync(response);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal($"CASE-{ticket:D4}.pdf", response.Content.Headers.ContentDisposition?.FileName);
-        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
+        Assert.Contains("Ransomware bij Alpha", text);
+        Assert.Contains("Mass file encryption", text);
+        Assert.Contains("Status changed from New to Open", text);
 
         var audit = Assert.Single(await AuditAsync(AuditActions.CaseExported));
         Assert.Equal($"CASE-{ticket:D4}", audit.TargetName);
+    }
+
+    [Fact]
+    public async Task Pdf_ForCustomerUser_HasNoAlertsAndNoInternalMessages()
+    {
+        var ticket = await AddTicketAsync(Beta, "Malware bij Beta");
+        await AddAlertAsync(ticket, "Mass file encryption");
+        await AddHistoryAsync(ticket, "Status changed from New to Open");
+        await AddHistoryAsync(ticket, "Internal message posted");
+        using var client = await SignInAsync(Mesto);
+
+        using var response = await client.GetAsync($"/api/tickets/{ticket}/export");
+        var text = await PdfTextAsync(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Malware bij Beta", text);
+        Assert.Contains("Status changed from New to Open", text);
+        Assert.DoesNotContain("Mass file encryption", text);
+        Assert.DoesNotContain("Internal message posted", text);
     }
 
     [Fact]
@@ -100,6 +138,12 @@ public sealed class TicketExportTests(SqlServerFixture database) : Authenticatio
         using var response = await client.GetAsync("/api/tickets/999999/export");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private static async Task<string> PdfTextAsync(HttpResponseMessage response)
+    {
+        using var pdf = PdfDocument.Open(await response.Content.ReadAsByteArrayAsync());
+        return string.Join(" ", pdf.GetPages().Select(page => page.Text));
     }
 
     private Task<int> CustomerIdAsync(string name) =>

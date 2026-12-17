@@ -58,60 +58,14 @@ public class TicketsController : ControllerBase
     [Authorize(Policy = Permissions.Tickets.Read)] // alleen gebruikers met het recht ticket.read
     public async Task<ActionResult<List<TicketDto>>> GetTickets([FromQuery] TicketFilterDto filter)
     {
-        if (!string.IsNullOrWhiteSpace(filter.Status) && !TicketStatuses.All.Contains(filter.Status))
+        var error = TicketFilters.Validate(filter);
+        if (error != null)
         {
-            return BadRequest($"Status must be {string.Join(", ", TicketStatuses.All)}.");
+            return BadRequest(error);
         }
-
-        if (filter.From > filter.To)
-        {
-            return BadRequest("From must be before to.");
-        }
-
-        // Welke klanten mag deze gebruiker zien? (null = alle)
-        var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
 
         // IQueryable = een query die nog niet is uitgevoerd. We kunnen er dus nog een filter aan toevoegen.
-        IQueryable<Ticket> query = _context.Tickets.AsNoTracking();
-
-        if (allowed != null)
-        {
-            // Contains wordt in SQL: WHERE CustomerId IN (1, 4, 7)
-            query = query.Where(t => allowed.Contains(t.CustomerId));
-        }
-
-        // De filters komen bovenop de klantscheiding: filteren op een klant zonder toegang geeft een lege lijst.
-        if (filter.CustomerId.HasValue)
-        {
-            query = query.Where(t => t.CustomerId == filter.CustomerId.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(filter.Status))
-        {
-            query = query.Where(t => t.Status == filter.Status);
-        }
-
-        if (filter.Priority.HasValue)
-        {
-            var priority = filter.Priority.Value.ToString();
-            query = query.Where(t => t.Priority == priority);
-        }
-
-        if (filter.From.HasValue)
-        {
-            query = query.Where(t => t.CreatedAt >= filter.From.Value);
-        }
-
-        if (filter.To.HasValue)
-        {
-            query = query.Where(t => t.CreatedAt <= filter.To.Value);
-        }
-
-        if (filter.AssignedToMe)
-        {
-            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            query = query.Where(t => t.AssignedUserId == userId);
-        }
+        var query = await TicketFilters.ApplyAsync(_context.Tickets.AsNoTracking(), filter, _customerScope, User);
 
         var tickets = await query // de gefilterde tickets uit de db
         .OrderByDescending(t =>
