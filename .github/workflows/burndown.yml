@@ -34,6 +34,9 @@ jobs:
       - name: Burndown berekenen
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Leest story points (veld Size) van het projectbord. Leeg = de burndown telt issues.
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          PROJECT_NUMBER: "2"
           OUT_DIR: ${{ runner.temp }}/burndown
         run: python .github/burndown/burndown.py chart
 

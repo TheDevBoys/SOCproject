@@ -9,8 +9,15 @@ Per dag (Nederlandse tijd) telt het script:
   open  = issues die aan het einde van die dag in de milestone zaten en nog open waren
   scope = alle issues die aan het einde van die dag in de milestone zaten (open + gesloten)
 
+Story points: heeft minstens één issue in de sprint een waarde in het veld "Size"
+op het projectbord (PROJECT_OWNER/PROJECT_NUMBER), dan telt het script punten in
+plaats van issues. Een issue zonder Size telt dan als 0 punten. Het bord lezen kan
+niet met de standaard GITHUB_TOKEN: daarvoor is PROJECT_TOKEN nodig. Zonder dat
+token, of zonder Size-waarden, telt het script gewoon issues.
+
 Dagen van vóór de overstap naar GitHub kunnen uit seed/<sprint>.csv komen
 (kolommen datum,open,scope). Werk dat toen al klaar was, telt daarna mee in de scope.
+Een sprint met zo'n seed telt altijd issues, want de seed telt kaarten.
 
   python burndown.py chart   schrijft per sprint een PNG en CSV naar OUT_DIR
   python burndown.py issue   zet de grafiek van de lopende sprint in de burndown-issue
@@ -30,6 +37,10 @@ REPO = os.environ["GITHUB_REPOSITORY"]
 TOKEN = os.environ["GITHUB_TOKEN"]
 OUT = pathlib.Path(os.environ.get("OUT_DIR", "out"))
 SEED = pathlib.Path(__file__).with_name("seed")
+PROJECT_TOKEN = os.environ.get("PROJECT_TOKEN", "")
+PROJECT_OWNER = os.environ.get("PROJECT_OWNER", REPO.split("/")[0])
+PROJECT_NUMBER = int(os.environ.get("PROJECT_NUMBER", "2"))
+SIZE_FIELD = os.environ.get("SIZE_FIELD", "Size")
 ISSUE_TITLE = "📉 Burndown van de lopende sprint"
 API = f"https://api.github.com/repos/{REPO}/"
 MAANDEN = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
@@ -54,6 +65,62 @@ def paged(path):
         m = re.search(r'<([^>]+)>;\s*rel="next"', link)
         url = m.group(1) if m else None
     return out
+
+
+SIZE_QUERY = """
+query($owner: String!, $number: Int!, $field: String!, $after: String) {
+  organization(login: $owner) {
+    projectV2(number: $number) {
+      items(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          content { ... on Issue { number repository { nameWithOwner } } }
+          fieldValueByName(name: $field) {
+            ... on ProjectV2ItemFieldNumberValue { number }
+            ... on ProjectV2ItemFieldSingleSelectValue { name }
+            ... on ProjectV2ItemFieldTextValue { text }
+          }
+        }
+      }
+    }
+  }
+}"""
+
+
+def points():
+    """Story points per issuenummer uit het veld Size op het projectbord. Leeg zonder PROJECT_TOKEN."""
+    if not PROJECT_TOKEN:
+        print("geen PROJECT_TOKEN: de burndown telt issues")
+        return {}
+    res, after = {}, None
+    while True:
+        req = urllib.request.Request(
+            "https://api.github.com/graphql", method="POST",
+            data=json.dumps({"query": SIZE_QUERY, "variables": {
+                "owner": PROJECT_OWNER, "number": PROJECT_NUMBER, "field": SIZE_FIELD, "after": after}}).encode(),
+            headers={"Authorization": f"Bearer {PROJECT_TOKEN}", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req) as r:
+            data = json.loads(r.read())
+        if data.get("errors"):
+            print("projectbord niet te lezen, de burndown telt issues:", data["errors"][0].get("message"))
+            return {}
+        items = data["data"]["organization"]["projectV2"]["items"]
+        for node in items["nodes"]:
+            content, value = node.get("content") or {}, node.get("fieldValueByName") or {}
+            if (content.get("repository") or {}).get("nameWithOwner") != REPO:
+                continue
+            raw = value.get("number", value.get("name", value.get("text")))
+            try:
+                res[content["number"]] = float(str(raw).replace(",", "."))
+            except (TypeError, ValueError):
+                pass                                     # leeg of geen getal: telt niet mee
+        if not items["pageInfo"]["hasNextPage"]:
+            return res
+        after = items["pageInfo"]["endCursor"]
+
+
+def getal(x):
+    return f"{x:g}" if isinstance(x, float) else str(x)
 
 
 def ts(s):
@@ -109,9 +176,10 @@ def history():
     return hist
 
 
-def counts(hist, title, moment):
+def counts(hist, title, moment, weight=None):
+    """Open en scope op een moment; met weight (punten per issue) telt elk issue zijn punten."""
     open_, scope = 0, 0
-    for h in hist.values():
+    for n, h in hist.items():
         if h["created"] > moment:
             continue
         inside = False
@@ -129,9 +197,18 @@ def counts(hist, title, moment):
             if t > moment:
                 break
             is_open = val
-        scope += 1
-        open_ += is_open
+        w = 1 if weight is None else weight.get(n, 0)
+        scope += w
+        open_ += w if is_open else 0
     return open_, scope
+
+
+def sprint_weight(sp, hist, pts):
+    """Punten per issue als deze sprint story points gebruikt, anders None (issues tellen)."""
+    if not pts or read_seed(sp["slug"]):
+        return None
+    inside = {n for n, h in hist.items() if h["ms"] and h["ms"][-1][1] == sp["title"] and h["ms"][-1][2]}
+    return pts if any(n in pts for n in inside) else None
 
 
 def read_seed(slug):
@@ -142,7 +219,7 @@ def read_seed(slug):
         return {dt.date.fromisoformat(r["datum"]): (int(r["open"]), int(r["scope"])) for r in csv.DictReader(fh)}
 
 
-def series(sp, hist, now):
+def series(sp, hist, now, weight=None):
     today = now.astimezone(TZ).date()
     seed = read_seed(sp["slug"])
     last_seed = max(seed) if seed else None
@@ -158,7 +235,7 @@ def series(sp, hist, now):
             src = "trello"
         else:
             moment = now if d == today else dt.datetime.combine(d, dt.time(23, 59, 59), TZ)
-            o, s = counts(hist, sp["title"], moment)
+            o, s = counts(hist, sp["title"], moment, weight)
             s += carry
             src = "github"
         rows.append({"datum": d, "open": o, "scope": s, "bron": src})
@@ -171,7 +248,7 @@ def series(sp, hist, now):
     return rows, last_seed
 
 
-def draw(sp, rows, last_seed, now):
+def draw(sp, rows, last_seed, now, unit="issues"):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -203,10 +280,10 @@ def draw(sp, rows, last_seed, now):
     ax.set_axisbelow(True)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
-    ax.set_ylabel("Issues nog open")
+    ax.set_ylabel("Story points nog open" if unit == "punten" else "Issues nog open")
     off = dt.timedelta(hours=4)
-    ax.text(x[-1] + off, o[-1], f" Open: {o[-1]}", color=ink, va="center", fontsize=9)
-    ax.text(x[-1] + off, s[-1] + max(s) * 0.04, f" Scope: {s[-1]}", color=gray, va="center", fontsize=9)
+    ax.text(x[-1] + off, o[-1], f" Open: {getal(o[-1])}", color=ink, va="center", fontsize=9)
+    ax.text(x[-1] + off, s[-1] + max(s) * 0.04, f" Scope: {getal(s[-1])}", color=gray, va="center", fontsize=9)
     ax.text(sp["end"] + dt.timedelta(days=1) + off, max(s) * 0.02, " Ideaal", color=gray, va="bottom", fontsize=9)
     if last_seed and sp["start"] <= last_seed < sp["end"]:
         ax.axvline(last_seed + dt.timedelta(days=1), color=light, lw=0.8, ls=":")
@@ -214,12 +291,15 @@ def draw(sp, rows, last_seed, now):
                 color=gray, fontsize=8, va="top")
     klaar = s[-1] - o[-1]
     af = today >= sp["end"]
-    title = (f"{sp['title']}: {o[-1]} van de {s[-1]} issues open aan het einde" if af
-             else f"{sp['title']}: {o[-1]} van de {s[-1]} issues nog open")
-    sub = f"{dag(sp['start'])} – {dag(sp['end'])} {sp['end'].year} · stand {dag(min(today, sp['end']))} · {klaar} klaar"
+    title = (f"{sp['title']}: {getal(o[-1])} van de {getal(s[-1])} {unit} open aan het einde" if af
+             else f"{sp['title']}: {getal(o[-1])} van de {getal(s[-1])} {unit} nog open")
+    sub = (f"{dag(sp['start'])} – {dag(sp['end'])} {sp['end'].year} · stand {dag(min(today, sp['end']))}"
+           f" · {getal(klaar)} klaar")
     fig.text(0.075, 0.95, title, fontsize=12.5, fontweight="bold", color=ink)
     fig.text(0.075, 0.905, sub, fontsize=9, color=gray)
     bron = f"Bron: GitHub-issues in milestone '{sp['title']}'"
+    if unit == "punten":
+        bron += f", story points uit het veld '{SIZE_FIELD}' op het projectbord"
     if last_seed:
         bron += f"; t/m {dag(last_seed)} uit de Trello-geschiedenis (kaarten)"
     fig.text(0.075, 0.015, bron + ".", fontsize=7, color=gray)
@@ -239,22 +319,26 @@ def cmd_chart():
     now = dt.datetime.now(TZ)
     sps = sprints()
     hist = history()
+    pts = points()
     summary = []
     for sp in sps:
         if sp["start"] > now.date():
             continue
-        rows, last_seed = series(sp, hist, now)
+        weight = sprint_weight(sp, hist, pts)
+        unit = "issues" if weight is None else "punten"
+        rows, last_seed = series(sp, hist, now, weight)
         if not rows:
             continue
-        draw(sp, rows, last_seed, now)
+        draw(sp, rows, last_seed, now, unit)
         with (OUT / f"{sp['slug']}.csv").open("w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=["datum", "open", "scope", "ideaal", "bron"])
             w.writeheader()
             w.writerows(rows)
         last = rows[-1]
         summary.append({"title": sp["title"], "slug": sp["slug"], "url": sp["url"], "start": str(sp["start"]),
-                        "end": str(sp["end"]), "open": last["open"], "scope": last["scope"], "ideaal": last["ideaal"]})
-        print(f"{sp['title']}: {last['open']} open, scope {last['scope']}, ideaal {last['ideaal']}")
+                        "end": str(sp["end"]), "open": last["open"], "scope": last["scope"], "ideaal": last["ideaal"],
+                        "eenheid": unit})
+        print(f"{sp['title']}: {getal(last['open'])} {unit} open, scope {getal(last['scope'])}, ideaal {last['ideaal']}")
     cur = current(sps, now.date())
     (OUT / "summary.json").write_text(json.dumps({"current": cur and cur["slug"], "sprints": summary,
                                                   "generated": now.isoformat(timespec="minutes")}, indent=1))
@@ -269,21 +353,35 @@ def cmd_issue():
     stamp = data["generated"][:16].replace(":", "").replace("-", "").replace("T", "")
     img = f"https://raw.githubusercontent.com/{REPO}/burndown/{sp['slug']}.png?v={stamp}"
     when = dt.datetime.fromisoformat(data["generated"])
+    unit = sp.get("eenheid", "issues")
+    if unit == "punten":
+        uitleg = [
+            f"- **Open** = story points van de issues in de milestone [{sp['title']}]({sp['url']}) "
+            "die nog niet gesloten zijn.",
+            f"- De punten komen uit het veld **{SIZE_FIELD}** op het projectbord. Een issue zonder {SIZE_FIELD} telt als 0.",
+            "- **Scope** (grijs) = alle punten in de milestone, open en gesloten. Stijgt hij, dan is er werk bijgekomen.",
+            "- **Ideaal** (stippellijn) = van het aantal open punten op de eerste dag naar 0 op de laatste dag.",
+        ]
+    else:
+        uitleg = [
+            f"- **Open** = issues in de milestone [{sp['title']}]({sp['url']}) die nog niet gesloten zijn.",
+            "- **Scope** (grijs) = alle issues in de milestone, open en gesloten. Stijgt hij, dan is er werk bijgekomen.",
+            "- **Ideaal** (stippellijn) = van het aantal open issues op de eerste dag naar 0 op de laatste dag.",
+        ]
     lines = [
         f"## 📉 Burndown {sp['title']}", "",
         f"![Burndown {sp['title']}]({img})", "",
-        f"**Stand {dag(when.date())} {when:%H:%M}:** {sp['open']} van de {sp['scope']} issues open, "
-        f"{sp['scope'] - sp['open']} klaar. Volgens de ideale lijn zouden er nu {sp['ideaal']:.0f} open zijn.", "",
-        f"- **Open** = issues in de milestone [{sp['title']}]({sp['url']}) die nog niet gesloten zijn.",
-        "- **Scope** (grijs) = alle issues in de milestone, open en gesloten. Stijgt hij, dan is er werk bijgekomen.",
-        "- **Ideaal** (stippellijn) = van het aantal open issues op de eerste dag naar 0 op de laatste dag.",
+        f"**Stand {dag(when.date())} {when:%H:%M}:** {getal(sp['open'])} van de {getal(sp['scope'])} {unit} open, "
+        f"{getal(sp['scope'] - sp['open'])} klaar. Volgens de ideale lijn zouden er nu {sp['ideaal']:.0f} open zijn.", "",
+        *uitleg,
         "- Een issue telt als klaar zodra hij gesloten is (via een PR met `Closes #nummer`, of met de hand).",
     ]
     older = [s for s in data["sprints"] if s["slug"] != sp["slug"]]
     if older:
         lines += ["", "### Eerdere sprints", "", "| Sprint | Periode | Open aan het einde | Grafiek |", "|---|---|---|---|"]
         for s in older:
-            lines.append(f"| {s['title']} | {s['start']} – {s['end']} | {s['open']} van {s['scope']} | "
+            lines.append(f"| {s['title']} | {s['start']} – {s['end']} | {getal(s['open'])} van {getal(s['scope'])} "
+                         f"{s.get('eenheid', 'issues')} | "
                          f"[grafiek](https://github.com/{REPO}/blob/burndown/{s['slug']}.png) |")
     run = f"https://github.com/{REPO}/actions/workflows/burndown.yml"
     lines += ["", f"_Elke avond en bij elke wijziging aan een issue bijgewerkt door de workflow [Burndown]({run}). "
