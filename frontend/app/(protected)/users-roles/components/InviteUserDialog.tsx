@@ -95,7 +95,7 @@ export default function InviteUserDialog({ roles, customers, onClose, onInvited 
             autoComplete="name"
             disabled={inviting}
             placeholder="Enter full name"
-            autoFocus
+            data-autofocus
           />
         </div>
 

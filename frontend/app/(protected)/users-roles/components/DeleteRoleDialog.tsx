@@ -46,7 +46,7 @@ export default function DeleteRoleDialog({ role, onClose, onDeleted }: DeleteRol
         <p>This permanently removes the role and its permissions. No users have this role.</p>
         <div className={styles.inviteActions}>
           {error && <p role="alert" className={styles.inviteError}>{error}</p>}
-          <Button variant="secondary" autoFocus disabled={deleting} onClick={close}>Cancel</Button>
+          <Button variant="secondary" data-autofocus disabled={deleting} onClick={close}>Cancel</Button>
           <Button type="submit" loading={deleting} className={styles.dangerButton}>Delete role</Button>
         </div>
       </form>

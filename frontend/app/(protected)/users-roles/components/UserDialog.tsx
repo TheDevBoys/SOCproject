@@ -27,7 +27,8 @@ export default function UserDialog({ title, description, busy = false, onClose, 
     const element = dialog.current
     element?.showModal()
     // React's autoFocus runs while the dialog is still closed, so it does nothing and
-    // showModal() focuses the close button. A field marked with data-autofocus gets it instead.
+    // showModal() focuses the close button. Mark the field that should get focus with
+    // data-autofocus instead. autoFocus does work on something that appears later.
     element?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
     return () => element?.close()
   }, [])
