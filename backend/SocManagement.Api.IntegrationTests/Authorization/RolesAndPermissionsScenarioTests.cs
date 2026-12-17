@@ -56,7 +56,7 @@ public sealed class RolesAndPermissionsScenarioTests(SqlServerFixture database) 
         {
             (HttpMethod.Patch, "status", new { status = TicketStatuses.Open }),
             (HttpMethod.Patch, "assign", new { assignedUserId = self.Id }),
-            (HttpMethod.Patch, "escalate", null),
+            (HttpMethod.Patch, "escalate", new { reason = "Te zwaar voor tier 1" }),
             (HttpMethod.Post, "tasks", new { title = "Taak" }),
             (HttpMethod.Patch, "tasks/1", new { isDone = true }),
             (HttpMethod.Post, "observables", new { type = "IP", value = "192.0.2.1", verdict = "Unknown", context = "" }),
@@ -158,7 +158,7 @@ public sealed class RolesAndPermissionsScenarioTests(SqlServerFixture database) 
             ("ticket aanmaken", () => tier1.PostAsync("/api/tickets", new { title = "x", description = "x", severity = 1, customerId = alpha })),
             ("status wijzigen", () => SetStatusAsync(tier1, ticket)),
             ("ticket toewijzen", () => tier1.SendAsync(HttpMethod.Patch, $"/api/tickets/{ticket}/assign", new { assignedUserId = self.Id })),
-            ("ticket escaleren", () => tier1.SendAsync(HttpMethod.Patch, $"/api/tickets/{ticket}/escalate")),
+            ("ticket escaleren", () => EscalateAsync(tier1, ticket)),
             ("status met extra velden", () => tier1.SendAsync(HttpMethod.Patch, $"/api/tickets/{ticket}/status", new { status = TicketStatuses.Open, role = "Superuser", permissions = new[] { Permissions.Tickets.Update } }))
         };
 
@@ -216,7 +216,7 @@ public sealed class RolesAndPermissionsScenarioTests(SqlServerFixture database) 
     });
 
     private static Task<HttpResponseMessage> EscalateAsync(ApiClient client, int ticket) =>
-        client.SendAsync(HttpMethod.Patch, $"/api/tickets/{ticket}/escalate");
+        client.SendAsync(HttpMethod.Patch, $"/api/tickets/{ticket}/escalate", new { reason = "Te zwaar voor deze tier" });
 
     private Task<Ticket> TicketAsync(int id) =>
         WithDatabaseAsync(context => context.Tickets.AsNoTracking().SingleAsync(ticket => ticket.Id == id));
