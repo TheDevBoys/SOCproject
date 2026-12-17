@@ -35,6 +35,11 @@ public class SearchController : ControllerBase
             return BadRequest("Search text must be at least 2 characters.");
         }
 
+        if (search.Length > SearchLimits.MaxLength)
+        {
+            return BadRequest(SearchLimits.TooLongMessage);
+        }
+
         // HasClaim kijkt of de ingelogde gebruiker dit recht heeft
         var canReadAlerts = User.HasClaim(Permissions.ClaimType, Permissions.Alerts.Read);
         var canReadCases = User.HasClaim(Permissions.ClaimType, Permissions.Tickets.Read);
