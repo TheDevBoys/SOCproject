@@ -407,6 +407,14 @@
   }
 }
 
+/* Error under a single form field, the same as the error of DropDown and TextField. */
+.fieldError {
+  margin: 0;
+  color: #b42318;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 /* Small help text under a form field, the same size as the dialog description. */
 .fieldHint {
   margin: 0;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { escalateTicket, noTicketFilters, ticketQuery } from './tickets'
+import { escalateTicket, handoverTicket, noTicketFilters, ticketQuery } from './tickets'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -25,6 +25,19 @@ describe('escalateTicket', () => {
     await expect(escalateTicket(4, 'Needs Tier 2')).resolves.toEqual({ id: 4, tier: 2 })
     expect(fetchMock).toHaveBeenCalledWith('/api/tickets/4/escalate', expect.objectContaining({
       method: 'PATCH', body: '{"reason":"Needs Tier 2"}',
+    }))
+  })
+})
+
+describe('handoverTicket', () => {
+  it('sends the recipient, explanation and attention points to the backend', async () => {
+    const fetchMock = vi.fn(async () => new Response('{"id":7,"assignedUserId":"u-2"}', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(handoverTicket(7, { toUserId: 'u-2', explanation: 'Half done', attentionPoints: 'Check host X' }))
+      .resolves.toEqual({ id: 7, assignedUserId: 'u-2' })
+    expect(fetchMock).toHaveBeenCalledWith('/api/tickets/7/handover', expect.objectContaining({
+      method: 'PATCH', body: '{"toUserId":"u-2","explanation":"Half done","attentionPoints":"Check host X"}',
     }))
   })
 })

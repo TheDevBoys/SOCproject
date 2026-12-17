@@ -10,4 +10,7 @@ public class TicketHistoryDto
 
     public Guid UserId {get; set;}
     public string UserName {get; set;} = string.Empty;
+
+    // Alleen bij een overdracht, en alleen voor medewerkers.
+    public TicketHandoverNotesDto? Handover {get; set;}
 }

@@ -34,6 +34,7 @@ import {
 import { formatShortDateTime, parseApiDate } from '../../../../src/utils/dates'
 import { activeTimer, formatRemaining, liveTimer, slaStatusLabels } from '../../../../src/utils/sla'
 import EscalateCaseDialog from '../components/EscalateCaseDialog'
+import HandoverCaseDialog from '../components/HandoverCaseDialog'
 import listStyles from '../page.module.css'
 import styles from './detail.module.css'
 import type { Alert } from '../../../../src/types/alert'
@@ -164,6 +165,7 @@ export default function CaseDetailPage() {
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState<Tab>('overview')
   const [escalating, setEscalating] = useState(false)
+  const [handingOver, setHandingOver] = useState(false)
 
   const activeRouteIdRef = useRef<number | null>(routeId)
   const requestSeqRef = useRef(0)
@@ -318,6 +320,13 @@ export default function CaseDetailPage() {
     void load(current.id)
   }
 
+  // Same for a handover: the owner, the timeline and the buttons you see have changed.
+  function handedOver(current: Ticket) {
+    setHandingOver(false)
+    setActionError(null)
+    void load(current.id)
+  }
+
   function changeStatus(current: Ticket, status: TicketStatus) {
     let reason: string | undefined
 
@@ -368,6 +377,9 @@ export default function CaseDetailPage() {
   const canClose = canUpdate && ticket.nextStatuses.includes('Closed')
   const otherStatuses = ticket.nextStatuses.filter(status => status !== 'Closed')
   const otherAssignees = assignees.filter(assignee => assignee.id !== ticket.assignedUserId)
+  // Handing over is for the owner (#80): to a colleague who can take the case, not to yourself.
+  const handoverColleagues = assignees.filter(assignee => assignee.id !== user?.id)
+  const canHandOver = canAssign && assignedToMe && !isFinished(ticket) && handoverColleagues.length > 0
   const doneTasks = tasks.filter(task => task.isDone).length
 
   const tabs: { id: Tab; label: string }[] = [
@@ -403,6 +415,9 @@ export default function CaseDetailPage() {
             )}
             {canAssign && canUpdate && ticket.assignedUserId === null && !isFinished(ticket) && (
               <Button type="button" variant="secondary" loading={busy} onClick={() => pickUp(ticket)}>Assign to me</Button>
+            )}
+            {canHandOver && (
+              <Button type="button" variant="secondary" loading={busy} onClick={() => setHandingOver(true)}>Hand over</Button>
             )}
             {canAssign && assignedToMe && !isFinished(ticket) && (
               <Button type="button" variant="secondary" loading={busy} onClick={() => unassign(ticket)}>Unassign</Button>
@@ -456,6 +471,16 @@ export default function CaseDetailPage() {
               caseReference={caseReference(ticket.id)}
               onClose={() => setEscalating(false)}
               onEscalated={escalated}
+            />
+          )}
+          {handingOver && canHandOver && (
+            <HandoverCaseDialog
+              ticketId={ticket.id}
+              caseReference={caseReference(ticket.id)}
+              colleagues={handoverColleagues}
+              roleLabel={role => roleShort(role)}
+              onClose={() => setHandingOver(false)}
+              onHandedOver={handedOver}
             />
           )}
         </div>
@@ -602,8 +627,11 @@ function PropertiesCard({ ticket, now }: { ticket: Ticket; now: number }) {
       <dl className={styles.properties}>
         <dt>Customer</dt>
         <dd>{ticket.customerName}</dd>
+        {/* The tier belongs to the case, not to the owner: a superuser can own a Tier 1 case. */}
         <dt>Owner</dt>
-        <dd>{ticket.assignedUserName ? `${ticket.assignedUserName} (Tier ${ticket.tier})` : `Tier ${ticket.tier} queue`}</dd>
+        <dd>{ticket.assignedUserName ?? `Tier ${ticket.tier} queue`}</dd>
+        <dt>Tier</dt>
+        <dd>Tier {ticket.tier}</dd>
         <dt>Priority</dt>
         <dd>{ticket.priority}</dd>
         <dt>Created</dt>
@@ -986,7 +1014,22 @@ function TimelineCard({ history }: { history: TicketHistoryItem[] }) {
           {history.map(item => (
             <li key={item.id}>
               <span className={[listStyles.mono, listStyles.muted].join(' ')}>{formatFullDateTime(item.timestamp)}</span>
-              <span>{item.action}</span>
+              <div>
+                <span>{item.action}</span>
+                {/* Only colleagues get the notes of a handover; for customers this is null. */}
+                {item.handover && (
+                  <dl className={styles.handoverNotes}>
+                    <dt>Explanation</dt>
+                    <dd>{item.handover.explanation}</dd>
+                    {item.handover.attentionPoints && (
+                      <>
+                        <dt>Attention points</dt>
+                        <dd>{item.handover.attentionPoints}</dd>
+                      </>
+                    )}
+                  </dl>
+                )}
+              </div>
               <span className={listStyles.muted}>{item.userName}</span>
             </li>
           ))}

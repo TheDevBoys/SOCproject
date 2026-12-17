@@ -62,3 +62,20 @@ export const maxEscalationReasonLength = 500
 export function escalateTicket(id: number, reason: string) {
   return apiFetch<Ticket>(`/tickets/${id}/escalate`, { method: 'PATCH', body: { reason } })
 }
+
+// The backend accepts an explanation and attention points of at most this many characters each
+// (Models/TicketHandover.cs).
+export const maxHandoverTextLength = 1000
+
+export type Handover = {
+  toUserId: string
+  explanation: string
+  // Optional.
+  attentionPoints?: string
+}
+
+// Hands your own case over to a colleague (#80). They become the owner; the timeline shows
+// who handed it over, to whom and when, with the explanation and attention points for colleagues.
+export function handoverTicket(id: number, handover: Handover) {
+  return apiFetch<Ticket>(`/tickets/${id}/handover`, { method: 'PATCH', body: handover })
+}

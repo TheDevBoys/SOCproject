@@ -57,6 +57,13 @@ export type TicketAssignee = {
 }
 
 // Mirrors DTOs/TicketHistoryDto.cs: one line in the history of a case.
+// The notes of a handover (#80). Internal: customers get null instead.
+export type TicketHandoverNotes = {
+  toUserName: string
+  explanation: string
+  attentionPoints: string | null
+}
+
 export type TicketHistoryItem = {
   id: number
   action: string
@@ -64,4 +71,6 @@ export type TicketHistoryItem = {
   timestamp: string
   userId: string
   userName: string
+  // Only on a "Handed over to ..." line, and only for SOC staff.
+  handover?: TicketHandoverNotes | null
 }

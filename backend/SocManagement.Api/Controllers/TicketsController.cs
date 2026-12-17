@@ -511,6 +511,96 @@ public class TicketsController : ControllerBase
         return Ok(await GetDtoAsync(ticket.Id));
     }
 
+    // PATCH api/tickets/5/handover  (body: { "toUserId": "...", "explanation": "...", "attentionPoints": "..." })
+    // Draagt een case over aan een collega (#80). Alleen de eigenaar kan dat, met een verplichte
+    // toelichting. Vastgelegd wordt wie overdraagt, aan wie en wanneer; de ontvanger wordt eigenaar,
+    // dus de case staat meteen bij zijn eigen cases.
+    [HttpPatch("{id:int}/handover")]
+    [Authorize(Policy = Permissions.Tickets.Assign)]
+    public async Task<ActionResult<TicketDto>> HandoverTicket(int id, HandoverTicketDto dto)
+    {
+        var ticket = await _context.Tickets.FindAsync(id);
+
+        if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))
+        {
+            return NotFound();
+        }
+
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
+        {
+            return Forbid();
+        }
+
+        if (TicketStatuses.IsFinished(ticket.Status))
+        {
+            return Conflict("A resolved or closed ticket cannot be handed over.");
+        }
+
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        // Overdragen doe je met je eigen case. Anderen gebruiken "Assign to".
+        if (ticket.AssignedUserId != userId)
+        {
+            return Conflict("Only the owner of this case can hand it over.");
+        }
+
+        // [Required] heeft al gecontroleerd dat er een ontvanger is.
+        var toUserId = dto.ToUserId!.Value;
+
+        if (toUserId == userId)
+        {
+            return BadRequest("Choose a colleague, not yourself.");
+        }
+
+        // Dezelfde regels als bij toewijzen: volledige toegang tot de klant, ticket.update en een hoog genoeg tier.
+        var toUserName = await _customerScope.TicketAssignees(ticket.CustomerId, ticket.Tier)
+            .Where(u => u.Id == toUserId)
+            .Select(u => u.Name)
+            .FirstOrDefaultAsync();
+
+        if (toUserName == null)
+        {
+            return BadRequest(CannotBeAssignedMessage);
+        }
+
+        var fromUserName = await _context.Users
+            .Where(u => u.Id == userId)
+            .Select(u => u.Name)
+            .FirstAsync();
+
+        // [Required] weigert al een lege toelichting; lege aandachtspunten slaan we op als null.
+        var explanation = dto.Explanation.Trim();
+        var attentionPoints = string.IsNullOrWhiteSpace(dto.AttentionPoints) ? null : dto.AttentionPoints.Trim();
+        var now = DateTime.UtcNow;
+
+        var handover = new TicketHandover
+        {
+            TicketId = ticket.Id,
+            FromUserId = userId,
+            ToUserId = toUserId,
+            Explanation = explanation,
+            AttentionPoints = attentionPoints,
+            HandedOverAt = now
+        };
+
+        // De tijdlijnregel noemt alleen de ontvanger; de klant ziet niet meer dan dat.
+        _context.TicketHistories.Add(new TicketHistory
+        {
+            TicketId = ticket.Id,
+            UserId = userId,
+            Action = $"Handed over to {toUserName}",
+            Timestamp = now,
+            Handover = handover
+        });
+
+        ticket.AssignedUserId = toUserId;
+        await AuditAsync(ticket, AuditActions.CaseHandedOver, $"From {fromUserName} to {toUserName}: {explanation}");
+
+        await _context.SaveChangesAsync();
+
+        return Ok(await GetDtoAsync(ticket.Id));
+    }
+
     private async Task<TicketDto> GetDtoAsync(int id)
     {
         var ticket = await _context.Tickets
@@ -570,7 +660,16 @@ public class TicketsController : ControllerBase
                 UserId = h.UserId,
                 // Via de navigation property User naar de tabel Users.
                 // EF maakt hier zelf een JOIN van.
-                UserName = h.User.Name
+                UserName = h.User.Name,
+                // Toelichting en aandachtspunten van een overdracht zijn intern: klanten krijgen null.
+                Handover = !isCustomer && h.Handover != null
+                    ? new TicketHandoverNotesDto
+                    {
+                        ToUserName = h.Handover.ToUser.Name,
+                        Explanation = h.Handover.Explanation,
+                        AttentionPoints = h.Handover.AttentionPoints
+                    }
+                    : null
             })
             // Voer de query uit en zet het resultaat in een lijst.
             .ToListAsync();
