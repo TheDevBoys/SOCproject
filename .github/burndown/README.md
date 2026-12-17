@@ -13,7 +13,31 @@ De workflow **Burndown** (`.github/workflows/burndown.yml`) maakt elke avond om 
 - **Scope**: alle issues in de milestone, open en gesloten. Stijgt de scope, dan is er werk bijgekomen.
 - **Ideaal**: een rechte lijn van het aantal open issues op de eerste dag naar 0 op de laatste dag.
 - Een issue is **klaar** zodra hij gesloten is. Schrijf in je pull request `Closes #nummer`, dan gaat hij vanzelf dicht na de merge.
-- We gebruiken geen story points, dus de grafiek telt issues.
+- **Story points**: vanaf sprint 6 telt de grafiek punten in plaats van issues. Zie hieronder.
+
+## Story points
+
+- De punten komen uit het veld **Size** op het [projectbord](https://github.com/orgs/TheDevBoys/projects/2). Vul bij elk issue in de sprint een Size in. De maten tellen zo:
+
+  | Size | XS | S | M | L | XL |
+  |---|---|---|---|---|---|
+  | Punten | 1 | 2 | 3 | 5 | 8 |
+
+  Een getal in plaats van een maat mag ook; dat telt dan als zoveel punten.
+- Heeft minstens één issue in de sprint een Size, dan telt de grafiek punten. Een issue zonder Size telt dan als **0**, dus vergeet er geen.
+- Heeft geen enkel issue een Size, dan telt de grafiek gewoon issues, zoals eerst.
+- Sprint 5 blijft issues tellen, omdat de dagen uit Trello kaarten tellen.
+- De grafiek gebruikt de Size van nu, ook voor eerdere dagen. Pas je een Size aan, dan verschuift de hele lijn mee.
+- Een Size aanpassen start de workflow niet. De grafiek ververst 's avonds, bij een wijziging aan een issue, of met **Run workflow**.
+
+### Eenmalig instellen
+
+De standaard-token van GitHub Actions mag het projectbord niet lezen. Daarom is er een secret nodig:
+
+1. Maak een **classic personal access token** met alleen de scope `read:project` (GitHub → Settings → Developer settings → Personal access tokens). Geef hem een vervaldatum na het einde van het project.
+2. Zet hem in de repository als secret **`PROJECT_TOKEN`** (Settings → Secrets and variables → Actions → New repository secret).
+
+Zonder dat secret blijft de grafiek issues tellen; er gaat dan niets stuk.
 
 ## Nieuwe sprint starten
 

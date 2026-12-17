@@ -26,13 +26,14 @@ import {
 } from '../../../../src/services/caseWork'
 import {
   assignTicket,
-  escalateTicket,
   getTicket,
+  getTicketAssignees,
   getTicketHistory,
   updateTicketStatus,
 } from '../../../../src/services/tickets'
 import { formatShortDateTime, parseApiDate } from '../../../../src/utils/dates'
 import { activeTimer, formatRemaining, liveTimer, slaStatusLabels } from '../../../../src/utils/sla'
+import EscalateCaseDialog from '../components/EscalateCaseDialog'
 import listStyles from '../page.module.css'
 import styles from './detail.module.css'
 import type { Alert } from '../../../../src/types/alert'
@@ -46,7 +47,7 @@ import {
   type ObservableType,
   type ObservableVerdict,
 } from '../../../../src/types/caseWork'
-import type { Severity, Ticket, TicketHistoryItem, TicketStatus } from '../../../../src/types/ticket'
+import type { Severity, Ticket, TicketAssignee, TicketHistoryItem, TicketStatus } from '../../../../src/types/ticket'
 
 /* =========================
    Types
@@ -149,6 +150,7 @@ export default function CaseDetailPage() {
   const ticket = routeId !== null && loadedTicket?.id === routeId ? loadedTicket : null
   const canUpdate = hasUpdatePermission && ticket?.canModify === true
   const canAssign = hasAssignPermission && ticket?.canModify === true
+  const [assignees, setAssignees] = useState<TicketAssignee[]>([])
   const [history, setHistory] = useState<TicketHistoryItem[]>([])
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [tasks, setTasks] = useState<CaseTask[]>([])
@@ -161,6 +163,7 @@ export default function CaseDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState<Tab>('overview')
+  const [escalating, setEscalating] = useState(false)
 
   const activeRouteIdRef = useRef<number | null>(routeId)
   const requestSeqRef = useRef(0)
@@ -180,12 +183,14 @@ export default function CaseDetailPage() {
       const [caseData, historyData] = await Promise.all([getTicket(targetId), getTicketHistory(targetId)])
       if (activeRouteIdRef.current !== targetId || requestSeqRef.current !== seq) return
 
-      const [alertResult, taskResult, observableResult, messageResult, evidenceResult] = await Promise.allSettled([
+      const mayAssign = hasAssignPermission && caseData.canModify && !isFinished(caseData)
+      const [alertResult, taskResult, observableResult, messageResult, evidenceResult, assigneeResult] = await Promise.allSettled([
         canReadAlerts ? getAlertsForTicket(targetId) : Promise.resolve([]),
         getTasks(targetId),
         getObservables(targetId),
         getMessages(targetId),
         getEvidence(targetId),
+        mayAssign ? getTicketAssignees(targetId) : Promise.resolve([]),
       ])
       if (activeRouteIdRef.current !== targetId || requestSeqRef.current !== seq) return
 
@@ -196,8 +201,9 @@ export default function CaseDetailPage() {
       if (observableResult.status === 'fulfilled') setObservables(observableResult.value)
       if (messageResult.status === 'fulfilled') setMessages(messageResult.value)
       if (evidenceResult.status === 'fulfilled') setEvidence(evidenceResult.value)
+      if (assigneeResult.status === 'fulfilled') setAssignees(assigneeResult.value)
 
-      const failed = [alertResult, taskResult, observableResult, messageResult, evidenceResult]
+      const failed = [alertResult, taskResult, observableResult, messageResult, evidenceResult, assigneeResult]
         .find(result => result.status === 'rejected')
       setLoadError(failed && failed.status === 'rejected'
         ? `Part of this case could not be loaded: ${failed.reason instanceof Error ? failed.reason.message : 'unknown error'}`
@@ -210,7 +216,7 @@ export default function CaseDetailPage() {
         setLoading(false)
       }
     }
-  }, [canReadAlerts])
+  }, [canReadAlerts, hasAssignPermission])
 
   useEffect(() => {
     activeRouteIdRef.current = routeId
@@ -223,6 +229,7 @@ export default function CaseDetailPage() {
     setObservables([])
     setMessages([])
     setEvidence([])
+    setAssignees([])
     setLoadError(null)
     setActionError(null)
     setBusy(false)
@@ -289,14 +296,26 @@ export default function CaseDetailPage() {
     })
   }
 
+  // Assigning to a colleague keeps the status: the analysis starts when they begin.
+  function assignTo(current: Ticket, userId: string) {
+    if (userId === user?.id) {
+      pickUp(current)
+      return
+    }
+    void run(() => assignTicket(current.id, userId))
+  }
+
   // Unassigning puts the case back in the queue of its tier.
   function unassign(current: Ticket) {
     void run(() => assignTicket(current.id, null))
   }
 
-  function escalate(current: Ticket) {
-    if (!window.confirm(`Escalate ${caseReference(current.id)} to tier ${current.tier + 1}?`)) return
-    void run(() => escalateTicket(current.id))
+  // The dialog saves the escalation itself; afterwards the whole case is reloaded,
+  // because the tier, owner, timeline and what you may still change have all changed.
+  function escalated(current: Ticket) {
+    setEscalating(false)
+    setActionError(null)
+    void load(current.id)
   }
 
   function changeStatus(current: Ticket, status: TicketStatus) {
@@ -348,6 +367,7 @@ export default function CaseDetailPage() {
   const canEscalate = canUpdate && ticket.tier < 3 && !isFinished(ticket)
   const canClose = canUpdate && ticket.nextStatuses.includes('Closed')
   const otherStatuses = ticket.nextStatuses.filter(status => status !== 'Closed')
+  const otherAssignees = assignees.filter(assignee => assignee.id !== ticket.assignedUserId)
   const doneTasks = tasks.filter(task => task.isDone).length
 
   const tabs: { id: Tab; label: string }[] = [
@@ -361,12 +381,13 @@ export default function CaseDetailPage() {
 
   return (
     <main className={listStyles.main}>
-      {!ticket.canModify && <p>You have read-only access to this customer.</p>}
+      {!ticket.canModify && <p>You have read-only access to this case.</p>}
       {/* Header: badges, title, actions and the SLA countdown */}
       <section className={styles.header}>
         <div className={styles.headerMain}>
           <div className={styles.badges}>
-            <span className={[listStyles.pill, severityBadges[ticket.severity]].join(' ')}>{ticket.severity}</span>
+            <span className={[listStyles.pill, severityBadges[ticket.severity]].join(' ')}>Severity: {ticket.severity}</span>
+            <span className={[listStyles.pill, severityBadges[ticket.priority]].join(' ')}>Priority: {ticket.priority}</span>
             <span className={[listStyles.pill, statusBadges[ticket.status]].join(' ')}>{ticket.status}</span>
             <span className={listStyles.mono}>{caseReference(ticket.id)}</span>
             <span className={listStyles.muted}>{ticket.customerName}</span>
@@ -376,15 +397,31 @@ export default function CaseDetailPage() {
 
           <div className={styles.actions}>
             {canEscalate && (
-              <Button type="button" loading={busy} onClick={() => escalate(ticket)}>
+              <Button type="button" loading={busy} onClick={() => setEscalating(true)}>
                 Escalate to Tier {ticket.tier + 1}
               </Button>
             )}
-            {canAssign && ticket.assignedUserId === null && !isFinished(ticket) && (
+            {canAssign && canUpdate && ticket.assignedUserId === null && !isFinished(ticket) && (
               <Button type="button" variant="secondary" loading={busy} onClick={() => pickUp(ticket)}>Assign to me</Button>
             )}
             {canAssign && assignedToMe && !isFinished(ticket) && (
               <Button type="button" variant="secondary" loading={busy} onClick={() => unassign(ticket)}>Unassign</Button>
+            )}
+            {canAssign && !isFinished(ticket) && otherAssignees.length > 0 && (
+              <DropDown
+                className={styles.statusSelect}
+                aria-label={`Assign ${caseReference(ticket.id)} to a colleague`}
+                value=""
+                loading={busy}
+                onChange={event => assignTo(ticket, event.target.value)}
+              >
+                <option value="" disabled>Assign to…</option>
+                {otherAssignees.map(assignee => (
+                  <option key={assignee.id} value={assignee.id}>
+                    {assignee.name} ({assignee.id === user?.id ? 'you' : roleShort(assignee.role)})
+                  </option>
+                ))}
+              </DropDown>
             )}
             {canUpdate && otherStatuses.length > 0 && (
               <DropDown
@@ -410,8 +447,16 @@ export default function CaseDetailPage() {
           {/* Only show the explanation when the escalate button is there. */}
           {canEscalate && (
             <p className={styles.hint}>
-              Escalating moves the case to the queue of the next tier. It is logged in the timeline.
+              Escalating moves the case to the queue of the next tier. You give a reason, which is logged in the timeline.
             </p>
+          )}
+          {escalating && canEscalate && (
+            <EscalateCaseDialog
+              ticket={ticket}
+              caseReference={caseReference(ticket.id)}
+              onClose={() => setEscalating(false)}
+              onEscalated={escalated}
+            />
           )}
         </div>
 

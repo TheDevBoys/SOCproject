@@ -66,6 +66,23 @@ public sealed class AccountStatusAndLockoutTests(SqlServerFixture database) : Au
     }
 
     [Fact]
+    public async Task FailedMfaCodeAfterExpiredLock_StartsNewCount()
+    {
+        await UpdateUserAsync(Boran, user =>
+        {
+            user.FailedLoginAttempts = 5;
+            user.LockedUntil = DateTime.UtcNow.AddSeconds(-1);
+        });
+        using var client = await StartMfaAsync(Boran);
+
+        using var failed = await client.VerifyMfaAsync(WrongCodeFor(Boran));
+
+        var user = await UserAsync(Boran);
+        Assert.Equal(1, user.FailedLoginAttempts);
+        Assert.Null(user.LockedUntil);
+    }
+
+    [Fact]
     public async Task FifthFailedMfaCode_LocksAccount()
     {
         using var client = await StartMfaAsync(Boran);

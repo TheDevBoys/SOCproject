@@ -18,6 +18,8 @@ using SocManagement.Api.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
@@ -217,7 +219,8 @@ var allowedOrigins = (builder.Configuration.GetSection("Cors:AllowedOrigins").Ge
         ? uri.GetLeftPart(UriPartial.Authority)
         : null)
     .OfType<string>()
-    .Append("http://localhost:3000")
+    // De lokale frontend alleen in Development: in productie mag localhost geen cookies meesturen (OWASP A02).
+    .Concat(builder.Environment.IsDevelopment() ? ["http://localhost:3000"] : [])
     .Distinct()
     .ToArray();
 

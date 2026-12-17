@@ -67,7 +67,7 @@ public class CaseWorkController : ControllerBase
             return NotFound();
         }
 
-        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
         {
             return Forbid();
         }
@@ -112,7 +112,7 @@ public class CaseWorkController : ControllerBase
             return NotFound();
         }
 
-        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
         {
             return Forbid();
         }
@@ -183,7 +183,7 @@ public class CaseWorkController : ControllerBase
             return NotFound();
         }
 
-        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
         {
             return Forbid();
         }
@@ -334,7 +334,7 @@ public class CaseWorkController : ControllerBase
             return NotFound();
         }
 
-        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
         {
             return Forbid();
         }

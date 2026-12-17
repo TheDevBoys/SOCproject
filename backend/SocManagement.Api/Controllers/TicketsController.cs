@@ -21,6 +21,9 @@ namespace SocManagement.Api.Controllers;
 
 public class TicketsController : ControllerBase
 {
+    private const string CannotBeAssignedMessage =
+        "This employee cannot handle this case. They need full access to the customer, permission to update cases and a high enough tier.";
+
     // verbinding met de database. private en readonly dit betekend dat dit alleen deze klasse er bij mag en na het instellen niet meer aangepast kan worden.
     private readonly SocDbContext _context;
     // De statussen van een case staan in Models/TicketStatuses.cs, precies zoals de standaard-SLA ze noemt.
@@ -53,8 +56,18 @@ public class TicketsController : ControllerBase
 
     [HttpGet]// dit is een get methode. deze methode wordt uitgevoerd als er een get request naar de route gestuurd wordt.
     [Authorize(Policy = Permissions.Tickets.Read)] // alleen gebruikers met het recht ticket.read
-    public async Task<ActionResult<List<TicketDto>>> GetTickets()
+    public async Task<ActionResult<List<TicketDto>>> GetTickets([FromQuery] TicketFilterDto filter)
     {
+        if (!string.IsNullOrWhiteSpace(filter.Status) && !TicketStatuses.All.Contains(filter.Status))
+        {
+            return BadRequest($"Status must be {string.Join(", ", TicketStatuses.All)}.");
+        }
+
+        if (filter.From > filter.To)
+        {
+            return BadRequest("From must be before to.");
+        }
+
         // Welke klanten mag deze gebruiker zien? (null = alle)
         var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
 
@@ -65,6 +78,39 @@ public class TicketsController : ControllerBase
         {
             // Contains wordt in SQL: WHERE CustomerId IN (1, 4, 7)
             query = query.Where(t => allowed.Contains(t.CustomerId));
+        }
+
+        // De filters komen bovenop de klantscheiding: filteren op een klant zonder toegang geeft een lege lijst.
+        if (filter.CustomerId.HasValue)
+        {
+            query = query.Where(t => t.CustomerId == filter.CustomerId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Status))
+        {
+            query = query.Where(t => t.Status == filter.Status);
+        }
+
+        if (filter.Priority.HasValue)
+        {
+            var priority = filter.Priority.Value.ToString();
+            query = query.Where(t => t.Priority == priority);
+        }
+
+        if (filter.From.HasValue)
+        {
+            query = query.Where(t => t.CreatedAt >= filter.From.Value);
+        }
+
+        if (filter.To.HasValue)
+        {
+            query = query.Where(t => t.CreatedAt <= filter.To.Value);
+        }
+
+        if (filter.AssignedToMe)
+        {
+            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            query = query.Where(t => t.AssignedUserId == userId);
         }
 
         var tickets = await query // de gefilterde tickets uit de db
@@ -85,8 +131,9 @@ public class TicketsController : ControllerBase
         tickets.ForEach(ticket =>
         {
             Complete(ticket, now);
-            ticket.CanModify = modifiable == null || modifiable.Contains(ticket.CustomerId);
-            ticket.CanDownloadEvidence = ticket.CanModify && canDownload;
+            var canModifyCustomer = modifiable == null || modifiable.Contains(ticket.CustomerId);
+            ticket.CanModify = canModifyCustomer && TicketTiers.CanModify(User, ticket.Tier);
+            ticket.CanDownloadEvidence = canModifyCustomer && canDownload;
         });
 
         return Ok(tickets);// returnt de lijst met tickets in een ok response. dankzijn ActionResult<list..
@@ -106,6 +153,25 @@ public class TicketsController : ControllerBase
         }
     await SetCapabilitiesAsync(ticket);
     return Ok(Complete(ticket, DateTime.UtcNow));
+    }
+
+    // GET api/tickets/customers
+    // De klanten waarvoor deze gebruiker een ticket mag aanmaken, voor de keuzelijst in het formulier.
+    // Alleen id en naam: daarom is het recht customer.read hier niet nodig.
+    [HttpGet("customers")]
+    [Authorize(Policy = Permissions.Tickets.Create)]
+    public async Task<ActionResult<List<RequestableCustomerDto>>> GetCustomersForNewTicket()
+    {
+        // null = alle klanten (Superuser).
+        var modifiable = await _customerScope.GetModifiableCustomerIdsAsync(User);
+
+        var customers = await _context.Customers
+            .Where(c => modifiable == null || modifiable.Contains(c.Id))
+            .OrderBy(c => c.Name)
+            .Select(c => new RequestableCustomerDto { Id = c.Id, Name = c.Name })
+            .ToListAsync();
+
+        return Ok(customers);
     }
 
     [HttpPost]
@@ -132,18 +198,6 @@ public class TicketsController : ControllerBase
             return Forbid();
         }
 
-        // Is er een gebruiker meegegeven? Dan moet die echt bestaan.
-        // HasValue = true als AssignedUserId niet null is.
-        if (dto.AssignedUserId.HasValue)
-        {
-            // Zoek of er een gebruiker met dit Id in de database staat.
-            // .Value haalt de echte Guid uit de Guid? (die mag null zijn).
-            if (!await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, dto.CustomerId))
-            {
-                return BadRequest("Assign the case to an active SOC employee with access to this customer.");
-            }
-        }
-
         // Prioriteit: één van de vier uit de standaard-SLA. Leeg = de ernst als startwaarde.
         TicketPriority priority;
         if (string.IsNullOrWhiteSpace(dto.Priority))
@@ -155,6 +209,20 @@ public class TicketsController : ControllerBase
             return BadRequest("Priority must be Low, Medium, High or Critical.");
         }
 
+        var tier = TicketTiers.ForPriority(priority);
+
+        // Is er een gebruiker meegegeven? Dan moet die echt bestaan.
+        // HasValue = true als AssignedUserId niet null is.
+        if (dto.AssignedUserId.HasValue)
+        {
+            // Mag deze medewerker een ticket van deze tier behandelen?
+            // .Value haalt de echte Guid uit de Guid? (die mag null zijn).
+            if (!await _customerScope.TicketAssignees(dto.CustomerId, tier).AnyAsync(u => u.Id == dto.AssignedUserId.Value))
+            {
+                return BadRequest(CannotBeAssignedMessage);
+            }
+        }
+
         // new ticket model van de data uit de dto
         var ticket = new Ticket
         {
@@ -163,6 +231,7 @@ public class TicketsController : ControllerBase
             Status = TicketStatuses.New,  // een nieuwe case begint als New: nog niemand is begonnen
             Severity = dto.Severity,
             Priority = priority.ToString(),
+            Tier = tier,
             CreatedAt = DateTime.UtcNow,
             CustomerId = dto.CustomerId,
             AssignedUserId = dto.AssignedUserId
@@ -206,7 +275,7 @@ public class TicketsController : ControllerBase
             return NotFound();
         }
 
-        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
         {
             return Forbid();
         }
@@ -259,6 +328,33 @@ public class TicketsController : ControllerBase
         // nu geven de aangepast dto terug dus de 2e ronden van de dto waar die na de database weer na de model word terug gestuurd.
         return Ok(await GetDtoAsync(ticket.Id));
     }
+
+    // GET api/tickets/5/assignees
+    // De collega's aan wie dit ticket kan worden toegewezen, voor de keuzelijst op het casescherm.
+    [HttpGet("{id:int}/assignees")]
+    [Authorize(Policy = Permissions.Tickets.Assign)]
+    public async Task<ActionResult<List<TicketAssigneeDto>>> GetAssignees(int id)
+    {
+        var ticket = await _context.Tickets.FindAsync(id);
+
+        if (ticket == null || !await _customerScope.CanAccessAsync(User, ticket.CustomerId))
+        {
+            return NotFound();
+        }
+
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
+        {
+            return Forbid();
+        }
+
+        var assignees = await _customerScope.TicketAssignees(ticket.CustomerId, ticket.Tier)
+            .OrderBy(u => u.Name)
+            .Select(u => new TicketAssigneeDto { Id = u.Id, Name = u.Name, Role = u.AccessRole.Key })
+            .ToListAsync();
+
+        return Ok(assignees);
+    }
+
     [HttpPatch("{id:int}/assign")]
     [Authorize(Policy = Permissions.Tickets.Assign)] // recht ticket.assign
     public async Task<ActionResult<TicketDto>> AssignTicket(int id, AssignTicketDto dto)
@@ -270,7 +366,7 @@ public class TicketsController : ControllerBase
             return NotFound();
         }
 
-        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
         {
             return Forbid();
         }
@@ -280,15 +376,15 @@ public class TicketsController : ControllerBase
 
         if (dto.AssignedUserId.HasValue) 
         {
-            if (!await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, ticket.CustomerId))
-            {
-                return BadRequest("Assign the case to an active SOC employee with access to this customer.");
-            }
-
-            assigneeName = await _context.Users
+            assigneeName = await _customerScope.TicketAssignees(ticket.CustomerId, ticket.Tier)
                 .Where(u => u.Id == dto.AssignedUserId.Value)
                 .Select(u => u.Name)
-                .FirstAsync();
+                .FirstOrDefaultAsync();
+
+            if (assigneeName == null)
+            {
+                return BadRequest(CannotBeAssignedMessage);
+            }
         }
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -360,12 +456,12 @@ public class TicketsController : ControllerBase
     // Haalt één ticket op als TicketDto, met alle velden uit de andere tabellen.
     // Dit gebruiken we na het opslaan in Create, UpdateStatus en AssignTicket.
     // Niet static, want hij heeft _context nodig.
-    // PATCH api/tickets/5/escalate
-    // Escaleert een case naar het volgende niveau (tier 1 -> 2 -> 3).
+    // PATCH api/tickets/5/escalate  (body: { "reason": "..." })
+    // Escaleert een case naar het volgende niveau (tier 1 -> 2 -> 3). Een reden is verplicht (#127).
     // De case komt dan zonder eigenaar terug, zodat iemand van het hogere niveau hem oppakt.
     [HttpPatch("{id:int}/escalate")]
     [Authorize(Policy = Permissions.Tickets.Update)]
-    public async Task<ActionResult<TicketDto>> EscalateTicket(int id)
+    public async Task<ActionResult<TicketDto>> EscalateTicket(int id, EscalateTicketDto dto)
     {
         var ticket = await _context.Tickets.FindAsync(id);
 
@@ -374,7 +470,7 @@ public class TicketsController : ControllerBase
             return NotFound();
         }
 
-        if (!await _customerScope.CanModifyAsync(User, ticket.CustomerId))
+        if (!await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier))
         {
             return Forbid();
         }
@@ -390,17 +486,20 @@ public class TicketsController : ControllerBase
             return Conflict("A resolved or closed ticket cannot be escalated.");
         }
 
+        // [Required] weigert al een lege reden of alleen spaties; hier halen we de spaties eromheen weg.
+        var reason = dto.Reason.Trim();
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+        // Zelfde notatie als een statuswijziging met reden. Naam en tijdstip staan in UserId en Timestamp.
         _context.TicketHistories.Add(new TicketHistory
         {
             TicketId = ticket.Id,
             UserId = userId,
-            Action = $"Escalated from tier {ticket.Tier} to tier {ticket.Tier + 1}",
+            Action = $"Escalated from tier {ticket.Tier} to tier {ticket.Tier + 1}: {reason}",
             Timestamp = DateTime.UtcNow
         });
 
-        await AuditAsync(ticket, AuditActions.CaseEscalated, $"Tier {ticket.Tier} -> tier {ticket.Tier + 1}");
+        await AuditAsync(ticket, AuditActions.CaseEscalated, $"Tier {ticket.Tier} -> tier {ticket.Tier + 1}: {reason}");
         ticket.Tier++;                     // ++ = één omhoog
         // De status blijft gelijk: escalatie is een ander tier, geen status,
         // en volgens de standaard-SLA pauzeert escalatie de timer niet.
@@ -425,8 +524,10 @@ public class TicketsController : ControllerBase
 
     private async Task SetCapabilitiesAsync(TicketDto ticket)
     {
-        ticket.CanModify = await _customerScope.CanModifyAsync(User, ticket.CustomerId);
-        ticket.CanDownloadEvidence = ticket.CanModify &&
+        // Bewijs downloaden is lezen: daarvoor telt de tier van het ticket niet.
+        var canModifyCustomer = await _customerScope.CanModifyAsync(User, ticket.CustomerId);
+        ticket.CanModify = canModifyCustomer && TicketTiers.CanModify(User, ticket.Tier);
+        ticket.CanDownloadEvidence = canModifyCustomer &&
             (Permissions.IsSuperuser(User) || User.HasClaim(Permissions.ClaimType, Permissions.Evidence.Download));
     }
 

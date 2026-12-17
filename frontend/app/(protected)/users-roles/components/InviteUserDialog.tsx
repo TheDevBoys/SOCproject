@@ -173,18 +173,10 @@ export default function InviteUserDialog({ roles, customers, onClose, onInvited 
           </label>
         )}
 
-        {inviteError && (
-          <p
-            role="alert"
-            className={styles.inviteError}
-          >
-            {inviteError}
-          </p>
-        )}
-
         {/* ACTION BUTTONS */}
 
         <div className={styles.inviteActions}>
+          {inviteError && <p role="alert" className={styles.inviteError}>{inviteError}</p>}
           <Button variant="secondary"
             type="button"
             disabled={inviting}

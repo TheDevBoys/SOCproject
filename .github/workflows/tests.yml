@@ -1,0 +1,75 @@
+name: Tests
+
+# Draait alle tests bij elke pull request naar staging of main.
+# Faalt er een, dan staat de check op rood. De naam van de test staat in de log van de stap.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - staging
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Een nieuwe push op dezelfde pull request stopt de vorige run.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.x'
+
+      - name: Unittests
+        run: dotnet test backend/SocManagement.Api.UnitTests
+
+      # Start zelf een tijdelijke SQL Server in Docker (Testcontainers).
+      # Draait ook als een unittest faalt, zodat je alle fouten in één keer ziet.
+      - name: Integratietests
+        if: ${{ !cancelled() }}
+        env:
+          # Ryuk ruimt testcontainers op, maar komt van Docker Hub en die weigert soms downloads (429).
+          # Hier is hij niet nodig: GitHub gooit de hele machine na afloop weg.
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
+        run: dotnet test backend/SocManagement.Api.IntegrationTests
+
+  frontend:
+    name: Frontend-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Dependencies installeren
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        if: ${{ !cancelled() }}
+        env:
+          API_URL: http://localhost:3001
+        run: npm run build

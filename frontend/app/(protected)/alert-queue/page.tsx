@@ -1,20 +1,21 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { Suspense, useState, useEffect } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useTopbarTitle } from '../../../src/components/layout/PageTopbar'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import SearchField from '../../../src/components/ui/SearchField'
 import DropDown from '../../../src/components/ui/DropDown'
 import styles from './page.module.css'
-import { assignAlert, closeAlertAsFalsePositive, getAlerts, linkAlert, promoteAlert } from '../../../src/services/alerts'
+import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlerts, linkAlert, promoteAlert } from '../../../src/services/alerts'
 import { useAuth } from '../../../src/hooks/useAuth'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { getCustomers } from '../../../src/services/customers'
 import type { Alert, AlertFilters, AlertSeverity, AlertStatus } from '../../../src/types/alert'
 import type { CustomerSummary } from '../../../src/types/customer'
+import { formatAge, formatShortDateTime, parseApiDate } from '../../../src/utils/dates'
 
 /* =========================
    Types
@@ -55,28 +56,23 @@ const defaultFilters: AlertFilters = {
 
 const alertCode = (id: number) => `ALR-${id}`
 
-const toDate = (timestamp: string) => new Date(timestamp.endsWith('Z') ? timestamp : `${timestamp}Z`)
-
-const minutesAgo = (timestamp: string, now: number) =>
-  Math.max(0, Math.floor((now - toDate(timestamp).getTime()) / 60000))
-
-const formatTime = (timestamp: string) =>
-  toDate(timestamp).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
-
 const isOpen = (alert: Alert) => alert.status === 'New' || alert.status === 'In triage'
-
-// 192 -> "3 h 12 min ago"
-const formatAgo = (minutes: number) => {
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  return hours > 0 ? `${hours} h ${rest} min ago` : `${rest} min ago`
-}
 
 /* =========================
    Page
 ========================= */
 
 export default function AlertQueuePage() {
+  return (
+    <Suspense>
+      <AlertQueue />
+    </Suspense>
+  )
+}
+
+function AlertQueue() {
+  const router = useRouter()
+  const alertId = useSearchParams().get('alert')
   const [openAlert, setOpenAlert] = useState<Alert | null>(null)
   const [filters, setFilters] = useState<AlertFilters>(defaultFilters)
   const [now, setNow] = useState(Date.now())
@@ -88,10 +84,23 @@ export default function AlertQueuePage() {
     return () => clearInterval(timer)
   }, [])
 
+  useEffect(() => {
+    if (!alertId) return
+
+    getAlert(Number(alertId))
+      .then(setOpenAlert)
+      .catch(() => router.replace('/alert-queue'))
+  }, [alertId, router])
+
+  const closeAlert = () => {
+    setOpenAlert(null)
+    if (alertId) router.replace('/alert-queue')
+  }
+
   return (
     <main className={styles.main}>
       {openAlert ? (
-        <AlertDetailView alert={openAlert} now={now} onBack={() => setOpenAlert(null)} onChanged={setOpenAlert} />
+        <AlertDetailView alert={openAlert} now={now} onBack={closeAlert} onChanged={setOpenAlert} />
       ) : (
         <AlertListView filters={filters} setFilters={setFilters} now={now} onOpen={setOpenAlert} />
       )}
@@ -243,7 +252,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
         <SearchField
           id="alert-search"
           label="Search"
-          placeholder="IP, hash, domain or title"
+          placeholder="Title, host or alert number"
           value={filters.search}
           onChange={event => changeFilter('search', event.target.value)}
           containerClassName={styles.searchFilter}
@@ -388,8 +397,8 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                     </td>
                     <td>{alert.customerName}</td>
                     <td>
-                      {formatTime(alert.timestamp)}
-                      <span className={styles.subText}>{formatAgo(minutesAgo(alert.timestamp, now))}</span>
+                      {formatShortDateTime(alert.timestamp, now)}
+                      <span className={styles.subText}>{formatAge(alert.timestamp, now)}</span>
                     </td>
                     <td className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
                     <td>
@@ -537,7 +546,7 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
   const properties = [
     { label: 'Customer', value: alert.customerName },
     { label: 'Assigned', value: alert.assignedUserName ?? 'Unassigned' },
-    { label: 'Received', value: `${formatTime(alert.timestamp)} (${formatAgo(minutesAgo(alert.timestamp, now))})` },
+    { label: 'Received', value: `${formatShortDateTime(alert.timestamp, now)} (${formatAge(alert.timestamp, now)})` },
     { label: 'Priority', value: `${alert.score} of 100` },
   ]
 
@@ -581,7 +590,7 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
           <Card title="Details" titleId="details-title">
             <dl className={styles.details}>
               <div><dt>Title</dt><dd>{alert.title}</dd></div>
-              <div><dt>Time</dt><dd className={styles.mono}>{toDate(alert.timestamp).toLocaleString('en-GB')}</dd></div>
+              <div><dt>Time</dt><dd className={styles.mono}>{new Date(parseApiDate(alert.timestamp)).toLocaleString('en-GB')}</dd></div>
               <div><dt>Severity</dt><dd>{alert.severity}</dd></div>
               <div><dt>Source</dt><dd>{alert.source}</dd></div>
               <div><dt>Source detail</dt><dd className={styles.mono}>{alert.sourceDetail}</dd></div>
@@ -622,7 +631,7 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
                     <button type="button" className={styles.relatedButton} onClick={() => onChanged(item)}>
                       {item.title}
                     </button>
-                    <span>{alertCode(item.id)} · {item.source} · {formatAgo(minutesAgo(item.timestamp, now))}</span>
+                    <span>{alertCode(item.id)} · {item.source} · {formatAge(item.timestamp, now)}</span>
                   </li>
                 ))}
               </ul>
