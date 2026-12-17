@@ -33,11 +33,13 @@ public sealed class AuthApiFactory(string connectionString, Action<IServiceColle
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // Program.cs leest de CORS-origins al vóór Build(); UseSetting is dan al zichtbaar,
+        // ConfigureAppConfiguration hieronder nog niet.
+        builder.UseSetting("Cors:AllowedOrigins:0", FrontendOrigin);
         builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:SocDb"] = connectionString,
             ["Frontend:BaseUrl"] = FrontendOrigin,
-            ["Cors:AllowedOrigins:0"] = FrontendOrigin,
             ["PasswordReset:TokenLifetimeMinutes"] = "15",
             ["Resend:ApiKey"] = "fictional-api-key",
             ["Resend:FromEmail"] = "noreply@devboyzTest.com",
