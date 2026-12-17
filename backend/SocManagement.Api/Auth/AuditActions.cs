@@ -38,6 +38,7 @@ public static class AuditActions
     public const string CustomerDeactivated = "Customer deactivated";
     public const string CustomerAccessGranted = "Customer access granted";
     public const string CustomerAccessRevoked = "Customer access revoked";
+    public const string AccessRequestSubmitted = "Access request submitted";
     public const string AccessRequestApproved = "Access request approved";
     public const string AccessRequestRejected = "Access request rejected";
     public const string SlaSettingsChanged = "SLA settings changed";

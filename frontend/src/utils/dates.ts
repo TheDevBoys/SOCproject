@@ -16,3 +16,14 @@ export function formatShortDateTime(value: string, now = Date.now()): string {
 
   return `${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${time}`
 }
+
+// How long ago something happened: "12 min ago", "3 h 12 min ago" or "2 d 5 h ago".
+// Minutes matter during the first day, because alerts must be handled quickly. After that, days are easier to read.
+export function formatAge(value: string, now = Date.now()): string {
+  const minutes = Math.max(0, Math.floor((now - parseApiDate(value)) / 60_000))
+  const hours = Math.floor(minutes / 60)
+
+  if (hours >= 24) return `${Math.floor(hours / 24)} d ${hours % 24} h ago`
+  if (hours > 0) return `${hours} h ${minutes % 60} min ago`
+  return `${minutes} min ago`
+}

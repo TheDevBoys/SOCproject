@@ -21,6 +21,10 @@ export async function getAlerts(filters: AlertFilters): Promise<AlertPage> {
   return response.json()
 }
 
+export function getAlert(id: number) {
+  return apiFetch<Alert>(`/alerts/${id}`)
+}
+
 function changeAlert(path: string, method: 'POST' | 'PATCH', body?: object): Promise<Alert> {
   return apiFetch<Alert>(`/alerts/${path}`, { method, body })
 }

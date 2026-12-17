@@ -209,6 +209,8 @@
   color: #202731;
   max-height: calc(100svh - 40px);
   overflow-y: auto;
+  /* Keeps a focused field above the fixed buttons. */
+  scroll-padding-bottom: 90px;
 
   border: 1px solid #d7dee8;
   border-radius: 8px;
@@ -351,15 +353,28 @@
   font-size: 12px;
 }
 
+/* Always visible at the bottom of the dialog, also when the form is longer than the screen.
+   The negative margins cover the padding of .inviteForm. */
 .inviteActions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 
-  margin-top: 4px;
-  padding-top: 18px;
+  margin: 4px -24px -24px;
+  padding: 16px 24px;
 
   border-top: 1px solid #e8edf3;
+  background: #fff;
+}
+
+/* The error is part of the bar, so it is never scrolled out of view. */
+.inviteActions .inviteError {
+  flex-basis: 100%;
 }
 
 /* RESPONSIVE */
@@ -398,6 +413,11 @@
   .dialogHeader,
   .inviteForm {
     padding: 16px;
+  }
+
+  .inviteActions {
+    margin: 4px -16px -16px;
+    padding: 12px 16px;
   }
 }
 .dialog::backdrop {

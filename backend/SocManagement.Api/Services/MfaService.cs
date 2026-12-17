@@ -4,6 +4,13 @@ namespace SocManagement.Api.Services;
 
 public class MfaService : IMfaService
 {
+    private readonly TimeProvider _timeProvider;
+
+    public MfaService(TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider;
+    }
+
     public string GenerateSecret()
     {
         var secret = KeyGeneration.GenerateRandomKey(20);
@@ -20,6 +27,7 @@ public class MfaService : IMfaService
         var totp = new Totp(secretBytes);
 
         return totp.VerifyTotp(
+            _timeProvider.GetUtcNow().UtcDateTime,
             code,
             out timeStep,
             new VerificationWindow(

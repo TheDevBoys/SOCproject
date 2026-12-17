@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[SocManagement.Api]SocManagement.Api.Auth.*,[SocManagement.Api]SocManagement.Api.Controllers.AuthController*,[SocManagement.Api]SocManagement.Api.Controllers.SessionsController*,[SocManagement.Api]SocManagement.Api.Services.AuditService*,[SocManagement.Api]SocManagement.Api.Services.AuthService*,[SocManagement.Api]SocManagement.Api.Services.Email*,[SocManagement.Api]SocManagement.Api.Services.Mfa*,[SocManagement.Api]SocManagement.Api.Services.PasswordResetService*,[SocManagement.Api]SocManagement.Api.Services.SessionService*</Include>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

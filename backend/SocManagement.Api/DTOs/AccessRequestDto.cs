@@ -16,4 +16,7 @@ public class AccessRequestDto
     public string? DurationNote { get; set; }
     public AccessRequestStatus Status { get; set; }
     public DateTime RequestedAt { get; set; }
+
+    // Null zolang niemand heeft beslist.
+    public DateTime? DecidedAt { get; set; }
 }

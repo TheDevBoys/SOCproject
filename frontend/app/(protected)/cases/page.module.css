@@ -15,6 +15,15 @@
 }
 
 .pageHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+
+  & button {
+    flex-shrink: 0;
+  }
+
   & h1 {
     margin: 4px 0 6px;
     color: #202731;
@@ -28,6 +37,17 @@
     font-size: 13px;
     line-height: 1.5;
   }
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  background: #fff;
 }
 
 .card {
@@ -347,6 +367,60 @@
   font-size: 13px;
 }
 
+.success {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #b7e0c6;
+  border-radius: 6px;
+  background: #e3f4ea;
+  color: #1d6b3d;
+  font-size: 13px;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.textArea {
+  width: 100%;
+  min-height: 96px;
+  padding: 9px 10px;
+  border: 1px solid #bdc9d8;
+  border-radius: 6px;
+  color: #202731;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  resize: vertical;
+
+  &:focus-visible {
+    outline: 2px solid #4264e8;
+    outline-offset: 2px;
+  }
+}
+
+.textAreaLabel {
+  display: grid;
+  gap: 6px;
+  color: #465365;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .cardFooter {
   display: flex;
   align-items: center;
@@ -377,6 +451,10 @@
 @media (max-width: 700px) {
   .main {
     padding: 16px;
+  }
+
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

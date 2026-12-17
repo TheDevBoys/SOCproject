@@ -22,5 +22,6 @@ public enum PasswordResetOutcome
     Completed,
     InvalidToken,
     ExpiredToken,
-    InvalidPassword
+    InvalidPassword,
+    ReusedPassword
 }

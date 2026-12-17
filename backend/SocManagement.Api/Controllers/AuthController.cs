@@ -96,6 +96,11 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = $"The new passwords must match. {PasswordRules.LengthMessage}" });
         }
 
+        if (result.PasswordReused)
+        {
+            return BadRequest(new { message = PasswordRules.ReusedMessage });
+        }
+
         if (!result.Succeeded)
         {
             return Unauthorized();
@@ -163,6 +168,7 @@ public class AuthController : ControllerBase
         {
             PasswordResetOutcome.Completed => Ok(new { message = "Your password has been reset. Sign in with your new password." }),
             PasswordResetOutcome.InvalidPassword => BadRequest(new { message = $"The passwords must match. {PasswordRules.LengthMessage}" }),
+            PasswordResetOutcome.ReusedPassword => BadRequest(new { message = PasswordRules.ReusedMessage }),
             PasswordResetOutcome.ExpiredToken => BadRequest(new { message = "This reset link has expired. Request a new one.", state = "Expired" }),
             _ => BadRequest(new { message = "This reset link is invalid or has already been used.", state = "Invalid" })
         };

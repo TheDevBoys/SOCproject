@@ -14,6 +14,8 @@ public class AuthService : IAuthService
 {
     private const int MaxFailedAttempts = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+    private static readonly string PlaceholderPasswordHash =
+        new PasswordHasher<User>().HashPassword(new User(), NewSecurityStamp());
 
     private readonly SocDbContext _context;
     private readonly IPasswordHasher<User> _passwordHasher;
@@ -52,6 +54,7 @@ public class AuthService : IAuthService
 
         if (user == null || user.Status != UserStatus.Active || IsLocked(user))
         {
+            _passwordHasher.VerifyHashedPassword(user ?? new User(), PlaceholderPasswordHash, request.Password);
             await AuditFailureAsync(AuditActions.LoginFailed, user,
                 user == null ? "Unknown account" : user.Status != UserStatus.Active ? "Account not active" : "Account locked");
             return Failed();
@@ -68,9 +71,6 @@ public class AuthService : IAuthService
             await RegisterFailedAttemptAsync(user, AuditActions.LoginFailed, "Invalid password");
             return Failed();
         }
-
-        user.FailedLoginAttempts = 0;
-        user.LockedUntil = null;
 
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
         {
@@ -89,6 +89,8 @@ public class AuthService : IAuthService
             }, user);
         }
 
+        user.FailedLoginAttempts = 0;
+        user.LockedUntil = null;
         user.LastSignIn = DateTime.UtcNow;
         await _context.SaveChangesAsync();
 
@@ -124,6 +126,11 @@ public class AuthService : IAuthService
         if (request.NewPassword != request.ConfirmNewPassword || !PasswordRules.IsValid(request.NewPassword))
         {
             return ChangePasswordResult.Invalid();
+        }
+
+        if (request.NewPassword == request.CurrentPassword)
+        {
+            return ChangePasswordResult.Reused();
         }
 
         var now = DateTime.UtcNow;
@@ -378,26 +385,26 @@ public class AuthService : IAuthService
 
     private async Task RegisterFailedAttemptAsync(User user, string action, string reason)
     {
-        user.FailedLoginAttempts++;
-        var locked = false;
+        var now = DateTime.UtcNow;
+        var lockedUntil = now.Add(LockoutDuration);
 
-        if (user.FailedLoginAttempts >= MaxFailedAttempts)
-        {
-            user.LockedUntil = DateTime.UtcNow.Add(LockoutDuration);
-            locked = true;
-        }
+        await _context.Users
+            .Where(u => u.Id == user.Id)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(u => u.FailedLoginAttempts,
+                    u => u.LockedUntil != null && u.LockedUntil <= now ? 1 : u.FailedLoginAttempts + 1)
+                .SetProperty(u => u.LockedUntil,
+                    u => u.LockedUntil != null && u.LockedUntil <= now ? null
+                        : u.FailedLoginAttempts + 1 >= MaxFailedAttempts ? lockedUntil : u.LockedUntil));
 
-        try
-        {
-            await _context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-        }
+        var failedAttempts = await _context.Users.AsNoTracking()
+            .Where(u => u.Id == user.Id)
+            .Select(u => u.FailedLoginAttempts)
+            .FirstOrDefaultAsync();
 
         await AuditFailureAsync(action, user, reason);
 
-        if (locked)
+        if (failedAttempts >= MaxFailedAttempts)
         {
             await AuditFailureAsync(AuditActions.AccountLocked, user, $"Locked for {LockoutDuration.TotalMinutes:0} minutes after {MaxFailedAttempts} failed attempts");
         }

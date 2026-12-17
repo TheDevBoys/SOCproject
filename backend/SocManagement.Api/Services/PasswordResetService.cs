@@ -203,6 +203,12 @@ public class PasswordResetService : IPasswordResetService
                 return PasswordResetOutcome.InvalidToken;
             }
 
+            if (_passwordHasher.VerifyHashedPassword(record.User, record.User.PasswordHash, password) !=
+                PasswordVerificationResult.Failed)
+            {
+                return PasswordResetOutcome.ReusedPassword;
+            }
+
             var claimed = await _context.PasswordResetTokens
                 .Where(t => t.Id == record.Id && t.UsedAt == null && t.RevokedAt == null && t.ExpiresAt > now)
                 .ExecuteUpdateAsync(set => set.SetProperty(t => t.UsedAt, now), cancellationToken);

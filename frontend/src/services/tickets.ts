@@ -1,8 +1,33 @@
 import { apiFetch } from './api'
-import type { Ticket, TicketHistoryItem, TicketStatus } from '../types/ticket'
+import type { CustomerSummary } from '../types/customer'
+import type { NewTicket, Ticket, TicketAssignee, TicketFilters, TicketHistoryItem, TicketStatus } from '../types/ticket'
 
-export function getTickets() {
-  return apiFetch<Ticket[]>('/tickets')
+export const noTicketFilters: TicketFilters = { customerId: '', priority: '', from: '', to: '' }
+
+// Builds "?customerId=1&from=..." from the filters that are filled in.
+// The days are days in the user's own time zone; "to" includes the whole day.
+export function ticketQuery(filters: TicketFilters): string {
+  const params = new URLSearchParams()
+  if (filters.customerId) params.set('customerId', filters.customerId)
+  if (filters.priority) params.set('priority', filters.priority)
+  if (filters.from) params.set('from', new Date(`${filters.from}T00:00:00`).toISOString())
+  if (filters.to) params.set('to', new Date(`${filters.to}T23:59:59.999`).toISOString())
+
+  const query = params.toString()
+  return query && `?${query}`
+}
+
+export function getTickets(filters: TicketFilters = noTicketFilters) {
+  return apiFetch<Ticket[]>(`/tickets${ticketQuery(filters)}`)
+}
+
+// The customers the signed-in user may create a case for.
+export function getCustomersForNewTicket() {
+  return apiFetch<CustomerSummary[]>('/tickets/customers')
+}
+
+export function createTicket(input: NewTicket) {
+  return apiFetch<Ticket>('/tickets', { method: 'POST', body: input })
 }
 
 // One case for the detail page. 404 when it does not exist or belongs to another customer.
@@ -18,6 +43,11 @@ export function getTicketHistory(id: number) {
 // A reason is required for "Waiting on customer": it pauses the SLA.
 export function updateTicketStatus(id: number, status: TicketStatus, reason?: string) {
   return apiFetch<Ticket>(`/tickets/${id}/status`, { method: 'PATCH', body: { status, reason } })
+}
+
+// The colleagues this case can be assigned to.
+export function getTicketAssignees(id: number) {
+  return apiFetch<TicketAssignee[]>(`/tickets/${id}/assignees`)
 }
 
 // userId null removes the assignment.
