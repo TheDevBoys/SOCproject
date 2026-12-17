@@ -18,6 +18,8 @@ using SocManagement.Api.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
