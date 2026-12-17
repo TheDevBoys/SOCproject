@@ -50,6 +50,7 @@ public static class AuditActions
     public const string CaseClosed = "Case closed";
     public const string CaseStatusChanged = "Case status changed";
     public const string CasesExported = "Cases exported";
+    public const string CaseExported = "Case exported";
 
     public const string AlertPromoted = "Alert promoted to case";
     public const string AlertLinked = "Alert linked to case";
