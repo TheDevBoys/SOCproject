@@ -43,6 +43,15 @@ SELECT u.Id, ta.CustomerId, SYSUTCDATETIME(), ta.AccessLevel, NULL, ta.GrantedBy
 FROM Users u CROSS JOIN TenantAccesses ta
 WHERE u.Email LIKE 'perf[0-9][0-9]@soc.example' AND ta.UserId = @template;
 
+-- Rechten van een analist. Een verse database geeft Tier1/Tier2 bijna niets; in productie stelt
+-- een beheerder dit in op de rollenpagina.
+INSERT INTO RolePermissions (PermissionsKey, RoleId)
+SELECT p.[Key], r.Id
+FROM Permissions p CROSS JOIN Roles r
+WHERE r.Id IN (@tier1, @tier2)
+  AND p.[Key] IN ('alert.read', 'alert.triage', 'ticket.read', 'ticket.update', 'ticket.assign', 'customer.read')
+  AND NOT EXISTS (SELECT 1 FROM RolePermissions rp WHERE rp.RoleId = r.Id AND rp.PermissionsKey = p.[Key]);
+
 COMMIT;
 
 -- 200.000 alerts, in blokken van 50.000 zodat het transactielog klein blijft
