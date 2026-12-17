@@ -37,6 +37,7 @@ public sealed class AuthApiFactory(string connectionString, Action<IServiceColle
         {
             ["ConnectionStrings:SocDb"] = connectionString,
             ["Frontend:BaseUrl"] = FrontendOrigin,
+            ["Cors:AllowedOrigins:0"] = FrontendOrigin,
             ["PasswordReset:TokenLifetimeMinutes"] = "15",
             ["Resend:ApiKey"] = "fictional-api-key",
             ["Resend:FromEmail"] = "noreply@devboyzTest.com",
