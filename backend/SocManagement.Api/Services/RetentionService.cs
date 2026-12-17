@@ -234,6 +234,8 @@ public class RetentionService : IRetentionService
                 await _context.CaseTasks.Where(t => ids.Contains(t.TicketId)).ExecuteDeleteAsync(cancellationToken);
                 await _context.Observables.Where(o => ids.Contains(o.TicketId)).ExecuteDeleteAsync(cancellationToken);
                 await _context.TicketHistories.Where(h => ids.Contains(h.TicketId)).ExecuteDeleteAsync(cancellationToken);
+                // Na de tijdlijn, want een tijdlijnregel kan naar een overdracht wijzen.
+                await _context.TicketHandovers.Where(h => ids.Contains(h.TicketId)).ExecuteDeleteAsync(cancellationToken);
                 await _context.Slas.Where(s => ids.Contains(s.TicketId)).ExecuteDeleteAsync(cancellationToken);
                 var deletedCases = await _context.Tickets
                     .Where(t => ids.Contains(t.Id) && t.Status == TicketStatuses.Closed && t.LegalHoldSince == null)

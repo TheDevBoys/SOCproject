@@ -11,4 +11,9 @@ public class TicketHistory
 
     public Guid UserId { get; set; }
     public User User { get; set; } = null!;
+
+    // Hoort deze regel bij een overdracht? Dan staan de toelichting en aandachtspunten daar.
+    // Klanten zien alleen de regel zelf, niet de overdracht.
+    public int? HandoverId { get; set; }
+    public TicketHandover? Handover { get; set; }
 }
