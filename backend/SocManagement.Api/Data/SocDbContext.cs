@@ -19,6 +19,7 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<Communication> Communications => Set<Communication>();
     public DbSet<TicketHistory> TicketHistories => Set<TicketHistory>();
+    public DbSet<TicketHandover> TicketHandovers => Set<TicketHandover>();
     public DbSet<SLA> Slas => Set<SLA>();
     public DbSet<CustomerSlaSettings> CustomerSlaSettings => Set<CustomerSlaSettings>();
     public DbSet<SlaTarget> SlaTargets => Set<SlaTarget>();
@@ -297,6 +298,36 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
         // Case-detail: taken, sporen en bewijs. Ticket weg = alles van die case weg (Cascade).
         // Relaties naar Users op Restrict: SQL Server staat geen meerdere cascade-paden toe,
         // en een gebruiker met werk in een case mag niet stilletjes verdwijnen.
+        // Alles op Restrict: de tijdlijnregel hangt al via cascade aan het ticket, en SQL Server
+        // staat geen tweede cascade-pad naar dezelfde tabel toe. RetentionService verwijdert
+        // overdrachten daarom zelf, na de tijdlijn en voor het ticket.
+        modelBuilder.Entity<TicketHandover>(entity =>
+        {
+            entity.Property(h => h.Explanation).HasMaxLength(TicketHandover.MaxTextLength).IsRequired();
+            entity.Property(h => h.AttentionPoints).HasMaxLength(TicketHandover.MaxTextLength);
+
+            entity.HasOne(h => h.Ticket)
+                .WithMany()
+                .HasForeignKey(h => h.TicketId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(h => h.FromUser)
+                .WithMany()
+                .HasForeignKey(h => h.FromUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(h => h.ToUser)
+                .WithMany()
+                .HasForeignKey(h => h.ToUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TicketHistory>()
+            .HasOne(h => h.Handover)
+            .WithMany()
+            .HasForeignKey(h => h.HandoverId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         modelBuilder.Entity<CaseTask>(entity =>
         {
             entity.Property(t => t.Title).HasMaxLength(200).IsRequired();

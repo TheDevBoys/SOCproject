@@ -202,6 +202,7 @@ public class UserService : IUserService
             if (await _context.Tickets.AnyAsync(ticket => ticket.AssignedUserId == id) ||
                 await _context.Communications.AnyAsync(message => message.UserId == id) ||
                 await _context.TicketHistories.AnyAsync(history => history.UserId == id) ||
+                await _context.TicketHandovers.AnyAsync(handover => handover.FromUserId == id || handover.ToUserId == id) ||
                 // Werk in een case (taken, sporen, bewijs) blokkeert verwijderen ook.
                 await _context.CaseTasks.AnyAsync(task => task.AssignedUserId == id || task.CompletedById == id) ||
                 await _context.Observables.AnyAsync(observable => observable.CreatedById == id) ||

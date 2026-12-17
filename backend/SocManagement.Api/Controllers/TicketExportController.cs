@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using System.Globalization;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -36,14 +36,10 @@ public class TicketExportController : ControllerBase
     [Authorize(Policy = Permissions.Tickets.Read)]
     public async Task<IActionResult> ExportCsv([FromQuery] TicketFilterDto filter, CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(filter.Status) && !TicketStatuses.All.Contains(filter.Status))
+        var error = TicketFilters.Validate(filter);
+        if (error != null)
         {
-            return BadRequest($"Status must be {string.Join(", ", TicketStatuses.All)}.");
-        }
-
-        if (filter.From > filter.To)
-        {
-            return BadRequest("From must be before to.");
+            return BadRequest(error);
         }
 
         if (filter.CustomerId.HasValue)
@@ -59,46 +55,8 @@ public class TicketExportController : ControllerBase
             }
         }
 
-        var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
-
-        IQueryable<Ticket> query = _context.Tickets.AsNoTracking();
-
-        if (allowed != null)
-        {
-            query = query.Where(t => allowed.Contains(t.CustomerId));
-        }
-
-        if (filter.CustomerId.HasValue)
-        {
-            query = query.Where(t => t.CustomerId == filter.CustomerId.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(filter.Status))
-        {
-            query = query.Where(t => t.Status == filter.Status);
-        }
-
-        if (filter.Priority.HasValue)
-        {
-            var priority = filter.Priority.Value.ToString();
-            query = query.Where(t => t.Priority == priority);
-        }
-
-        if (filter.From.HasValue)
-        {
-            query = query.Where(t => t.CreatedAt >= filter.From.Value);
-        }
-
-        if (filter.To.HasValue)
-        {
-            query = query.Where(t => t.CreatedAt <= filter.To.Value);
-        }
-
-        if (filter.AssignedToMe)
-        {
-            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            query = query.Where(t => t.AssignedUserId == userId);
-        }
+        var query = await TicketFilters.ApplyAsync(_context.Tickets.AsNoTracking(), filter, _customerScope, User);
+        var total = await query.CountAsync(cancellationToken);
 
         var tickets = await query
             .OrderBy(t => t.Id)
@@ -134,8 +92,8 @@ public class TicketExportController : ControllerBase
                 Csv(ticket.Tier.ToString()),
                 Csv(ticket.AssignedUserName),
                 Csv(ticket.AlertCount.ToString()),
-                Csv(ticket.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")),
-                Csv(ticket.ClosedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? string.Empty)
+                Csv(ticket.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)),
+                Csv(ticket.ClosedAt?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? string.Empty)
             };
             csv.AppendLine(string.Join(',', cells));
         }
@@ -145,7 +103,9 @@ public class TicketExportController : ControllerBase
             TargetType = AuditTargets.Case,
             TargetName = "Case list",
             CustomerId = filter.CustomerId,
-            Details = $"{tickets.Count} cases exported as CSV"
+            Details = total > MaxExportRows
+                ? $"{tickets.Count} of {total} cases exported as CSV, the limit is {MaxExportRows}"
+                : $"{tickets.Count} cases exported as CSV"
         }, cancellationToken);
 
         // GetPreamble geeft de BOM, zodat Excel de tekens goed leest
@@ -241,8 +201,8 @@ public class TicketExportController : ControllerBase
                         Row("Severity", ticket.Severity.ToString());
                         Row("Tier", ticket.Tier.ToString());
                         Row("Assigned to", ticket.AssignedUserName);
-                        Row("Created (UTC)", ticket.CreatedAt.ToString("yyyy-MM-dd HH:mm"));
-                        Row("Closed (UTC)", ticket.ClosedAt?.ToString("yyyy-MM-dd HH:mm") ?? "Not closed");
+                        Row("Created (UTC)", Time(ticket.CreatedAt));
+                        Row("Closed (UTC)", ticket.ClosedAt.HasValue ? Time(ticket.ClosedAt.Value) : "Not closed");
                     });
 
                     content.Item().PaddingTop(10).Text("Description").FontSize(13).Bold();
@@ -285,7 +245,7 @@ public class TicketExportController : ControllerBase
                                     table.Cell().PaddingVertical(2).Text(alert.Severity.ToString());
                                     table.Cell().PaddingVertical(2).Text(alert.Source);
                                     table.Cell().PaddingVertical(2).Text(alert.Status);
-                                    table.Cell().PaddingVertical(2).Text(alert.Timestamp.ToString("yyyy-MM-dd HH:mm"));
+                                    table.Cell().PaddingVertical(2).Text(Time(alert.Timestamp));
                                 }
                             });
                         }
@@ -318,7 +278,7 @@ public class TicketExportController : ControllerBase
 
                             foreach (var item in history)
                             {
-                                table.Cell().PaddingVertical(2).Text(item.Timestamp.ToString("yyyy-MM-dd HH:mm"));
+                                table.Cell().PaddingVertical(2).Text(Time(item.Timestamp));
                                 table.Cell().PaddingVertical(2).Text(item.UserName);
                                 table.Cell().PaddingVertical(2).Text(item.Action);
                             }
@@ -328,7 +288,7 @@ public class TicketExportController : ControllerBase
 
                 page.Footer().AlignCenter().Text(text =>
                 {
-                    text.Span($"{reference} · exported {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC · page ");
+                    text.Span($"{reference} · exported {Time(DateTime.UtcNow)} UTC · page ");
                     text.CurrentPageNumber();
                     text.Span(" of ");
                     text.TotalPages();
@@ -347,6 +307,8 @@ public class TicketExportController : ControllerBase
 
         return File(pdf, "application/pdf", $"{reference}.pdf");
     }
+
+    private static string Time(DateTime value) => value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
     private static string Csv(string value)
     {

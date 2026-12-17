@@ -416,6 +416,29 @@
     font-size: 13px;
   }
 }
+
+/* Explanation and attention points under a "Handed over to ..." line. Line breaks are kept. */
+.handoverNotes {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid #c7d2fe;
+  border-radius: 4px;
+  background-color: #f8fafc;
+
+  & dt {
+    color: #647184;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  & dd {
+    margin: 0 0 4px;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+}
 /* ===== Smaller screens ===== */
 
 /* Tablet: the SLA box moves under the title and actions. */

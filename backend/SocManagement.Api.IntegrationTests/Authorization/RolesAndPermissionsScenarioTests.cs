@@ -57,6 +57,7 @@ public sealed class RolesAndPermissionsScenarioTests(SqlServerFixture database) 
             (HttpMethod.Patch, "status", new { status = TicketStatuses.Open }),
             (HttpMethod.Patch, "assign", new { assignedUserId = self.Id }),
             (HttpMethod.Patch, "escalate", new { reason = "Te zwaar voor tier 1" }),
+            (HttpMethod.Patch, "handover", new { toUserId = self.Id, explanation = "Overdracht" }),
             (HttpMethod.Post, "tasks", new { title = "Taak" }),
             (HttpMethod.Patch, "tasks/1", new { isDone = true }),
             (HttpMethod.Post, "observables", new { type = "IP", value = "192.0.2.1", verdict = "Unknown", context = "" }),
