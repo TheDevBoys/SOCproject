@@ -17,7 +17,13 @@ De workflow **Burndown** (`.github/workflows/burndown.yml`) maakt elke avond om 
 
 ## Story points
 
-- De punten staan in het veld **Size** (type Number) op het [projectbord](https://github.com/orgs/TheDevBoys/projects/2). Vul bij elk issue in de sprint een Size in.
+- De punten komen uit het veld **Size** op het [projectbord](https://github.com/orgs/TheDevBoys/projects/2). Vul bij elk issue in de sprint een Size in. De maten tellen zo:
+
+  | Size | XS | S | M | L | XL |
+  |---|---|---|---|---|---|
+  | Punten | 1 | 2 | 3 | 5 | 8 |
+
+  Een getal in plaats van een maat mag ook; dat telt dan als zoveel punten.
 - Heeft minstens één issue in de sprint een Size, dan telt de grafiek punten. Een issue zonder Size telt dan als **0**, dus vergeet er geen.
 - Heeft geen enkel issue een Size, dan telt de grafiek gewoon issues, zoals eerst.
 - Sprint 5 blijft issues tellen, omdat de dagen uit Trello kaarten tellen.
