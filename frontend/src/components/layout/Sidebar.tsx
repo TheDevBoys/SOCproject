@@ -75,7 +75,7 @@ export default function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
                 const label = (
                   <>
                     <Icon name={item.icon} />
-                    <span className={styles.itemLabel}>{item.label}<small>[{item.roles}]</small></span>
+                    <span className={styles.itemLabel}>{item.label} { user?.role === "Superuser" && <small>[{item.roles}]</small> }</span>
                   </>
                 )
                 const active = pathname === item.href

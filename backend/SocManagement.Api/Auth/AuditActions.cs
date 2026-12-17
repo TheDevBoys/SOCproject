@@ -47,8 +47,11 @@ public static class AuditActions
     public const string CaseAssigned = "Case assigned";
     public const string CaseAssignmentRemoved = "Case assignment removed";
     public const string CaseEscalated = "Case escalated";
+    public const string CaseHandedOver = "Case handed over";
     public const string CaseClosed = "Case closed";
     public const string CaseStatusChanged = "Case status changed";
+    public const string CasesExported = "Cases exported";
+    public const string CaseExported = "Case exported";
 
     public const string AlertPromoted = "Alert promoted to case";
     public const string AlertLinked = "Alert linked to case";

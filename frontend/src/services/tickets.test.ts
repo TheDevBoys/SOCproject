@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { noTicketFilters, ticketQuery } from './tickets'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { escalateTicket, handoverTicket, noTicketFilters, ticketPdfUrl, ticketQuery, ticketsExportUrl } from './tickets'
+
+afterEach(() => vi.unstubAllGlobals())
 
 describe('ticketQuery', () => {
   it('leaves out empty filters', () => {
@@ -12,5 +14,41 @@ describe('ticketQuery', () => {
 
     expect(new Date(params.get('from')!)).toEqual(new Date(2026, 11, 10, 0, 0, 0, 0))
     expect(new Date(params.get('to')!)).toEqual(new Date(2026, 11, 11, 23, 59, 59, 999))
+  })
+})
+
+describe('escalateTicket', () => {
+  it('sends the reason to the backend', async () => {
+    const fetchMock = vi.fn(async () => new Response('{"id":4,"tier":2}', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(escalateTicket(4, 'Needs Tier 2')).resolves.toEqual({ id: 4, tier: 2 })
+    expect(fetchMock).toHaveBeenCalledWith('/api/tickets/4/escalate', expect.objectContaining({
+      method: 'PATCH', body: '{"reason":"Needs Tier 2"}',
+    }))
+  })
+})
+
+describe('handoverTicket', () => {
+  it('sends the recipient, explanation and attention points to the backend', async () => {
+    const fetchMock = vi.fn(async () => new Response('{"id":7,"assignedUserId":"u-2"}', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(handoverTicket(7, { toUserId: 'u-2', explanation: 'Half done', attentionPoints: 'Check host X' }))
+      .resolves.toEqual({ id: 7, assignedUserId: 'u-2' })
+    expect(fetchMock).toHaveBeenCalledWith('/api/tickets/7/handover', expect.objectContaining({
+      method: 'PATCH', body: '{"toUserId":"u-2","explanation":"Half done","attentionPoints":"Check host X"}',
+    }))
+  })
+})
+
+describe('export urls', () => {
+  it('exports the list with the same filters as the list', () => {
+    expect(ticketsExportUrl(noTicketFilters)).toBe('/api/tickets/export')
+    expect(ticketsExportUrl({ ...noTicketFilters, customerId: '4', priority: 'High' })).toBe('/api/tickets/export?customerId=4&priority=High')
+  })
+
+  it('exports one case as pdf', () => {
+    expect(ticketPdfUrl(12)).toBe('/api/tickets/12/export')
   })
 })

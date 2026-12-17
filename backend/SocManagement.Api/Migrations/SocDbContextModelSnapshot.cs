@@ -980,6 +980,46 @@ namespace SocManagement.Api.Migrations
                     b.ToTable("Tickets");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.TicketHandover", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AttentionPoints")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Explanation")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("FromUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("HandedOverAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ToUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromUserId");
+
+                    b.HasIndex("TicketId");
+
+                    b.HasIndex("ToUserId");
+
+                    b.ToTable("TicketHandovers");
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.TicketHistory", b =>
                 {
                     b.Property<int>("Id")
@@ -992,6 +1032,9 @@ namespace SocManagement.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("HandoverId")
+                        .HasColumnType("int");
+
                     b.Property<int>("TicketId")
                         .HasColumnType("int");
 
@@ -1002,6 +1045,8 @@ namespace SocManagement.Api.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("HandoverId");
 
                     b.HasIndex("TicketId");
 
@@ -1454,8 +1499,40 @@ namespace SocManagement.Api.Migrations
                     b.Navigation("RetentionPolicy");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.TicketHandover", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.User", "FromUser")
+                        .WithMany()
+                        .HasForeignKey("FromUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SocManagement.Api.Models.Ticket", "Ticket")
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SocManagement.Api.Models.User", "ToUser")
+                        .WithMany()
+                        .HasForeignKey("ToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FromUser");
+
+                    b.Navigation("Ticket");
+
+                    b.Navigation("ToUser");
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.TicketHistory", b =>
                 {
+                    b.HasOne("SocManagement.Api.Models.TicketHandover", "Handover")
+                        .WithMany()
+                        .HasForeignKey("HandoverId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SocManagement.Api.Models.Ticket", "Ticket")
                         .WithMany("History")
                         .HasForeignKey("TicketId")
@@ -1467,6 +1544,8 @@ namespace SocManagement.Api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Handover");
 
                     b.Navigation("Ticket");
 

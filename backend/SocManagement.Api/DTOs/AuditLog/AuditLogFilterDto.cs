@@ -1,9 +1,11 @@
+using System.ComponentModel.DataAnnotations;
 using SocManagement.Api.Enums;
 
 namespace SocManagement.Api.DTOs.AuditLog;
 
 public class AuditLogFilterDto
 {
+    [MaxLength(SearchLimits.MaxLength, ErrorMessage = SearchLimits.TooLongMessage)]
     public string? Search { get; set; }
 
     public int? Hours { get; set; }

@@ -312,7 +312,8 @@ public sealed class CustomerSeparationScenarioTests(SqlServerFixture database) :
         {
             (HttpMethod.Patch, $"{ticket}/status", new { status = TicketStatuses.Open }),
             (HttpMethod.Patch, $"{ticket}/assign", new { assignedUserId = (Guid?)null }),
-            (HttpMethod.Patch, $"{ticket}/escalate", null),
+            (HttpMethod.Patch, $"{ticket}/escalate", new { reason = "x" }),
+            (HttpMethod.Patch, $"{ticket}/handover", new { toUserId = Guid.NewGuid(), explanation = "x" }),
             (HttpMethod.Post, $"{ticket}/tasks", new { title = "x" }),
             (HttpMethod.Post, $"{ticket}/messages", new { message = "x", isInternal = false }),
             (HttpMethod.Post, $"{ticket}/observables", new { type = "Domain", value = "x", verdict = "Clean", context = "" }),
