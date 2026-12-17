@@ -456,12 +456,12 @@ public class TicketsController : ControllerBase
     // Haalt één ticket op als TicketDto, met alle velden uit de andere tabellen.
     // Dit gebruiken we na het opslaan in Create, UpdateStatus en AssignTicket.
     // Niet static, want hij heeft _context nodig.
-    // PATCH api/tickets/5/escalate
-    // Escaleert een case naar het volgende niveau (tier 1 -> 2 -> 3).
+    // PATCH api/tickets/5/escalate  (body: { "reason": "..." })
+    // Escaleert een case naar het volgende niveau (tier 1 -> 2 -> 3). Een reden is verplicht (#127).
     // De case komt dan zonder eigenaar terug, zodat iemand van het hogere niveau hem oppakt.
     [HttpPatch("{id:int}/escalate")]
     [Authorize(Policy = Permissions.Tickets.Update)]
-    public async Task<ActionResult<TicketDto>> EscalateTicket(int id)
+    public async Task<ActionResult<TicketDto>> EscalateTicket(int id, EscalateTicketDto dto)
     {
         var ticket = await _context.Tickets.FindAsync(id);
 
@@ -486,17 +486,20 @@ public class TicketsController : ControllerBase
             return Conflict("A resolved or closed ticket cannot be escalated.");
         }
 
+        // [Required] weigert al een lege reden of alleen spaties; hier halen we de spaties eromheen weg.
+        var reason = dto.Reason.Trim();
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+        // Zelfde notatie als een statuswijziging met reden. Naam en tijdstip staan in UserId en Timestamp.
         _context.TicketHistories.Add(new TicketHistory
         {
             TicketId = ticket.Id,
             UserId = userId,
-            Action = $"Escalated from tier {ticket.Tier} to tier {ticket.Tier + 1}",
+            Action = $"Escalated from tier {ticket.Tier} to tier {ticket.Tier + 1}: {reason}",
             Timestamp = DateTime.UtcNow
         });
 
-        await AuditAsync(ticket, AuditActions.CaseEscalated, $"Tier {ticket.Tier} -> tier {ticket.Tier + 1}");
+        await AuditAsync(ticket, AuditActions.CaseEscalated, $"Tier {ticket.Tier} -> tier {ticket.Tier + 1}: {reason}");
         ticket.Tier++;                     // ++ = één omhoog
         // De status blijft gelijk: escalatie is een ander tier, geen status,
         // en volgens de standaard-SLA pauzeert escalatie de timer niet.

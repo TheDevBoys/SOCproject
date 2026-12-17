@@ -407,6 +407,14 @@
   }
 }
 
+/* Small help text under a form field, the same size as the dialog description. */
+.fieldHint {
+  margin: 0;
+  color: #647184;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .textAreaLabel {
   display: grid;
   gap: 6px;

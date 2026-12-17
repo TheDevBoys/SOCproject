@@ -26,7 +26,6 @@ import {
 } from '../../../../src/services/caseWork'
 import {
   assignTicket,
-  escalateTicket,
   getTicket,
   getTicketAssignees,
   getTicketHistory,
@@ -34,6 +33,7 @@ import {
 } from '../../../../src/services/tickets'
 import { formatShortDateTime, parseApiDate } from '../../../../src/utils/dates'
 import { activeTimer, formatRemaining, liveTimer, slaStatusLabels } from '../../../../src/utils/sla'
+import EscalateCaseDialog from '../components/EscalateCaseDialog'
 import listStyles from '../page.module.css'
 import styles from './detail.module.css'
 import type { Alert } from '../../../../src/types/alert'
@@ -163,6 +163,7 @@ export default function CaseDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState<Tab>('overview')
+  const [escalating, setEscalating] = useState(false)
 
   const activeRouteIdRef = useRef<number | null>(routeId)
   const requestSeqRef = useRef(0)
@@ -309,9 +310,12 @@ export default function CaseDetailPage() {
     void run(() => assignTicket(current.id, null))
   }
 
-  function escalate(current: Ticket) {
-    if (!window.confirm(`Escalate ${caseReference(current.id)} to tier ${current.tier + 1}?`)) return
-    void run(() => escalateTicket(current.id))
+  // The dialog saves the escalation itself; afterwards the whole case is reloaded,
+  // because the tier, owner, timeline and what you may still change have all changed.
+  function escalated(current: Ticket) {
+    setEscalating(false)
+    setActionError(null)
+    void load(current.id)
   }
 
   function changeStatus(current: Ticket, status: TicketStatus) {
@@ -393,7 +397,7 @@ export default function CaseDetailPage() {
 
           <div className={styles.actions}>
             {canEscalate && (
-              <Button type="button" loading={busy} onClick={() => escalate(ticket)}>
+              <Button type="button" loading={busy} onClick={() => setEscalating(true)}>
                 Escalate to Tier {ticket.tier + 1}
               </Button>
             )}
@@ -443,8 +447,16 @@ export default function CaseDetailPage() {
           {/* Only show the explanation when the escalate button is there. */}
           {canEscalate && (
             <p className={styles.hint}>
-              Escalating moves the case to the queue of the next tier. It is logged in the timeline.
+              Escalating moves the case to the queue of the next tier. You give a reason, which is logged in the timeline.
             </p>
+          )}
+          {escalating && canEscalate && (
+            <EscalateCaseDialog
+              ticket={ticket}
+              caseReference={caseReference(ticket.id)}
+              onClose={() => setEscalating(false)}
+              onEscalated={escalated}
+            />
           )}
         </div>
 

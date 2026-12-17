@@ -55,6 +55,10 @@ export function assignTicket(id: number, userId: string | null) {
   return apiFetch<Ticket>(`/tickets/${id}/assign`, { method: 'PATCH', body: { assignedUserId: userId } })
 }
 
-export function escalateTicket(id: number) {
-  return apiFetch<Ticket>(`/tickets/${id}/escalate`, { method: 'PATCH' })
+// The backend accepts a reason of at most this many characters (DTOs/EscalateTicketDto.cs).
+export const maxEscalationReasonLength = 500
+
+// A reason is required (#127). It is saved in the timeline with your name and the time.
+export function escalateTicket(id: number, reason: string) {
+  return apiFetch<Ticket>(`/tickets/${id}/escalate`, { method: 'PATCH', body: { reason } })
 }
