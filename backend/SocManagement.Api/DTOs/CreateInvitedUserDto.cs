@@ -10,6 +10,7 @@ public class CreateInvitedUserDto
 
     [Required]
     [EmailAddress]
+    [MaxLength(254)] // zelfde lengte als de kolom Users.Email
     public string Email { get; set; } = string.Empty;
 
     [Required]
