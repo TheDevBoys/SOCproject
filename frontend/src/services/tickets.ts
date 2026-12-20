@@ -87,3 +87,18 @@ export function ticketsExportUrl(filters: TicketFilters) {
 export function ticketPdfUrl(id: number) {
   return `/api/tickets/${id}/export`
 }
+
+export const maxReportTextLength = 4000
+
+export type NewIncidentReport = {
+  summary: string
+  recommendations?: string
+}
+
+export function createIncidentReport(id: number, report: NewIncidentReport) {
+  return apiFetch<null>(`/tickets/${id}/report`, { method: 'POST', body: report })
+}
+
+export function incidentReportUrl(id: number) {
+  return `/api/tickets/${id}/report`
+}

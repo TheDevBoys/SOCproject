@@ -20,6 +20,7 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
     public DbSet<Communication> Communications => Set<Communication>();
     public DbSet<TicketHistory> TicketHistories => Set<TicketHistory>();
     public DbSet<TicketHandover> TicketHandovers => Set<TicketHandover>();
+    public DbSet<IncidentReport> IncidentReports => Set<IncidentReport>();
     public DbSet<SLA> Slas => Set<SLA>();
     public DbSet<CustomerSlaSettings> CustomerSlaSettings => Set<CustomerSlaSettings>();
     public DbSet<SlaTarget> SlaTargets => Set<SlaTarget>();
@@ -319,6 +320,22 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
             entity.HasOne(h => h.ToUser)
                 .WithMany()
                 .HasForeignKey(h => h.ToUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<IncidentReport>(entity =>
+        {
+            entity.Property(r => r.Summary).HasMaxLength(IncidentReport.MaxTextLength).IsRequired();
+            entity.Property(r => r.Recommendations).HasMaxLength(IncidentReport.MaxTextLength);
+
+            entity.HasOne(r => r.Ticket)
+                .WithOne(t => t.Report)
+                .HasForeignKey<IncidentReport>(r => r.TicketId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.CreatedBy)
+                .WithMany()
+                .HasForeignKey(r => r.CreatedById)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

@@ -404,7 +404,9 @@ public class TicketsController : ControllerBase
         Tier = t.Tier,
 
         // Niet geëscaleerd? Dan null, anders de naam van wie het deed.
-        EscalatedByName = t.EscalatedBy != null ? t.EscalatedBy.Name : null
+        EscalatedByName = t.EscalatedBy != null ? t.EscalatedBy.Name : null,
+
+        HasReport = t.Report != null
     };
 
     // Haalt één ticket op als TicketDto, met alle velden uit de andere tabellen.
