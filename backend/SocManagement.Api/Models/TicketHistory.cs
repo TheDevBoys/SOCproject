@@ -12,6 +12,10 @@ public class TicketHistory
     public Guid UserId { get; set; }
     public User User { get; set; } = null!;
 
+    // Interne toelichting bij deze regel, nu de reden van een escalatie (#162).
+    // Alleen medewerkers zien hem; klanten zien alleen Action.
+    public string? Reason { get; set; }
+
     // Hoort deze regel bij een overdracht? Dan staan de toelichting en aandachtspunten daar.
     // Klanten zien alleen de regel zelf, niet de overdracht.
     public int? HandoverId { get; set; }

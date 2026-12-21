@@ -340,6 +340,10 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
         });
 
         modelBuilder.Entity<TicketHistory>()
+            .Property(h => h.Reason)
+            .HasMaxLength(DTOs.EscalateTicketDto.MaxReasonLength);
+
+        modelBuilder.Entity<TicketHistory>()
             .HasOne(h => h.Handover)
             .WithMany()
             .HasForeignKey(h => h.HandoverId)
