@@ -121,7 +121,9 @@ public static class DevDataSeeder
 
     // Uit de policies-array in frontend/app/(protected)/retention-policy/page.tsx.
     // "tone" (kleur in de UI) slaan we niet op: die leidt de frontend af uit het aantal dagen.
-    private static readonly RetentionPolicy[] MockRetentionPolicies =
+    // Een property, geen veld: elke run krijgt nieuwe objecten. EF vult na het opslaan Id en navigaties in,
+    // en een tweede database (zoals in de tests) zou die anders meenemen.
+    private static RetentionPolicy[] MockRetentionPolicies =>
     [
         new() { DataType = "Alerts, false positive", RetentionPeriodInDays = 30, CountedFrom = "Alert closed", CanOverride = true, WhenExpired = ExpiryAction.Delete },
         new() { DataType = "Alerts, promoted to case", RetentionNote = "Follows the case", CountedFrom = "Case closed", CanOverride = false, WhenExpired = ExpiryAction.DeleteWithCase },
@@ -158,6 +160,8 @@ public static class DevDataSeeder
         new("D. de Jong", "d.dejong@soc.example", "Engineer", UserStatus.Active, LastSignInMinutesAgo: 60 * 26),
         new("A. Mulder", "a.mulder@soc.example", "AccountManager", UserStatus.Active, LastSignInMinutesAgo: 60 * 3),
         new("F. Kok", "f.kok@soc.example", "ForensicAnalyst", UserStatus.Active, LastSignInMinutesAgo: 60 * 50),
+        // Zet binnenkomende meldingen om in cases (#112: elke rol uit het ticketproces een testgebruiker).
+        new("B. Vos", "b.vos@soc.example", "TicketIntakeOfficer", UserStatus.Active, LastSignInMinutesAgo: 60 * 2),
         new("P. de Wit", "p.dewit@soc.example", "Tier2", UserStatus.Inactive, LastSignInMinutesAgo: 60 * 24 * 40),
         new("N. Prins", "n.prins@soc.example", "Tier1", UserStatus.Invited),
         // Klantgebruiker: logt in namens Bank Alpha en ziet alleen die klant.
@@ -343,7 +347,8 @@ public static class DevDataSeeder
     }
 
     // Dezelfde klanten als de sample data in frontend/app/(protected)/customers/page.tsx.
-    private static readonly Customer[] MockCustomers =
+    // Een property, geen veld: zie MockRetentionPolicies.
+    private static Customer[] MockCustomers =>
     [
         new() { Name = "Bank Alpha", Sector = "Bank", DataIsolation = DataIsolation.OwnDatabase, RetentionDays = 90, DataResidency = "Netherlands", ContactName = "J. Peeters", ContactEmail = "j.peeters@bankalpha.example", Status = CustomerStatus.Active },
         new() { Name = "Care Beta", Sector = "Healthcare", DataIsolation = DataIsolation.OwnDatabase, RetentionDays = 90, DataResidency = "Netherlands", ContactName = "M. de Vries", ContactEmail = "m.devries@carebeta.example", Status = CustomerStatus.Active },
