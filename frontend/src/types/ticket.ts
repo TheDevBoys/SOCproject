@@ -9,6 +9,7 @@ export type Severity = 'Low' | 'Medium' | 'High' | 'Critical'
 export type Ticket = {
   canModify: boolean
   canDownloadEvidence: boolean
+  hasReport: boolean
   id: number
   title: string
   description: string

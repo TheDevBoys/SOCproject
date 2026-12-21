@@ -448,6 +448,42 @@ namespace SocManagement.Api.Migrations
                     b.ToTable("EvidenceFiles");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.IncidentReport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Recommendations")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("TicketId")
+                        .IsUnique();
+
+                    b.ToTable("IncidentReports");
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.Observable", b =>
                 {
                     b.Property<int>("Id")
@@ -1395,6 +1431,25 @@ namespace SocManagement.Api.Migrations
                     b.Navigation("UploadedBy");
                 });
 
+            modelBuilder.Entity("SocManagement.Api.Models.IncidentReport", b =>
+                {
+                    b.HasOne("SocManagement.Api.Models.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SocManagement.Api.Models.Ticket", "Ticket")
+                        .WithOne("Report")
+                        .HasForeignKey("SocManagement.Api.Models.IncidentReport", "TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Ticket");
+                });
+
             modelBuilder.Entity("SocManagement.Api.Models.Observable", b =>
                 {
                     b.HasOne("SocManagement.Api.Models.User", "CreatedBy")
@@ -1641,6 +1696,8 @@ namespace SocManagement.Api.Migrations
                     b.Navigation("History");
 
                     b.Navigation("Observables");
+
+                    b.Navigation("Report");
 
                     b.Navigation("Sla");
 

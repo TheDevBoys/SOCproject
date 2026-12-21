@@ -29,6 +29,7 @@ import {
   getTicket,
   getTicketAssignees,
   getTicketHistory,
+  incidentReportUrl,
   ticketPdfUrl,
   updateTicketStatus,
 } from '../../../../src/services/tickets'
@@ -36,6 +37,7 @@ import { formatShortDateTime, parseApiDate } from '../../../../src/utils/dates'
 import { activeTimer, formatRemaining, liveTimer, slaStatusLabels } from '../../../../src/utils/sla'
 import EscalateCaseDialog from '../components/EscalateCaseDialog'
 import HandoverCaseDialog from '../components/HandoverCaseDialog'
+import IncidentReportDialog from '../components/IncidentReportDialog'
 import listStyles from '../page.module.css'
 import styles from './detail.module.css'
 import type { Alert } from '../../../../src/types/alert'
@@ -167,6 +169,7 @@ export default function CaseDetailPage() {
   const [tab, setTab] = useState<Tab>('overview')
   const [escalating, setEscalating] = useState(false)
   const [handingOver, setHandingOver] = useState(false)
+  const [reporting, setReporting] = useState(false)
 
   const activeRouteIdRef = useRef<number | null>(routeId)
   const requestSeqRef = useRef(0)
@@ -328,6 +331,12 @@ export default function CaseDetailPage() {
     void load(current.id)
   }
 
+  function reported(current: Ticket) {
+    setReporting(false)
+    setActionError(null)
+    void load(current.id)
+  }
+
   function changeStatus(current: Ticket, status: TicketStatus) {
     let reason: string | undefined
 
@@ -376,6 +385,7 @@ export default function CaseDetailPage() {
   const assignedToMe = ticket.assignedUserId !== null && ticket.assignedUserId === user?.id
   const canEscalate = canUpdate && ticket.tier < 3 && !isFinished(ticket)
   const canClose = canUpdate && ticket.nextStatuses.includes('Closed')
+  const canReport = canUpdate && ticket.status === 'Closed' && !ticket.hasReport
   const otherStatuses = ticket.nextStatuses.filter(status => status !== 'Closed')
   const otherAssignees = assignees.filter(assignee => assignee.id !== ticket.assignedUserId)
   // Handing over is for the owner (#80): to a colleague who can take the case, not to yourself.
@@ -458,6 +468,14 @@ export default function CaseDetailPage() {
                 Close case
               </Button>
             )}
+            {canReport && (
+              <Button type="button" loading={busy} onClick={() => setReporting(true)}>Create report</Button>
+            )}
+            {ticket.hasReport && (
+              <a className={listStyles.exportLink} href={incidentReportUrl(ticket.id)} download>
+                Report (PDF)
+              </a>
+            )}
             <a className={listStyles.exportLink} href={ticketPdfUrl(ticket.id)} download>
               Export (PDF)
             </a>
@@ -485,6 +503,14 @@ export default function CaseDetailPage() {
               roleLabel={role => roleShort(role)}
               onClose={() => setHandingOver(false)}
               onHandedOver={handedOver}
+            />
+          )}
+          {reporting && canReport && (
+            <IncidentReportDialog
+              ticket={ticket}
+              caseReference={caseReference(ticket.id)}
+              onClose={() => setReporting(false)}
+              onCreated={reported}
             />
           )}
         </div>
