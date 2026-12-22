@@ -239,6 +239,17 @@ var app = builder.Build();
 
 app.UseMiddleware<NetlifyProxyMiddleware>();
 
+// Productie werkt de database zelf bij voordat de API verzoeken aanneemt (#164); de deploy zet alleen code neer.
+// Staat alleen aan in appsettings.Production.json: lokaal en in de tests migreer je zelf, zodat een
+// migratie van een feature-branch niet per ongeluk in een gedeelde database belandt.
+// EF zet tijdens het migreren een lock, dus twee instances tegelijk is geen probleem.
+// Mislukt de migratie, dan start de API niet: liever dat zichtbaar dan draaien op een verkeerde database.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<SocDbContext>().Database.MigrateAsync();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
