@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Auth;
@@ -359,7 +361,16 @@ public class AuthService : IAuthService
 
         try
         {
-            return _protector.Unprotect(user.MfaSecret);
+            var secret = Unprotect(user.MfaSecret, out var olderKey);
+            if (olderKey)
+            {
+                // Versleuteld met een oudere sleutel, bijvoorbeeld een van vóór de Key Vault: opnieuw versleutelen
+                // met de huidige. Zo staat een geheim niet langer achter een sleutel die onbeschermd in de database ligt.
+                user.MfaSecret = _protector.Protect(secret);
+                await _context.SaveChangesAsync();
+            }
+
+            return secret;
         }
         catch (CryptographicException)
         {
@@ -374,6 +385,30 @@ public class AuthService : IAuthService
 
             return legacySecret;
         }
+    }
+
+    // Zelfde als _protector.Unprotect, maar zegt er ook bij of de waarde met een oudere sleutel is versleuteld.
+    // "Dangerous" slaat alleen op ignoreRevocationErrors; dat staat uit, dus een ingetrokken sleutel wordt nog steeds geweigerd.
+    private string Unprotect(string protectedValue, out bool olderKey)
+    {
+        olderKey = false;
+        if (_protector is not IPersistedDataProtector persisted)
+        {
+            return _protector.Unprotect(protectedValue);
+        }
+
+        byte[] bytes;
+        try
+        {
+            bytes = WebEncoders.Base64UrlDecode(protectedValue);
+        }
+        catch (FormatException ex)
+        {
+            throw new CryptographicException("The MFA secret is not a protected value.", ex);
+        }
+
+        var plain = persisted.DangerousUnprotect(bytes, ignoreRevocationErrors: false, out olderKey, out _);
+        return Encoding.UTF8.GetString(plain);
     }
 
     private static bool IsPlainBase32Secret(string value) =>
