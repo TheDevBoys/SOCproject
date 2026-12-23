@@ -261,14 +261,22 @@ public class CaseWorkController : ControllerBase
     }
 
     // POST api/tickets/5/messages
-    // Ticket.Read is genoeg: ook de klant moet kunnen reageren. Een klant schrijft altijd zichtbaar.
+    // Ticket.Read is genoeg voor de klant: die moet kunnen reageren op zijn eigen cases, en schrijft altijd zichtbaar.
+    // Een medewerker schrijft namens het SOC, dus voor hem gelden dezelfde regels als bij de andere schrijfacties:
+    // ticket.update, volledige toegang tot de klant en het juiste tier. Met ReadOnly kun je meelezen, niet schrijven.
     [HttpPost("messages")]
     [Authorize(Policy = Permissions.Tickets.Read)]
     public async Task<ActionResult<CaseMessageDto>> CreateMessage(int ticketId, CreateCaseMessageDto dto)
     {
-        if (await FindTicketAsync(ticketId) == null)
+        var ticket = await FindTicketAsync(ticketId);
+        if (ticket == null)
         {
             return NotFound();
+        }
+
+        if (!IsCustomerUser() && !(CanUpdateTickets() && await _customerScope.CanModifyTicketAsync(User, ticket.CustomerId, ticket.Tier)))
+        {
+            return Forbid();
         }
 
         var text = dto.Message.Trim();
@@ -462,6 +470,9 @@ public class CaseWorkController : ControllerBase
     }
 
     private Guid CurrentUserId() => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    private bool CanUpdateTickets() =>
+        Permissions.IsSuperuser(User) || User.HasClaim(Permissions.ClaimType, Permissions.Tickets.Update);
 
     private bool IsCustomerUser() => User.HasClaim(Permissions.RoleClaimType, nameof(UserRole.Customer));
 

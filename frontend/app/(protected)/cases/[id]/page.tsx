@@ -562,6 +562,8 @@ export default function CaseDetailPage() {
             <ChatCard
               messages={messages}
               isCustomer={isCustomer}
+              // A customer can always reply on their own case; staff need the same rights as for other changes.
+              canWrite={isCustomer || canUpdate}
               busy={busy}
               now={now}
               onSend={(text, internal) => run(() => sendMessage(ticket.id, text, internal))}
@@ -877,13 +879,14 @@ function AlertsCard({ alerts, canRead, now }: { alerts: Alert[]; canRead: boolea
 type ChatCardProps = {
   messages: CaseMessage[]
   isCustomer: boolean
+  canWrite: boolean
   busy: boolean
   now: number
   onSend: (text: string, isInternal: boolean) => Promise<boolean>
 }
 
 // Messages between the SOC team and the customer, in place of email and phone.
-function ChatCard({ messages, isCustomer, busy, now, onSend }: ChatCardProps) {
+function ChatCard({ messages, isCustomer, canWrite, busy, now, onSend }: ChatCardProps) {
   const [text, setText] = useState('')
   const [isInternal, setIsInternal] = useState(true)
 
@@ -917,26 +920,28 @@ function ChatCard({ messages, isCustomer, busy, now, onSend }: ChatCardProps) {
           })}
         </ul>
       )}
-      <form className={styles.chatForm} onSubmit={submit}>
-        <textarea
-          placeholder={isCustomer ? 'Message to the SOC team' : 'Message to the team or the customer'}
-          aria-label="Message"
-          maxLength={2000}
-          value={text}
-          onChange={event => setText(event.target.value)}
-        />
-        {!isCustomer && (
-          <div className={styles.chatOptions}>
-            <label>
-              <input type="radio" name="visibility" checked={isInternal} onChange={() => setIsInternal(true)} /> Internal only
-            </label>
-            <label>
-              <input type="radio" name="visibility" checked={!isInternal} onChange={() => setIsInternal(false)} /> Visible to customer
-            </label>
-          </div>
-        )}
-        <Button type="submit" loading={busy} disabled={text.trim() === ''}>Send</Button>
-      </form>
+      {canWrite && (
+        <form className={styles.chatForm} onSubmit={submit}>
+          <textarea
+            placeholder={isCustomer ? 'Message to the SOC team' : 'Message to the team or the customer'}
+            aria-label="Message"
+            maxLength={2000}
+            value={text}
+            onChange={event => setText(event.target.value)}
+          />
+          {!isCustomer && (
+            <div className={styles.chatOptions}>
+              <label>
+                <input type="radio" name="visibility" checked={isInternal} onChange={() => setIsInternal(true)} /> Internal only
+              </label>
+              <label>
+                <input type="radio" name="visibility" checked={!isInternal} onChange={() => setIsInternal(false)} /> Visible to customer
+              </label>
+            </div>
+          )}
+          <Button type="submit" loading={busy} disabled={text.trim() === ''}>Send</Button>
+        </form>
+      )}
     </Card>
   )
 }
