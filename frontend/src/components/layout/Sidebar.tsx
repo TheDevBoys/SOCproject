@@ -99,7 +99,7 @@ export default function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
         ))}
         <Link href="/account" className={[styles.item, styles.accountLink, accountActive && styles.active].filter(Boolean).join(' ')} aria-current={accountActive ? 'location' : undefined} aria-label="My account" title="My account">
           <Icon name="user" />
-          <span className={styles.itemLabel}>My account<small>[all roles]</small></span>
+          <span className={styles.itemLabel}>My account</span>
         </Link>
       </nav>
       <p className={styles.note}>
