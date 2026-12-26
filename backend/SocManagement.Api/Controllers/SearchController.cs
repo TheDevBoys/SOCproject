@@ -52,7 +52,8 @@ public class SearchController : ControllerBase
         var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
 
         // int.TryParse kijkt of de zoektekst een getal is, zodat je ook op id kunt zoeken
-        var isNumber = int.TryParse(search, out var searchId);
+        var isAlertId = int.TryParse(WithoutPrefix(search, "ALR-"), out var alertId);
+        var isCaseId = int.TryParse(WithoutPrefix(search, "CASE-"), out var caseId);
 
         var result = new SearchResultDto { Query = search };
 
@@ -69,7 +70,7 @@ public class SearchController : ControllerBase
                 .Where(a =>
                     a.Title.Contains(search) ||
                     a.SourceDetail.Contains(search) ||
-                    (isNumber && a.Id == searchId))
+                    (isAlertId && a.Id == alertId))
                 .OrderByDescending(a => a.Timestamp)
                 .Take(MaxResults)
                 .Select(a => new SearchAlertDto
@@ -100,7 +101,7 @@ public class SearchController : ControllerBase
                 .Where(t =>
                     t.Title.Contains(search) ||
                     t.Description.Contains(search) ||
-                    (isNumber && t.Id == searchId))
+                    (isCaseId && t.Id == caseId))
                 .OrderByDescending(t => t.CreatedAt)
                 .Take(MaxResults)
                 .Select(t => new SearchCaseDto
@@ -133,4 +134,7 @@ public class SearchController : ControllerBase
 
         return Ok(result);
     }
+
+    private static string WithoutPrefix(string search, string prefix) =>
+        search.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? search[prefix.Length..] : search;
 }
