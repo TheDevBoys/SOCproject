@@ -446,12 +446,14 @@ public class TicketsController : ControllerBase
         var reason = dto.Reason.Trim();
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-        // Zelfde notatie als een statuswijziging met reden. Naam en tijdstip staan in UserId en Timestamp.
+        // De reden staat apart (#162): medewerkers zien hem in de tijdlijn, klanten niet.
+        // Naam en tijdstip staan in UserId en Timestamp.
         _context.TicketHistories.Add(new TicketHistory
         {
             TicketId = ticket.Id,
             UserId = userId,
-            Action = $"Escalated from tier {ticket.Tier} to tier {ticket.Tier + 1}: {reason}",
+            Action = $"Escalated from tier {ticket.Tier} to tier {ticket.Tier + 1}",
+            Reason = reason,
             Timestamp = DateTime.UtcNow
         });
 
@@ -611,7 +613,8 @@ public class TicketsController : ControllerBase
             .Select(h => new TicketHistoryDto
             {
                 Id = h.Id,
-                Action = h.Action,
+                // Medewerkers zien de interne reden erachter, klanten alleen de regel zelf (#162).
+                Action = !isCustomer && h.Reason != null ? h.Action + ": " + h.Reason : h.Action,
                 Timestamp = h.Timestamp,
                 UserId = h.UserId,
                 // Via de navigation property User naar de tabel Users.

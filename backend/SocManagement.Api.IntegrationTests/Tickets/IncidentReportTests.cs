@@ -164,6 +164,24 @@ public sealed class IncidentReportTests(SqlServerFixture database) : Authenticat
         Assert.DoesNotContain("Internal message posted", text);
     }
 
+    // De reden van een escalatie is intern (#162): wel in het rapport voor medewerkers, niet voor de klant.
+    [Fact]
+    public async Task Download_ShowsEscalationReasonOnlyToStaff()
+    {
+        var ticket = await AddTicketAsync(Beta, TicketStatuses.Closed);
+        await AddHistoryAsync(ticket, "Escalated from tier 1 to tier 2", "Klant reageert traag");
+        await AddReportAsync(ticket, "Malware was removed.");
+        using var customer = await SignInAsync(Mesto);
+        using var staff = await SignInAsync(Erim);
+
+        var customerText = await PdfTextAsync(await customer.GetAsync($"/api/tickets/{ticket}/report"));
+        var staffText = await PdfTextAsync(await staff.GetAsync($"/api/tickets/{ticket}/report"));
+
+        Assert.Contains("Escalated from tier 1 to tier 2", customerText);
+        Assert.DoesNotContain("traag", customerText);
+        Assert.Contains("Klant reageert traag", staffText);
+    }
+
     [Fact]
     public async Task Download_ForCaseOfOtherCustomer_Returns404()
     {
@@ -214,11 +232,11 @@ public sealed class IncidentReportTests(SqlServerFixture database) : Authenticat
         return ticket.Id;
     });
 
-    private Task<int> AddHistoryAsync(int ticket, string action) => WithDatabaseAsync(async context =>
+    private Task<int> AddHistoryAsync(int ticket, string action, string? reason = null) => WithDatabaseAsync(async context =>
     {
         var history = new TicketHistory
         {
-            TicketId = ticket, Action = action, Timestamp = DateTime.UtcNow,
+            TicketId = ticket, Action = action, Reason = reason, Timestamp = DateTime.UtcNow,
             UserId = (await context.Users.SingleAsync(u => u.Email == Erim.Email)).Id
         };
         context.TicketHistories.Add(history);

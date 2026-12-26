@@ -1,3 +1,4 @@
+using Azure.Identity;
 using System.Net;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
@@ -29,9 +30,20 @@ builder.Services.AddControllers()
 
 builder.Services.AddSwaggerGen();
 
-builder.Services.AddDataProtection()
+var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("SocManagement")
     .PersistKeysToDbContext<SocDbContext>();
+
+// De sleutels hierboven versleutelen o.a. de MFA-geheimen en staan in dezelfde database. Met een Key Vault-sleutel
+// worden ze zelf ook versleuteld, zodat een gelekte database geen bruikbare sleutels bevat (vervolg op #79).
+// Alleen als DataProtection:KeyVaultKeyId is ingesteld (in Azure); lokaal en in de tests blijft het zoals het was.
+// De API logt in met zijn eigen managed identity, dus er staat nergens een wachtwoord voor de kluis.
+var keyVaultKeyId = builder.Configuration["DataProtection:KeyVaultKeyId"];
+if (!string.IsNullOrWhiteSpace(keyVaultKeyId))
+{
+    dataProtection.ProtectKeysWithAzureKeyVault(
+        new Uri(keyVaultKeyId), new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned));
+}
 builder.Services.AddDbContext<SocDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("SocDb"),
@@ -238,6 +250,19 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.UseMiddleware<NetlifyProxyMiddleware>();
+
+// Productie werkt de database zelf bij voordat de API verzoeken aanneemt (#164); de deploy zet alleen code neer.
+// Staat alleen aan in appsettings.Production.json: lokaal en in de tests migreer je zelf, zodat een
+// migratie van een feature-branch niet per ongeluk in een gedeelde database belandt.
+// EF zet tijdens het migreren een lock, dus twee instances tegelijk is geen probleem.
+// Mislukt de migratie, dan start de API niet: liever dat zichtbaar dan draaien op een verkeerde database.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<SocDbContext>().Database.MigrateAsync();
+}
+
+await DataProtectionKeys.EnsureProtectedKeyAsync(app.Services);
 
 if (app.Environment.IsDevelopment())
 {
