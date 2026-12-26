@@ -37,4 +37,22 @@ npm --prefix frontend test
 ```
 
 Voor de integratietests moet Docker draaien: ze starten zelf een tijdelijke SQL Server.
-Bij elke pull request naar `staging` of `main` draaien alle tests automatisch in GitHub Actions.
+Bij elke pull request naar `staging` of `main` draaien de backendtests, Vitest en de frontendbuild automatisch in GitHub Actions. Playwright draait lokaal op aanvraag.
+
+### Frontend testen met Playwright
+
+Gebruik Node.js, de .NET 10 SDK en een draaiende Docker-installatie. Voer vanuit de hoofdmap na het installeren van de dependencies de volgende opdrachten uit.
+
+```sh
+npm --prefix frontend exec -- playwright install chromium
+npm run test:e2e
+npm run test:e2e:report
+```
+
+Met `npm run test:e2e:ui` kun je tests interactief uitvoeren. Met `npm run test:e2e -- customer-access --headed` volg je alleen de tests voor klanttoegang in Chromium.
+
+Playwright bouwt de frontend en start Next.js (3410), de API (3411) en de lokale testserver (3412). De eerste start kan langer duren door het downloaden van SQL Server. De testserver gebruikt de bestaande integratietestaccounts, een tijdelijke SQL Server-container en een lokale vervanger voor de externe e-mailprovider. De aanmeldtests doorlopen het inlogscherm. Andere tests melden zich vooraf via de API aan met de sessie van de browser.
+
+Gebruik één worker. De tests delen de tijdelijke database en zetten die voor elk scenario terug naar een bekende toestand. Bij het afsluiten wordt de container verwijderd. De gewone frontendtests blijven apart uitvoerbaar met `npm --prefix frontend test`.
+
+Het laatste HTML-rapport staat in `frontend/playwright-report`. Bij fouten bevat het een screenshot en trace. Bewaar voor D4 de hele rapportmap voordat je opnieuw test. De rapportage en traces kunnen testgegevens en sessiecookies bevatten en zijn uitgesloten van Git.
