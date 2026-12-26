@@ -1,0 +1,17 @@
+{
+ "current": "sprint-5",
+ "sprints": [
+  {
+   "title": "Sprint 5",
+   "slug": "sprint-5",
+   "url": "https://github.com/TheDevBoys/SOCproject/milestone/1",
+   "start": "2026-12-03",
+   "end": "2026-12-17",
+   "open": 15,
+   "scope": 40,
+   "ideaal": 0.0,
+   "eenheid": "issues"
+  }
+ ],
+ "generated": "2026-12-26T15:20+01:00"
+}
