@@ -52,11 +52,20 @@ public class OcsfIngestionService : IOcsfIngestionService
             return result;
         }
 
+        var customerName = await _context.Customers.Where(c => c.Id == customerId).Select(c => c.Name).SingleAsync(cancellationToken);
+        var skipped = 0;
         var now = DateTime.UtcNow;
         var candidates = new List<(int Index, Alert Alert)>();
 
         for (var index = 0; index < events.Count; index++)
         {
+            if (BelongsToOtherCustomer(events[index], customerName))
+            {
+                skipped++;
+                result.Rejected.Add(new OcsfRejectionDto { Index = index, Error = "metadata.tenant_uid does not match the selected customer." });
+                continue;
+            }
+
             var (alert, error) = Map(events[index], customerId, now);
             if (alert == null)
             {
@@ -89,7 +98,7 @@ public class OcsfIngestionService : IOcsfIngestionService
             accepted.Add(alert);
         }
 
-        if (accepted.Count == 0)
+        if (accepted.Count == 0 && skipped == 0)
         {
             return result;
         }
@@ -100,7 +109,8 @@ public class OcsfIngestionService : IOcsfIngestionService
             TargetType = AuditTargets.Alert,
             TargetName = "OCSF Detection Finding",
             CustomerId = customerId,
-            Details = $"{accepted.Count} accepted, {result.Duplicates} duplicates, {result.Rejected.Count} rejected"
+            Success = accepted.Count > 0,
+            Details = $"{accepted.Count} accepted, {result.Duplicates} duplicates, {result.Rejected.Count} rejected, {skipped} of another or unknown customer"
         }, cancellationToken);
 
         try
@@ -117,6 +127,12 @@ public class OcsfIngestionService : IOcsfIngestionService
         result.AlertIds = accepted.Select(a => a.Id).ToList();
         return result;
     }
+
+    private static bool BelongsToOtherCustomer(JsonElement item, string customerName) =>
+        item.ValueKind == JsonValueKind.Object &&
+        item.TryGetProperty("metadata", out var metadata) && metadata.ValueKind == JsonValueKind.Object &&
+        metadata.TryGetProperty("tenant_uid", out var tenant) && tenant.ValueKind != JsonValueKind.Null &&
+        !string.Equals(GetString(metadata, "tenant_uid")?.Trim(), customerName.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static (Alert? Alert, string? Error) Map(JsonElement item, int customerId, DateTime now)
     {
