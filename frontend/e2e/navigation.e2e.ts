@@ -17,6 +17,12 @@ for (const [path, name, permission] of [
   })
 }
 
+test('The homepage redirects to the login page on the server', async ({ request }) => {
+  const response = await request.get('/', { maxRedirects: 0 })
+  expect(response.status()).toBe(307)
+  expect(response.headers().location).toBe('/login')
+})
+
 test('Collapsed navigation still opens the account page', async ({ admin }) => {
   await admin.goto('/dashboard')
   await button(admin, 'Collapse menu').click()
