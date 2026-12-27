@@ -181,7 +181,7 @@ test('Assigning a case makes the colleague its owner', async ({ admin, data }) =
   await admin.reload()
   await expect(properties).toContainText(name)
   await button(admin, 'Timeline').click()
-  await expect(admin.getByRole('region', { name: 'Timeline' })).toContainText('Assigned to ' + name)
+  await expect(admin.getByRole('region', { name: 'Timeline' })).toContainText('Assigned to ' + name + ' (previously ' + data.accounts.Boran.name + ')')
 })
 
 test('Unassigning returns the case to the queue of its tier', async ({ page, login, data }) => {
