@@ -5,6 +5,12 @@ test.beforeEach(async ({ admin }) => {
   await expect(admin.getByText('No cases under legal hold.')).toBeVisible()
 })
 
+test('The audit log is kept without a time limit', async ({ admin }) => {
+  await expect(row(admin, 'Audit log')).toContainText('Unlimited')
+  await expect(row(admin, 'Audit log')).toContainText('Never deleted')
+  await expect(admin.getByText(/to be decided|must be agreed/)).toHaveCount(0)
+})
+
 test('Dry run previews deletion without removing a closed case', async ({ admin, data }) => {
   await button(admin, 'Run dry run').click()
   await expect(admin.getByRole('region', { name: 'Dry run per data type' })).toBeVisible()

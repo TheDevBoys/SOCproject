@@ -109,6 +109,36 @@ public sealed class TicketAssignmentTests(SqlServerFixture database) : Authentic
         Assert.Equal(HttpStatusCode.NotFound, noAccess.StatusCode);
     }
 
+    [Fact]
+    public async Task History_ShowsOldAndNewOwner()
+    {
+        var ticket = await AddTicketAsync(Alpha, 1);
+        using var administrator = await SignInAsync(Erim);
+
+        using var first = await AssignAsync(administrator, ticket, Boran);
+        using var second = await AssignAsync(administrator, ticket, Nazih);
+        using var removed = await administrator.SendAsync(HttpMethod.Patch, $"/api/tickets/{ticket}/assign", new { assignedUserId = (Guid?)null });
+        using var third = await AssignAsync(administrator, ticket, Boran);
+        using var escalated = await administrator.SendAsync(HttpMethod.Patch, $"/api/tickets/{ticket}/escalate", new { reason = "Tier 2" });
+
+        Assert.Equal(HttpStatusCode.OK, escalated.StatusCode);
+        var history = await WithDatabaseAsync(context => context.TicketHistories.AsNoTracking()
+            .Where(h => h.TicketId == ticket).OrderBy(h => h.Id).ToListAsync());
+        Assert.Equal(
+        [
+            $"Assigned to {Boran.Name}",
+            $"Assigned to {Nazih.Name} (previously {Boran.Name})",
+            $"Assignment removed (previously {Nazih.Name})",
+            $"Assigned to {Boran.Name}",
+            $"Assignment removed (previously {Boran.Name})",
+            "Escalated from tier 1 to tier 2"
+        ], history.Select(h => h.Action));
+        var actor = (await UserAsync(Erim)).Id;
+        Assert.All(history, h => Assert.Equal(actor, h.UserId));
+        Assert.Equal($"Assignment removed (previously {Nazih.Name})", Assert.Single(await AuditAsync(AuditActions.CaseAssignmentRemoved)).Details);
+        Assert.Contains(await AuditAsync(AuditActions.CaseAssigned), audit => audit.Details == $"Assigned to {Nazih.Name} (previously {Boran.Name})");
+    }
+
     private async Task<HttpResponseMessage> AssignAsync(ApiClient client, int ticket, TestAccount account) =>
         await client.SendAsync(HttpMethod.Patch, $"/api/tickets/{ticket}/assign", new { assignedUserId = (await UserAsync(account)).Id });
 

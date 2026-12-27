@@ -24,4 +24,16 @@ public class CreateAlertDto
 
     [StringLength(200)]
     public string SourceDetail { get; set; } = string.Empty;
+
+    [MaxLength(50)]
+    public List<CreateAlertObservableDto> Observables { get; set; } = [];
+}
+
+public class CreateAlertObservableDto
+{
+    [Required, StringLength(30)]
+    public string Type { get; set; } = string.Empty;
+
+    [Required, StringLength(ObservableTypes.MaxValueLength)]
+    public string Value { get; set; } = string.Empty;
 }

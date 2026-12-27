@@ -51,6 +51,29 @@ test('Uploaded evidence downloads with the original content', async ({ admin }) 
   expect(await readFile(await file.path())).toEqual(content)
 })
 
+test('A case with more than 50 linked alerts shows all of them in pages', async ({ admin, data }) => {
+  const { customerId } = await (await admin.request.get('/api/tickets/' + data.active)).json()
+  for (let number = 1; number <= 51; number++) {
+    const created = await admin.request.post('/api/alerts', {
+      data: { title: 'Linked alert', source: 'EDR', sourceDetail: 'workstation', severity: 'Low', score: 10, customerId },
+    })
+    await expect(created).toBeOK()
+    const { id } = await created.json()
+    await expect(await admin.request.patch('/api/alerts/' + id + '/link', { data: { ticketId: data.active } })).toBeOK()
+  }
+  await admin.reload()
+  await button(admin, 'Alerts 51').click()
+  const alerts = admin.getByRole('region', { name: 'Linked alerts' })
+  await expect(alerts.getByRole('listitem')).toHaveCount(50)
+  await expect(alerts).toContainText('Showing 1 to 50 of 51 alerts')
+  await alerts.getByRole('button', { name: 'Next' }).click()
+  await expect(alerts.getByRole('listitem')).toHaveCount(1)
+  await expect(alerts).toContainText('Showing 51 to 51 of 51 alerts')
+  await expect(alerts.getByRole('button', { name: 'Next' })).toBeDisabled()
+  await alerts.getByRole('button', { name: 'Previous' }).click()
+  await expect(alerts.getByRole('listitem')).toHaveCount(50)
+})
+
 test('Cancel closing keeps the case open', async ({ admin }) => {
   admin.once('dialog', dialog => dialog.dismiss())
   await button(admin, 'Close case').click()
@@ -119,6 +142,26 @@ test('Evidence cannot be downloaded without the download permission', async ({ a
   await admin.goto('/cases/' + data.active)
   await expect(admin.getByRole('region', { name: 'Evidence' })).toContainText('evidence.txt')
   await expect(link).toHaveCount(0)
+  expect((await admin.request.get(url)).status()).toBe(403)
+})
+
+test('A sensitive file cannot be opened with only the normal download permission', async ({ admin, login, data }) => {
+  await expect(await admin.request.put('/api/roles/permissions', {
+    data: { name: 'Tier2', permissions: ['ticket.read', 'ticket.update', 'evidence.download'] },
+  })).toBeOK()
+  for (const [name, sensitive] of [['normal.txt', false], ['secret.txt', true]] as const) {
+    await field(admin, 'Evidence file').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from('Test evidence') })
+    await field(admin, 'Sensitive').setChecked(sensitive)
+    await button(admin, 'Upload file').click()
+    await expect(admin.getByRole('link', { name })).toBeVisible()
+    await expect(field(admin, 'Sensitive')).not.toBeChecked()
+  }
+  const url = (await admin.getByRole('link', { name: 'secret.txt' }).getAttribute('href'))!
+  await login('Boran')
+  await admin.goto('/cases/' + data.active)
+  await expect(admin.getByRole('link', { name: 'normal.txt' })).toBeVisible()
+  await expect(admin.getByRole('listitem').filter({ hasText: 'secret.txt' })).toContainText('Sensitive')
+  await expect(admin.getByRole('link', { name: 'secret.txt' })).toHaveCount(0)
   expect((await admin.request.get(url)).status()).toBe(403)
 })
 

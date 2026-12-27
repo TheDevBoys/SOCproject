@@ -6,6 +6,7 @@ namespace SocManagement.Api.IntegrationTests.Helpers;
 public static class DatabaseCleaner
 {
     public static Task CleanAsync(SocDbContext context) => context.Database.ExecuteSqlRawAsync("""
+        TRUNCATE TABLE AuditLogs;
         DECLARE @tables TABLE (Name nvarchar(300));
         INSERT INTO @tables
         SELECT QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name)

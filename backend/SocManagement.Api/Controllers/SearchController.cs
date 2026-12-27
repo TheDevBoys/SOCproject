@@ -66,10 +66,18 @@ public class SearchController : ControllerBase
                 alerts = alerts.Where(a => allowed.Contains(a.CustomerId));
             }
 
+            var observableAlertIds = await alerts
+                .Where(a => a.Observables.Any(o => o.Value.StartsWith(search)))
+                .OrderByDescending(a => a.Timestamp)
+                .Take(MaxResults)
+                .Select(a => a.Id)
+                .ToListAsync();
+
             result.Alerts = await alerts
                 .Where(a =>
                     a.Title.Contains(search) ||
                     a.SourceDetail.Contains(search) ||
+                    observableAlertIds.Contains(a.Id) ||
                     (isAlertId && a.Id == alertId))
                 .OrderByDescending(a => a.Timestamp)
                 .Take(MaxResults)
@@ -89,18 +97,26 @@ public class SearchController : ControllerBase
         if (canReadCases)
         {
             IQueryable<Ticket> tickets = _context.Tickets;
-            IQueryable<Observable> observables = _context.Observables;
+            var observables = _context.Observables.Where(o => o.TicketId != null);
 
             if (allowed != null)
             {
                 tickets = tickets.Where(t => allowed.Contains(t.CustomerId));
-                observables = observables.Where(o => allowed.Contains(o.Ticket.CustomerId));
+                observables = observables.Where(o => allowed.Contains(o.Ticket!.CustomerId));
             }
+
+            var observableCaseIds = await tickets
+                .Where(t => t.Alerts.Any(a => a.Observables.Any(o => o.Value.StartsWith(search))))
+                .OrderByDescending(t => t.CreatedAt)
+                .Take(MaxResults)
+                .Select(t => t.Id)
+                .ToListAsync();
 
             result.Cases = await tickets
                 .Where(t =>
                     t.Title.Contains(search) ||
                     t.Description.Contains(search) ||
+                    observableCaseIds.Contains(t.Id) ||
                     (isCaseId && t.Id == caseId))
                 .OrderByDescending(t => t.CreatedAt)
                 .Take(MaxResults)
@@ -125,8 +141,8 @@ public class SearchController : ControllerBase
                     Type = o.Type,
                     Value = o.Value,
                     Verdict = o.Verdict,
-                    TicketId = o.TicketId,
-                    TicketTitle = o.Ticket.Title,
+                    TicketId = o.TicketId!.Value,
+                    TicketTitle = o.Ticket!.Title,
                     CustomerName = o.Ticket.Customer.Name
                 })
                 .ToListAsync();

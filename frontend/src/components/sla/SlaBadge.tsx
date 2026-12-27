@@ -1,10 +1,10 @@
-import type { TicketSla } from '../../types/sla'
+import type { AlertSla, TicketSla } from '../../types/sla'
 import { parseApiDate } from '../../utils/dates'
 import { activeTimer, formatRemaining, liveTimer, slaClockLabels, slaStatusLabels } from '../../utils/sla'
 import styles from './SlaBadge.module.css'
 
 type SlaBadgeProps = {
-  sla: TicketSla | null
+  sla: TicketSla | AlertSla | null
   now: number
 }
 

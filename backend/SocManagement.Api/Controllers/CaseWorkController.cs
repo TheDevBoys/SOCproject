@@ -80,7 +80,7 @@ public class CaseWorkController : ControllerBase
 
         if (dto.AssignedUserId.HasValue && !await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, ticket.CustomerId))
         {
-            return BadRequest("Assign the task to an active SOC employee with access to this customer.");
+            return BadRequest("Assign the task to an active SOC employee with full access to this customer.");
         }
 
         var now = DateTime.UtcNow;
@@ -154,8 +154,9 @@ public class CaseWorkController : ControllerBase
         }
 
         var observables = await _context.Observables
-            .Where(o => o.TicketId == ticketId)
-            .OrderBy(o => o.CreatedAt)
+            .Where(o => o.TicketId == ticketId || o.Alert!.TicketId == ticketId)
+            .OrderBy(o => o.AlertId != null)
+            .ThenBy(o => o.CreatedAt)
             .ThenBy(o => o.Id)
             .Select(o => new ObservableDto
             {
@@ -163,13 +164,13 @@ public class CaseWorkController : ControllerBase
                 Type = o.Type,
                 Value = o.Value,
                 Verdict = o.Verdict,
-                Context = o.Context,
+                Context = o.AlertId != null ? "From ALR-" + o.AlertId : o.Context,
                 CreatedAt = o.CreatedAt,
                 CreatedByName = o.CreatedBy != null ? o.CreatedBy.Name : null
             })
             .ToListAsync();
 
-        return Ok(observables);
+        return Ok(observables.DistinctBy(o => (o.Type, o.Value.ToUpperInvariant())).ToList());
     }
 
     // POST api/tickets/5/observables
@@ -395,6 +396,7 @@ public class CaseWorkController : ControllerBase
                 SizeBytes = dto.File.Length,
                 Content = stream.ToArray(),
                 RetentionDays = dto.RetentionDays,
+                IsSensitive = dto.IsSensitive,
                 UploadedAt = now,
                 UploadedById = CurrentUserId()
             };
@@ -402,7 +404,10 @@ public class CaseWorkController : ControllerBase
 
             AddHistory(ticketId, $"Evidence uploaded: {fileName}", now);
             await _context.SaveChangesAsync();
-            await _audit.AddAsync(EvidenceEvent(AuditActions.EvidenceUploaded, evidenceFile.Id, ticketId, fileName, ticket.CustomerId));
+            await _audit.AddAsync(EvidenceEvent(AuditActions.EvidenceUploaded, evidenceFile.Id, ticketId, fileName, ticket.CustomerId) with
+            {
+                Details = dto.IsSensitive ? "Marked as sensitive" : null
+            });
             await _context.SaveChangesAsync();
 
             await transaction.CommitAsync();
@@ -437,9 +442,25 @@ public class CaseWorkController : ControllerBase
         var file = await _context.EvidenceFiles
             .AsNoTracking()
             .Where(e => e.Id == fileId && e.TicketId == ticketId)
-            .Select(e => new { e.Id, e.FileName, e.Content })
+            .Select(e => new { e.Id, e.FileName, e.IsSensitive })
             .FirstOrDefaultAsync();
         if (file == null)
+        {
+            return NotFound();
+        }
+
+        if (file.IsSensitive && !CanDownloadSensitiveEvidence())
+        {
+            await _audit.WriteAsync(EvidenceEvent(AuditActions.EvidenceDownloadDenied, file.Id, ticketId, file.FileName, ticket.CustomerId) with
+            {
+                Success = false,
+                Details = "Sensitive file"
+            });
+            return Forbid();
+        }
+
+        var content = await _context.EvidenceFiles.Where(e => e.Id == file.Id).Select(e => e.Content).FirstOrDefaultAsync();
+        if (content == null)
         {
             return NotFound();
         }
@@ -451,7 +472,7 @@ public class CaseWorkController : ControllerBase
         Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
 
         // File(...) stuurt de bytes terug als download met de oorspronkelijke bestandsnaam.
-        return File(file.Content, "application/octet-stream", file.FileName);
+        return File(content, "application/octet-stream", file.FileName);
     }
 
     // ===== Hulpfuncties =====
@@ -473,6 +494,9 @@ public class CaseWorkController : ControllerBase
 
     private bool CanUpdateTickets() =>
         Permissions.IsSuperuser(User) || User.HasClaim(Permissions.ClaimType, Permissions.Tickets.Update);
+
+    private bool CanDownloadSensitiveEvidence() =>
+        Permissions.IsSuperuser(User) || User.HasClaim(Permissions.ClaimType, Permissions.Evidence.DownloadSensitive);
 
     private bool IsCustomerUser() => User.HasClaim(Permissions.RoleClaimType, nameof(UserRole.Customer));
 
@@ -535,6 +559,7 @@ public class CaseWorkController : ControllerBase
         ContentType = e.ContentType,
         SizeBytes = e.SizeBytes,
         RetentionDays = e.RetentionDays,
+        IsSensitive = e.IsSensitive,
         UploadedAt = e.UploadedAt,
         UploadedByName = e.UploadedBy.Name
     };

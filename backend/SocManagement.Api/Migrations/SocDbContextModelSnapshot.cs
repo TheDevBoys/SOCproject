@@ -247,7 +247,12 @@ namespace SocManagement.Api.Migrations
 
                     b.HasIndex("CustomerId", "OccurredAt");
 
-                    b.ToTable("AuditLogs");
+                    b.ToTable("AuditLogs", t =>
+                        {
+                            t.HasTrigger("TR_AuditLogs_AppendOnly");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.CaseTask", b =>
@@ -424,6 +429,9 @@ namespace SocManagement.Api.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<bool>("IsSensitive")
+                        .HasColumnType("bit");
+
                     b.Property<int>("RetentionDays")
                         .HasColumnType("int");
 
@@ -492,6 +500,9 @@ namespace SocManagement.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AlertId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Context")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -503,7 +514,7 @@ namespace SocManagement.Api.Migrations
                     b.Property<Guid?>("CreatedById")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<int>("TicketId")
+                    b.Property<int?>("TicketId")
                         .HasColumnType("int");
 
                     b.Property<string>("Type")
@@ -523,11 +534,18 @@ namespace SocManagement.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AlertId");
+
                     b.HasIndex("CreatedById");
 
                     b.HasIndex("TicketId");
 
-                    b.ToTable("Observables");
+                    b.HasIndex("Value");
+
+                    b.ToTable("Observables", t =>
+                        {
+                            t.HasCheckConstraint("CK_Observables_Owner", "([TicketId] IS NULL AND [AlertId] IS NOT NULL) OR ([TicketId] IS NOT NULL AND [AlertId] IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.PasswordResetToken", b =>
@@ -666,6 +684,13 @@ namespace SocManagement.Api.Migrations
                             Description = "Download evidence files. Also requires Full access to the customer.",
                             IsAssignable = true,
                             Name = "Download evidence"
+                        },
+                        new
+                        {
+                            Key = "evidence.download.sensitive",
+                            Description = "Download evidence files that are marked as sensitive. Also requires Download evidence.",
+                            IsAssignable = true,
+                            Name = "Download sensitive evidence"
                         },
                         new
                         {
@@ -1456,6 +1481,11 @@ namespace SocManagement.Api.Migrations
 
             modelBuilder.Entity("SocManagement.Api.Models.Observable", b =>
                 {
+                    b.HasOne("SocManagement.Api.Models.Alert", "Alert")
+                        .WithMany("Observables")
+                        .HasForeignKey("AlertId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SocManagement.Api.Models.User", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById")
@@ -1464,8 +1494,9 @@ namespace SocManagement.Api.Migrations
                     b.HasOne("SocManagement.Api.Models.Ticket", "Ticket")
                         .WithMany("Observables")
                         .HasForeignKey("TicketId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Alert");
 
                     b.Navigation("CreatedBy");
 
@@ -1664,6 +1695,11 @@ namespace SocManagement.Api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SocManagement.Api.Models.Alert", b =>
+                {
+                    b.Navigation("Observables");
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.Customer", b =>

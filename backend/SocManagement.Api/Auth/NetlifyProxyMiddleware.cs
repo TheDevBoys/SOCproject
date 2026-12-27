@@ -3,12 +3,15 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
 
 namespace SocManagement.Api.Auth;
 
 public class NetlifyProxyMiddleware
 {
     private readonly RequestDelegate _next;
+    public const string CountryItem = "NetlifyCountry";
+
     private readonly NetlifyProxyOptions _options;
     private readonly ForwardedHeadersMiddleware _forwardedHeaders;
 
@@ -41,6 +44,7 @@ public class NetlifyProxyMiddleware
         var signatures = context.Request.Headers["x-nf-sign"];
         if (signatures.Count == 1 && IsValidSignature(signatures[0], _options.SigningSecret))
         {
+            context.Items[CountryItem] = CountryCode(context.Request.Headers["X-Country"]);
             await _forwardedHeaders.Invoke(context);
             return;
         }
@@ -57,6 +61,12 @@ public class NetlifyProxyMiddleware
         }
 
         await _next(context);
+    }
+
+    private static string? CountryCode(StringValues values)
+    {
+        var code = values.Count == 1 ? values[0]?.Trim().ToUpperInvariant() : null;
+        return code is { Length: 2 } && code.All(char.IsAsciiLetterUpper) && code != "XX" ? code : null;
     }
 
     private static bool IsValidSignature(string? token, string secret)

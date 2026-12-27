@@ -29,4 +29,6 @@ public class Alert
 
     public int? TicketId { get; set; }
     public Ticket? Ticket { get; set; }
+
+    public List<Observable> Observables { get; set; } = [];
 }

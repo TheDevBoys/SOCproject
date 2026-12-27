@@ -12,6 +12,7 @@ export type Customer = {
   contactName: string
   contactEmail: string
   status: CustomerStatus
+  canModify: boolean
 }
 
 export type CustomerSummary = {
@@ -19,4 +20,4 @@ export type CustomerSummary = {
   name: string
 }
 
-export type CustomerInput = Omit<Customer, 'id' | 'status'> //constructs a new object type by taking an existing type and removing specific properties
+export type CustomerInput = Omit<Customer, 'id' | 'status' | 'canModify'>

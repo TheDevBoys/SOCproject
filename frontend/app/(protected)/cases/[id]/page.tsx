@@ -40,7 +40,7 @@ import HandoverCaseDialog from '../components/HandoverCaseDialog'
 import IncidentReportDialog from '../components/IncidentReportDialog'
 import listStyles from '../page.module.css'
 import styles from './detail.module.css'
-import type { Alert } from '../../../../src/types/alert'
+import type { AlertPage } from '../../../../src/types/alert'
 import {
   observableTypes,
   observableVerdicts,
@@ -79,11 +79,12 @@ const statusBadges: Record<TicketStatus, string> = {
   Closed: listStyles.closed,
 }
 
-const verdictBadges: Record<ObservableVerdict, string> = {
+const verdictBadges: Record<Observable['verdict'], string> = {
   Malicious: listStyles.critical,
   Suspicious: listStyles.medium,
   Affected: listStyles.low,
   Clean: listStyles.resolved,
+  Unknown: listStyles.new,
 }
 
 // Shorter names in the "Change status" dropdown, so it stays narrow.
@@ -135,6 +136,8 @@ function formatSize(bytes: number) {
    Page
 ========================= */
 
+const noAlerts: AlertPage = { items: [], totalCount: 0, page: 1, pageSize: 50 }
+
 export default function CaseDetailPage() {
   // The [id] folder makes the id part of the URL: /cases/4 gives id "4".
   const params = useParams<{ id: string }>()
@@ -156,7 +159,8 @@ export default function CaseDetailPage() {
   const canAssign = hasAssignPermission && ticket?.canModify === true
   const [assignees, setAssignees] = useState<TicketAssignee[]>([])
   const [history, setHistory] = useState<TicketHistoryItem[]>([])
-  const [alerts, setAlerts] = useState<Alert[]>([])
+  const [alerts, setAlerts] = useState<AlertPage>(noAlerts)
+  const [alertPage, setAlertPage] = useState(1)
   const [tasks, setTasks] = useState<CaseTask[]>([])
   const [observables, setObservables] = useState<Observable[]>([])
   const [messages, setMessages] = useState<CaseMessage[]>([])
@@ -191,7 +195,7 @@ export default function CaseDetailPage() {
 
       const mayAssign = hasAssignPermission && caseData.canModify && !isFinished(caseData)
       const [alertResult, taskResult, observableResult, messageResult, evidenceResult, assigneeResult] = await Promise.allSettled([
-        canReadAlerts ? getAlertsForTicket(targetId) : Promise.resolve([]),
+        canReadAlerts ? getAlertsForTicket(targetId, alertPage) : Promise.resolve(noAlerts),
         getTasks(targetId),
         getObservables(targetId),
         getMessages(targetId),
@@ -222,7 +226,7 @@ export default function CaseDetailPage() {
         setLoading(false)
       }
     }
-  }, [canReadAlerts, hasAssignPermission])
+  }, [alertPage, canReadAlerts, hasAssignPermission])
 
   useEffect(() => {
     activeRouteIdRef.current = routeId
@@ -230,7 +234,8 @@ export default function CaseDetailPage() {
     actionSeqRef.current += 1
     setLoadedTicket(null)
     setHistory([])
-    setAlerts([])
+    setAlerts(noAlerts)
+    setAlertPage(1)
     setTasks([])
     setObservables([])
     setMessages([])
@@ -397,7 +402,7 @@ export default function CaseDetailPage() {
     { id: 'overview', label: 'Overview' },
     { id: 'tasks', label: `Tasks ${doneTasks}/${tasks.length}` },
     { id: 'observables', label: `Observables ${observables.length}` },
-    { id: 'alerts', label: `Alerts ${alerts.length}` },
+    { id: 'alerts', label: `Alerts ${alerts.totalCount}` },
     { id: 'evidence', label: `Evidence ${evidence.length}` },
     { id: 'timeline', label: 'Timeline' },
   ]
@@ -555,7 +560,7 @@ export default function CaseDetailPage() {
               busy={busy}
               onAdd={observable => run(() => createObservable(ticket.id, observable))}
             />
-            <AlertsCard alerts={alerts} canRead={canReadAlerts} now={now} />
+            <AlertsCard alerts={alerts} canRead={canReadAlerts} now={now} onPageChange={setAlertPage} />
           </div>
           <div className={styles.column}>
             <PropertiesCard ticket={ticket} now={now} />
@@ -575,7 +580,7 @@ export default function CaseDetailPage() {
               canEdit={canUpdate}
               busy={busy}
               now={now}
-              onUpload={(file, days) => run(() => uploadEvidence(ticket.id, file, days))}
+              onUpload={(file, days, sensitive) => run(() => uploadEvidence(ticket.id, file, days, sensitive))}
             />
           </div>
         </div>
@@ -599,7 +604,7 @@ export default function CaseDetailPage() {
           onAdd={observable => run(() => createObservable(ticket.id, observable))}
         />
       )}
-      {tab === 'alerts' && <AlertsCard alerts={alerts} canRead={canReadAlerts} now={now} />}
+      {tab === 'alerts' && <AlertsCard alerts={alerts} canRead={canReadAlerts} now={now} onPageChange={setAlertPage} />}
       {tab === 'evidence' && (
         <EvidenceCard
           files={evidence}
@@ -608,7 +613,7 @@ export default function CaseDetailPage() {
           canEdit={canUpdate}
           busy={busy}
           now={now}
-          onUpload={(file, days) => run(() => uploadEvidence(ticket.id, file, days))}
+          onUpload={(file, days, sensitive) => run(() => uploadEvidence(ticket.id, file, days, sensitive))}
         />
       )}
       {tab === 'timeline' && <TimelineCard history={history} />}
@@ -851,26 +856,43 @@ function ObservablesCard({ observables, canEdit, busy, onAdd }: ObservablesCardP
 }
 
 // Real data: the alerts that are linked to this case.
-function AlertsCard({ alerts, canRead, now }: { alerts: Alert[]; canRead: boolean; now: number }) {
+function AlertsCard({ alerts, canRead, now, onPageChange }: {
+  alerts: AlertPage
+  canRead: boolean
+  now: number
+  onPageChange: (page: number) => void
+}) {
+  const { items, page, pageSize, totalCount } = alerts
+  const firstShown = (page - 1) * pageSize + 1
+
   return (
     <Card title="Linked alerts" titleId="alerts-heading" flush>
       {!canRead ? (
         <p className={listStyles.empty}>You do not have permission to see alerts.</p>
-      ) : alerts.length === 0 ? (
+      ) : totalCount === 0 ? (
         <p className={listStyles.empty}>No alerts are linked to this case.</p>
       ) : (
-        <ul className={styles.alertList}>
-          {alerts.map(alert => (
-            <li key={alert.id}>
-              <span className={listStyles.mono}>ALR-{alert.id}</span>
-              <div>
-                <p className={styles.alertTitle}>{alert.title}</p>
-                <p className={listStyles.muted}>{alert.source} · {alert.sourceDetail} · {formatShortDateTime(alert.timestamp, now)}</p>
-              </div>
-              <span className={[listStyles.pill, severityBadges[alert.severity]].join(' ')}>{alert.severity}</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className={styles.alertList}>
+            {items.map(alert => (
+              <li key={alert.id}>
+                <span className={listStyles.mono}>ALR-{alert.id}</span>
+                <div>
+                  <p className={styles.alertTitle}>{alert.title}</p>
+                  <p className={listStyles.muted}>{alert.source} · {alert.sourceDetail} · {formatShortDateTime(alert.timestamp, now)}</p>
+                </div>
+                <span className={[listStyles.pill, severityBadges[alert.severity]].join(' ')}>{alert.severity}</span>
+              </li>
+            ))}
+          </ul>
+          {totalCount > pageSize && (
+            <div className={styles.alertPager}>
+              <span>Showing {firstShown} to {firstShown + items.length - 1} of {totalCount} alerts</span>
+              <Button type="button" variant="secondary" disabled={page === 1} onClick={() => onPageChange(page - 1)}>Previous</Button>
+              <Button type="button" variant="secondary" disabled={page * pageSize >= totalCount} onClick={() => onPageChange(page + 1)}>Next</Button>
+            </div>
+          )}
+        </>
       )}
     </Card>
   )
@@ -953,15 +975,17 @@ type EvidenceCardProps = {
   canEdit: boolean
   busy: boolean
   now: number
-  onUpload: (file: File, retentionDays: 30 | 90) => Promise<boolean>
+  onUpload: (file: File, retentionDays: 30 | 90, isSensitive: boolean) => Promise<boolean>
 }
 
 const maxUploadBytes = 10 * 1024 * 1024
 
 // Files that support the investigation. Every download is written to the audit log.
 function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUpload }: EvidenceCardProps) {
+  const canDownloadSensitive = usePermission('evidence.download.sensitive')
   const [file, setFile] = useState<File | null>(null)
   const [retentionDays, setRetentionDays] = useState<30 | 90>(90)
+  const [isSensitive, setIsSensitive] = useState(false)
   const [fileError, setFileError] = useState<string | null>(null)
   // A new key empties the file input after a successful upload.
   const [inputKey, setInputKey] = useState(0)
@@ -980,8 +1004,9 @@ function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUplo
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!file || fileError) return
-    if (await onUpload(file, retentionDays)) {
+    if (await onUpload(file, retentionDays, isSensitive)) {
       setFile(null)
+      setIsSensitive(false)
       setInputKey(key => key + 1)
     }
   }
@@ -996,7 +1021,7 @@ function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUplo
             <li key={item.id}>
               <div>
                 {/* A normal link: the browser downloads the file with the session cookie. */}
-                {canDownload ? (
+                {canDownload && (!item.isSensitive || canDownloadSensitive) ? (
                   <a className={styles.fileName} href={evidenceDownloadUrl(ticketId, item.id)} download={item.fileName}>
                     {item.fileName}
                   </a>
@@ -1005,7 +1030,10 @@ function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUplo
                   {formatSize(item.sizeBytes)} · by {item.uploadedByName}, {formatShortDateTime(item.uploadedAt, now)}
                 </p>
               </div>
-              <span className={styles.retention}>{item.retentionDays} days</span>
+              <div className={styles.evidenceLabels}>
+                {item.isSensitive && <span className={styles.sensitive}>Sensitive</span>}
+                <span className={styles.retention}>{item.retentionDays} days</span>
+              </div>
             </li>
           ))}
         </ul>
@@ -1028,11 +1056,15 @@ function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUplo
               <option value={30}>Keep 30 days</option>
               <option value={90}>Keep 90 days</option>
             </select>
+            <label className={styles.sensitiveOption}>
+              <input type="checkbox" checked={isSensitive} disabled={busy} onChange={event => setIsSensitive(event.target.checked)} />
+              Sensitive
+            </label>
             <Button type="submit" variant="secondary" loading={busy} disabled={!file || fileError !== null}>Upload file</Button>
           </form>
         )}
         {fileError && <p role="alert" className={listStyles.error}>{fileError}</p>}
-        <p className={listStyles.muted}>Downloads are logged. The retention label decides when a file is removed automatically.</p>
+        <p className={listStyles.muted}>Downloads are logged. Sensitive files can only be opened with an extra permission. The retention label decides when a file is removed automatically.</p>
       </div>
     </Card>
   )

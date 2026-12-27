@@ -10,33 +10,32 @@ import { useAuth } from '../../src/hooks/useAuth'
 import { canOpenPage, requiredPermission } from '../../src/utils/pageAccess'
 import styles from './layout.module.css'
 
-const pages: Record<string, { title: string; sampleData: boolean }> = {
-  '/dashboard': { title: 'Dashboard', sampleData: false },
-  '/alert-queue': { title: 'Workspace / Alert queue', sampleData: false },
-  '/cases': { title: 'Workspace / Cases', sampleData: false },
-  '/customers': { title: 'Management / Customers', sampleData: false },
-  '/users-roles': { title: 'Management / Users & roles', sampleData: false },
-  '/customer-access': { title: 'Management / Customer access', sampleData: false },
-  '/retention-policy': { title: 'Management / Retention policy', sampleData: false },
-  '/audit-log': { title: 'Management / Audit log', sampleData: false },
-  '/reports': { title: 'Reporting / SOC reports', sampleData: false },
-  '/account': { title: 'My account / Profile', sampleData: false },
-  '/account/customer-access': { title: 'My account / Customer access', sampleData: false },
-  '/account/security': { title: 'My account / Security', sampleData: false },
+const pageTitles: Record<string, string> = {
+  '/dashboard': 'Dashboard',
+  '/alert-queue': 'Workspace / Alert queue',
+  '/cases': 'Workspace / Cases',
+  '/customers': 'Management / Customers',
+  '/users-roles': 'Management / Users & roles',
+  '/customer-access': 'Management / Customer access',
+  '/retention-policy': 'Management / Retention policy',
+  '/audit-log': 'Management / Audit log',
+  '/reports': 'Reporting / SOC reports',
+  '/account': 'My account / Profile',
+  '/account/customer-access': 'My account / Customer access',
+  '/account/security': 'My account / Security',
 }
 
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   const [titleOverride, setTitleOverride] = useState<string | null>(null)
-  const page = pages[pathname] ?? { title: '', sampleData: false }
 
   return (
     <AuthProvider>
       <TopbarTitleContext.Provider value={setTitleOverride}>
         <div className={[styles.shell, collapsed && styles.collapsedShell].filter(Boolean).join(' ')}>
           <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} />
-          <Workspace title={titleOverride ?? page.title} sampleData={page.sampleData}>
+          <Workspace title={titleOverride ?? pageTitles[pathname] ?? ''}>
             {children}
           </Workspace>
         </div>
@@ -47,14 +46,14 @@ export default function ProtectedLayout({ children }: { children: ReactNode }) {
 
 // Sits inside AuthProvider, so it knows the signed-in user and their permissions.
 // Someone who types the URL of a page they may not open sees a message instead of the page.
-function Workspace({ title, sampleData, children }: { title: string; sampleData: boolean; children: ReactNode }) {
+function Workspace({ title, children }: { title: string; children: ReactNode }) {
   const pathname = usePathname()
   const { user } = useAuth()
   const allowed = canOpenPage(pathname, user?.permissions ?? [])
 
   return (
     <div className={styles.workspace}>
-      <PageTopbar title={title} sampleData={sampleData && allowed} />
+      <PageTopbar title={title} />
       {allowed ? children : <NoAccess permission={requiredPermission(pathname)} />}
     </div>
   )

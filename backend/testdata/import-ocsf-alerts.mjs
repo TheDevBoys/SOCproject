@@ -43,7 +43,10 @@ const customers = await (await request('/tickets/customers', { headers: { Cookie
 // De import werkt per klant; de klantnaam staat in metadata.tenant_uid.
 for (const [name, items] of Map.groupBy(alerts, alert => alert.metadata.tenant_uid)) {
   const customer = customers.find(item => item.name === name)
-  if (!customer) stop(`Klant ${name} staat niet in de database.`)
+  if (!customer) {
+    console.warn(`${name ?? 'Zonder klant'}: ${items.length} overgeslagen, deze klant staat niet in de database`)
+    continue
+  }
 
   const response = await request(`/alerts/ingest/ocsf?customerId=${customer.id}`, postJson(items, cookie))
   const { accepted, duplicates, rejected } = await response.json()

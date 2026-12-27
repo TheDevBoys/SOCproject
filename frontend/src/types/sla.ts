@@ -31,6 +31,8 @@ export type TicketSla = {
   resolution: SlaTimer
 }
 
+export type AlertSla = Omit<TicketSla, 'status' | 'resolution'>
+
 export type SlaTarget = {
   priority: Priority
   responseMinutes: number

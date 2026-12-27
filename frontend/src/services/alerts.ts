@@ -1,10 +1,17 @@
 import { apiFetch } from './api'
+import type { Observable } from '../types/caseWork'
+import { endOfDay, startOfDay } from '../utils/dates'
 import type { Alert, AlertFilters, AlertPage } from '../types/alert'
 
 export async function getAlerts(filters: AlertFilters): Promise<AlertPage> {
   const params = new URLSearchParams()
+  const query = {
+    ...filters,
+    from: filters.from && startOfDay(filters.from),
+    to: filters.to && endOfDay(filters.to),
+  }
 
-  Object.entries(filters).forEach(([key, value]) => {
+  Object.entries(query).forEach(([key, value]) => {
     if (value !== '' && value !== 'all') {
       params.set(key, String(value))
     }
@@ -19,6 +26,14 @@ export async function getAlerts(filters: AlertFilters): Promise<AlertPage> {
   }
 
   return response.json()
+}
+
+export function getAlertObservables(id: number) {
+  return apiFetch<Observable[]>(`/alerts/${id}/observables`)
+}
+
+export function getAlertSources() {
+  return apiFetch<string[]>('/alerts/sources')
 }
 
 export function getAlert(id: number) {
@@ -46,7 +61,6 @@ export function closeAlertAsFalsePositive(id: number) {
 }
 
 // The alerts linked to one case, for the case detail page.
-export async function getAlertsForTicket(ticketId: number): Promise<Alert[]> {
-  const page = await apiFetch<AlertPage>(`/alerts?ticketId=${ticketId}&pageSize=50`)
-  return page.items
+export function getAlertsForTicket(ticketId: number, page: number) {
+  return apiFetch<AlertPage>(`/alerts?ticketId=${ticketId}&page=${page}`)
 }

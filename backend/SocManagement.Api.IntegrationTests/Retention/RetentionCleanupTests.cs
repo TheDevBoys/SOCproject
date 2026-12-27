@@ -32,6 +32,7 @@ public sealed class RetentionCleanupTests(SqlServerFixture database) : Authentic
         {
             Assert.False(await context.Tickets.AnyAsync(t => t.Id == expired));
             Assert.False(await context.Alerts.AnyAsync(a => a.Id == linkedAlert));
+            Assert.False(await context.Observables.AnyAsync());
             Assert.False(await context.TicketHistories.AnyAsync(h => h.TicketId == expired));
             Assert.False(await context.EvidenceFiles.AnyAsync(e => e.TicketId == expired));
             return true;
@@ -143,7 +144,8 @@ public sealed class RetentionCleanupTests(SqlServerFixture database) : Authentic
         {
             Source = "SIEM", Title = "Retentiealert", Severity = Severity.Low, Status = status,
             Timestamp = now.AddDays(-closedDaysAgo - 1), ClosedAt = now.AddDays(-closedDaysAgo), TicketId = ticket,
-            Customer = await context.Customers.SingleAsync(c => c.Name == Alpha)
+            Customer = await context.Customers.SingleAsync(c => c.Name == Alpha),
+            Observables = { new Observable { Type = "IP address", Value = "192.0.2.1", Verdict = "Unknown", CreatedAt = now } }
         };
         context.Alerts.Add(alert);
         await context.SaveChangesAsync();

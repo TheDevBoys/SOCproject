@@ -18,6 +18,8 @@ public class EvidenceFile
     // Bewaartermijn van dit bestand: 30 of 90 dagen (retention label).
     public int RetentionDays { get; set; } = 90;
 
+    public bool IsSensitive { get; set; }
+
     public DateTime UploadedAt { get; set; }
 
     public Guid UploadedById { get; set; }

@@ -1,4 +1,4 @@
-import { test, expect, button, field, row } from './fixtures'
+import { test, expect, button, day, field, row } from './fixtures'
 
 test.beforeEach(async ({ admin }) => {
   await admin.goto('/alert-queue')
@@ -21,6 +21,33 @@ test('Assigning an alert changes its owner in the queue', async ({ admin, data }
   await expect(button(admin, 'Unassign')).toBeVisible()
   await admin.goto('/alert-queue')
   await expect(row(admin, 'Alpha malware')).toContainText(data.accounts.Erim.name)
+})
+
+test('The alert SLA keeps running after assignment and stops when the alert is closed', async ({ admin }) => {
+  await expect(row(admin, 'Alpha malware')).toContainText('On track')
+  await button(admin, 'Alpha malware').click()
+  const sla = admin.getByRole('region', { name: 'Details' }).locator('dl > div').filter({ hasText: /^SLA/ })
+  await expect(sla).toContainText('On track')
+  await button(admin, 'Assign to me').click()
+  await expect(button(admin, 'Unassign')).toBeVisible()
+  await expect(sla).toContainText('On track')
+  admin.once('dialog', dialog => dialog.accept())
+  await button(admin, 'Close as false positive').click()
+  await expect(sla).toContainText('Met')
+})
+
+test('Observables of an alert are shown, searchable and kept in the case', async ({ admin, data }) => {
+  const { customerId } = await (await admin.request.get('/api/tickets/' + data.active)).json()
+  await expect(await admin.request.post('/api/alerts', {
+    data: { title: 'Suspicious download', source: 'EDR', severity: 'High', customerId, observables: [{ type: 'IP address', value: '192.0.2.77' }] },
+  })).toBeOK()
+  await field(admin, 'Search alerts, cases and observables').fill('192.0.2.77')
+  await admin.getByRole('region', { name: 'Search results' }).getByRole('link', { name: /Suspicious download/ }).click()
+  await expect(admin.getByRole('region', { name: 'Observables' })).toContainText('192.0.2.77')
+  await button(admin, 'Promote to case').click()
+  await expect(admin).toHaveURL(/\/cases\/\d+$/)
+  await button(admin, 'Observables 1').click()
+  await expect(row(admin, '192.0.2.77')).toContainText('From ALR-')
 })
 
 test('Promotion opens the created case', async ({ admin }) => {
@@ -97,11 +124,24 @@ test('Source and sort order change the alert list', async ({ admin }) => {
   await expect(first).toContainText('Alpha malware')
   await field(admin, 'Sort').selectOption({ label: 'Newest first' })
   await expect(first).toContainText('Beta intrusion')
-  await field(admin, 'Source').selectOption('NDR')
-  await expect(admin.getByText('No alerts match these filters.')).toBeVisible()
+  await expect(field(admin, 'Source').getByRole('option')).toHaveText(['All', 'EDR'])
   await field(admin, 'Source').selectOption('EDR')
   await expect(row(admin, 'Alpha malware')).toBeVisible()
   await expect(row(admin, 'Beta intrusion')).toBeVisible()
+})
+
+test('Alerts can be filtered by the day they were received', async ({ admin }) => {
+  await field(admin, 'Received from').fill(day(1))
+  await expect(admin.getByText('No alerts match these filters.')).toBeVisible()
+  await field(admin, 'Received from').fill(day(-1))
+  await field(admin, 'Received until').fill(day(0))
+  await expect(row(admin, 'Alpha malware')).toBeVisible()
+  await field(admin, 'Severity').selectOption({ label: 'Low' })
+  await expect(row(admin, 'Alpha malware')).toHaveCount(0)
+  await expect(row(admin, 'Beta intrusion')).toBeVisible()
+  await field(admin, 'Received from').fill('')
+  await field(admin, 'Received until').fill(day(-2))
+  await expect(admin.getByText('No alerts match these filters.')).toBeVisible()
 })
 
 test.describe('Bulk actions', () => {
