@@ -28,6 +28,7 @@ const expiryLabels: Record<ExpiryAction, string> = {
   Delete: 'Deleted',
   DeleteWithCase: 'Deleted with the case',
   Archive: 'Archived',
+  Keep: 'Never deleted',
 }
 
 const formatNumber = (value: number) => value.toLocaleString('en-US')
@@ -211,9 +212,6 @@ export default function RetentionPolicyPage() {
           </table>
         </div>
         {loading && <p className={styles.cardNote}>Loading…</p>}
-        {!loading && policies.some(policy => policy.retentionNote?.includes('to be decided')) && (
-          <p className={styles.cardNote}>The audit log retention period is not set yet and must be agreed with the client.</p>
-        )}
       </Card>
 
       <div className={styles.columns}>

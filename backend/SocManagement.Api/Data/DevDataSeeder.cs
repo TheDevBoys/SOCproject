@@ -129,7 +129,7 @@ public static class DevDataSeeder
         new() { DataType = "Alerts, promoted to case", RetentionNote = "Follows the case", CountedFrom = "Case closed", CanOverride = false, WhenExpired = ExpiryAction.DeleteWithCase },
         new() { DataType = "Closed cases (tasks, chat, timeline)", RetentionPeriodInDays = 90, CountedFrom = "Case closed", CanOverride = true, WhenExpired = ExpiryAction.Delete },
         new() { DataType = "Evidence attachments", RetentionNote = "30 or 90 days", CountedFrom = "Label per file", CanOverride = true, WhenExpired = ExpiryAction.Delete },
-        new() { DataType = "Audit log", RetentionNote = "[to be decided]", CountedFrom = "Created", CanOverride = false, WhenExpired = ExpiryAction.Archive },
+        new() { DataType = "Audit log", RetentionNote = "Unlimited", CountedFrom = "Created", CanOverride = false, WhenExpired = ExpiryAction.Keep },
     ];
 
     private static async Task SeedRetentionPoliciesAsync(SocDbContext context)
