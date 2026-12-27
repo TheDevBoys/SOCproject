@@ -39,6 +39,11 @@ test('Customer contact changes persist', async ({ admin }) => {
   await expect(field(admin, 'Contact email')).toHaveValue('alpha@example.test')
 })
 
+test('Customers does not offer database isolation that is not implemented', async ({ admin }) => {
+  await expect(admin.getByText('All customers share one database', { exact: false })).toBeVisible()
+  await expect(admin.getByText(/own schema|own database|row-level security/i)).toHaveCount(0)
+})
+
 test('Customer-specific SLA response time persists', async ({ admin }) => {
   const critical = field(admin, 'Critical response time in minutes')
   await expect(critical).toHaveValue('15')

@@ -10,7 +10,7 @@ import CustomerSlaSettings from '../../../src/components/customers/CustomerSlaSe
 import { usePermission } from '../../../src/hooks/usePermission'
 import { createCustomer, getCustomers, updateCustomer } from '../../../src/services/customers'
 import styles from './page.module.css'
-import type { Customer, CustomerInput, CustomerStatus, DataIsolation } from '../../../src/types/customer'
+import type { Customer, CustomerInput, CustomerStatus } from '../../../src/types/customer'
 
 const emptyCustomer: Customer = {
   id: 0,
@@ -26,12 +26,6 @@ const emptyCustomer: Customer = {
 }
 
 const sectors = ['Bank', 'Healthcare', 'Government', 'Logistics', 'Retail', 'Energy', 'Education', 'Insurance']
-
-const dataIsolationLabels: Record<DataIsolation, string> = {
-  SharedRowLevelSecurity: 'Shared, row-level security',
-  OwnSchema: 'Own schema',
-  OwnDatabase: 'Own database',
-}
 
 const statusBadges: Record<CustomerStatus, string> = {
   Active: styles.activeBadge,
@@ -249,7 +243,6 @@ export default function CustomersPage() {
                 <tr>
                   <th>Customer</th>
                   <th>Sector</th>
-                  <th>Data isolation</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -265,7 +258,6 @@ export default function CustomersPage() {
                       </button>
                     </td>
                     <td>{customer.sector}</td>
-                    <td>{dataIsolationLabels[customer.dataIsolation]}</td>
                     <td><span className={statusBadges[customer.status]}>{customer.status}</span></td>
                   </tr>
                 ))}
@@ -287,27 +279,15 @@ export default function CustomersPage() {
                   <option key={item} value={item}>{item}</option>
                 ))}
               </SelectField>
-              <fieldset className={styles.isolation} disabled={fieldsDisabled}>
-                <legend>Data isolation</legend>
-                {Object.entries(dataIsolationLabels).map(([value, label]) => (
-                  <label key={value}>
-                    <input
-                      type="radio"
-                      name="dataIsolation"
-                      value={value}
-                      checked={form.dataIsolation === value}
-                      onChange={() => updateField('dataIsolation', value)}
-                    />
-                    {label}
-                  </label>
-                ))}
-                <p>Banks and healthcare providers often have stricter data separation rules. Changing this requires a migration.</p>
-              </fieldset>
               <SelectField id="customer-retention" label="Default retention period" value={form.retentionDays} onChange={event => updateField('retentionDays', Number(event.target.value))} disabled={fieldsDisabled}>
                 <option value={30}>30 days</option>
                 <option value={90}>90 days</option>
               </SelectField>
-              <TextField id="customer-residency" label="Data residency" maxLength={50} value={form.dataResidency} onChange={event => updateField('dataResidency', event.target.value)} error={errors.dataResidency} disabled={fieldsDisabled} />
+              <TextField id="customer-residency" label="Data residency (administrative)" maxLength={50} value={form.dataResidency} onChange={event => updateField('dataResidency', event.target.value)} error={errors.dataResidency} disabled={fieldsDisabled} />
+              <p className={styles.note}>
+                Data residency records the agreement with the customer and does not change where data is stored.
+                All customers share one database; the application only shows users the customers they have access to.
+              </p>
               <TextField id="customer-contact-name" label="Contact name" maxLength={100} value={form.contactName} onChange={event => updateField('contactName', event.target.value)} error={errors.contactName} disabled={fieldsDisabled} />
               <TextField id="customer-contact-email" label="Contact email" type="email" maxLength={254} value={form.contactEmail} onChange={event => updateField('contactEmail', event.target.value)} error={errors.contactEmail} disabled={fieldsDisabled} />
               {/* A new customer always starts as Onboarding; an existing one can change status here. */}
