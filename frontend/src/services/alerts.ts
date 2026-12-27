@@ -56,7 +56,6 @@ export function closeAlertAsFalsePositive(id: number) {
 }
 
 // The alerts linked to one case, for the case detail page.
-export async function getAlertsForTicket(ticketId: number): Promise<Alert[]> {
-  const page = await apiFetch<AlertPage>(`/alerts?ticketId=${ticketId}&pageSize=50`)
-  return page.items
+export function getAlertsForTicket(ticketId: number, page: number) {
+  return apiFetch<AlertPage>(`/alerts?ticketId=${ticketId}&page=${page}`)
 }

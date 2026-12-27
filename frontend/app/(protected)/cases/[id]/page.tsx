@@ -40,7 +40,7 @@ import HandoverCaseDialog from '../components/HandoverCaseDialog'
 import IncidentReportDialog from '../components/IncidentReportDialog'
 import listStyles from '../page.module.css'
 import styles from './detail.module.css'
-import type { Alert } from '../../../../src/types/alert'
+import type { AlertPage } from '../../../../src/types/alert'
 import {
   observableTypes,
   observableVerdicts,
@@ -135,6 +135,8 @@ function formatSize(bytes: number) {
    Page
 ========================= */
 
+const noAlerts: AlertPage = { items: [], totalCount: 0, page: 1, pageSize: 50 }
+
 export default function CaseDetailPage() {
   // The [id] folder makes the id part of the URL: /cases/4 gives id "4".
   const params = useParams<{ id: string }>()
@@ -156,7 +158,8 @@ export default function CaseDetailPage() {
   const canAssign = hasAssignPermission && ticket?.canModify === true
   const [assignees, setAssignees] = useState<TicketAssignee[]>([])
   const [history, setHistory] = useState<TicketHistoryItem[]>([])
-  const [alerts, setAlerts] = useState<Alert[]>([])
+  const [alerts, setAlerts] = useState<AlertPage>(noAlerts)
+  const [alertPage, setAlertPage] = useState(1)
   const [tasks, setTasks] = useState<CaseTask[]>([])
   const [observables, setObservables] = useState<Observable[]>([])
   const [messages, setMessages] = useState<CaseMessage[]>([])
@@ -191,7 +194,7 @@ export default function CaseDetailPage() {
 
       const mayAssign = hasAssignPermission && caseData.canModify && !isFinished(caseData)
       const [alertResult, taskResult, observableResult, messageResult, evidenceResult, assigneeResult] = await Promise.allSettled([
-        canReadAlerts ? getAlertsForTicket(targetId) : Promise.resolve([]),
+        canReadAlerts ? getAlertsForTicket(targetId, alertPage) : Promise.resolve(noAlerts),
         getTasks(targetId),
         getObservables(targetId),
         getMessages(targetId),
@@ -222,7 +225,7 @@ export default function CaseDetailPage() {
         setLoading(false)
       }
     }
-  }, [canReadAlerts, hasAssignPermission])
+  }, [alertPage, canReadAlerts, hasAssignPermission])
 
   useEffect(() => {
     activeRouteIdRef.current = routeId
@@ -230,7 +233,8 @@ export default function CaseDetailPage() {
     actionSeqRef.current += 1
     setLoadedTicket(null)
     setHistory([])
-    setAlerts([])
+    setAlerts(noAlerts)
+    setAlertPage(1)
     setTasks([])
     setObservables([])
     setMessages([])
@@ -397,7 +401,7 @@ export default function CaseDetailPage() {
     { id: 'overview', label: 'Overview' },
     { id: 'tasks', label: `Tasks ${doneTasks}/${tasks.length}` },
     { id: 'observables', label: `Observables ${observables.length}` },
-    { id: 'alerts', label: `Alerts ${alerts.length}` },
+    { id: 'alerts', label: `Alerts ${alerts.totalCount}` },
     { id: 'evidence', label: `Evidence ${evidence.length}` },
     { id: 'timeline', label: 'Timeline' },
   ]
@@ -555,7 +559,7 @@ export default function CaseDetailPage() {
               busy={busy}
               onAdd={observable => run(() => createObservable(ticket.id, observable))}
             />
-            <AlertsCard alerts={alerts} canRead={canReadAlerts} now={now} />
+            <AlertsCard alerts={alerts} canRead={canReadAlerts} now={now} onPageChange={setAlertPage} />
           </div>
           <div className={styles.column}>
             <PropertiesCard ticket={ticket} now={now} />
@@ -599,7 +603,7 @@ export default function CaseDetailPage() {
           onAdd={observable => run(() => createObservable(ticket.id, observable))}
         />
       )}
-      {tab === 'alerts' && <AlertsCard alerts={alerts} canRead={canReadAlerts} now={now} />}
+      {tab === 'alerts' && <AlertsCard alerts={alerts} canRead={canReadAlerts} now={now} onPageChange={setAlertPage} />}
       {tab === 'evidence' && (
         <EvidenceCard
           files={evidence}
@@ -851,26 +855,43 @@ function ObservablesCard({ observables, canEdit, busy, onAdd }: ObservablesCardP
 }
 
 // Real data: the alerts that are linked to this case.
-function AlertsCard({ alerts, canRead, now }: { alerts: Alert[]; canRead: boolean; now: number }) {
+function AlertsCard({ alerts, canRead, now, onPageChange }: {
+  alerts: AlertPage
+  canRead: boolean
+  now: number
+  onPageChange: (page: number) => void
+}) {
+  const { items, page, pageSize, totalCount } = alerts
+  const firstShown = (page - 1) * pageSize + 1
+
   return (
     <Card title="Linked alerts" titleId="alerts-heading" flush>
       {!canRead ? (
         <p className={listStyles.empty}>You do not have permission to see alerts.</p>
-      ) : alerts.length === 0 ? (
+      ) : totalCount === 0 ? (
         <p className={listStyles.empty}>No alerts are linked to this case.</p>
       ) : (
-        <ul className={styles.alertList}>
-          {alerts.map(alert => (
-            <li key={alert.id}>
-              <span className={listStyles.mono}>ALR-{alert.id}</span>
-              <div>
-                <p className={styles.alertTitle}>{alert.title}</p>
-                <p className={listStyles.muted}>{alert.source} · {alert.sourceDetail} · {formatShortDateTime(alert.timestamp, now)}</p>
-              </div>
-              <span className={[listStyles.pill, severityBadges[alert.severity]].join(' ')}>{alert.severity}</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className={styles.alertList}>
+            {items.map(alert => (
+              <li key={alert.id}>
+                <span className={listStyles.mono}>ALR-{alert.id}</span>
+                <div>
+                  <p className={styles.alertTitle}>{alert.title}</p>
+                  <p className={listStyles.muted}>{alert.source} · {alert.sourceDetail} · {formatShortDateTime(alert.timestamp, now)}</p>
+                </div>
+                <span className={[listStyles.pill, severityBadges[alert.severity]].join(' ')}>{alert.severity}</span>
+              </li>
+            ))}
+          </ul>
+          {totalCount > pageSize && (
+            <div className={styles.alertPager}>
+              <span>Showing {firstShown} to {firstShown + items.length - 1} of {totalCount} alerts</span>
+              <Button type="button" variant="secondary" disabled={page === 1} onClick={() => onPageChange(page - 1)}>Previous</Button>
+              <Button type="button" variant="secondary" disabled={page * pageSize >= totalCount} onClick={() => onPageChange(page + 1)}>Next</Button>
+            </div>
+          )}
+        </>
       )}
     </Card>
   )
