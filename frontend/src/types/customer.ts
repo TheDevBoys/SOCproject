@@ -20,4 +20,4 @@ export type CustomerSummary = {
   name: string
 }
 
-export type CustomerInput = Omit<Customer, 'id' | 'status' | 'canModify'> //constructs a new object type by taking an existing type and removing specific properties
+export type CustomerInput = Omit<Customer, 'id' | 'status' | 'canModify'>

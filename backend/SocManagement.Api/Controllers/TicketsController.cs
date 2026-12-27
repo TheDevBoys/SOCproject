@@ -348,7 +348,7 @@ public class TicketsController : ControllerBase
         // Tekst voor de geschiedenis: toegewezen of toewijzing weggehaald.
         // Met de naam in plaats van het Id, zodat de timeline leesbaar is.
         var action = assigneeName != null
-        ? $"Assigned to {assigneeName}{previous}"//? korte if else als de eerste niet waar is de dan : -> tweede.
+        ? $"Assigned to {assigneeName}{previous}"
         : $"Assignment removed{previous}";
 
         // schrijven van geschiedenis wie wat heeft gedaan.
