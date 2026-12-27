@@ -279,7 +279,7 @@ public class AlertController : ControllerBase
                 .DistinctBy(o => (o.Type, o.Value.ToUpperInvariant()))
                 .Select(o => new Observable { Type = o.Type, Value = o.Value, Verdict = ObservableVerdicts.Unknown, CreatedAt = now })
                 .ToList(),
-            Timestamp = now   // tijd bepaalt de server
+            Timestamp = now
             // TicketId blijft leeg: de alert hangt nog nergens aan
         };
 

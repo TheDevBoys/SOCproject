@@ -40,7 +40,6 @@ type FormErrors = {
   contactEmail?: string
 }
 
-// The fields the backend accepts: everything except id, status and canModify.
 function toInput(customer: Customer): CustomerInput {
   return {
     name: customer.name.trim(),
