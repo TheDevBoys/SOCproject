@@ -14,7 +14,7 @@ namespace SocManagement.Api.Services;
 
 public class AuthService : IAuthService
 {
-    private const int MaxFailedAttempts = 5;
+    private const int MaxFailedAttempts = 3;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
     private static readonly string PlaceholderPasswordHash =
         new PasswordHasher<User>().HashPassword(new User(), NewSecurityStamp());
