@@ -35,7 +35,7 @@ public class RolesController(SocDbContext context, ILogger<RolesController> logg
                     permission.Name,
                     permission.Description,
                     permission.IsAssignable
-                }),
+                }).OrderBy(permission => permission.IsAssignable),
             roles = roles.Select(role => new
             {
                 role.Id,
