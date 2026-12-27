@@ -25,7 +25,7 @@ export type Observable = {
   id: number
   type: ObservableType
   value: string
-  verdict: ObservableVerdict
+  verdict: ObservableVerdict | 'Unknown'
   context: string
   createdAt: string
   createdByName: string | null

@@ -11,11 +11,12 @@ import DropDown from '../../../src/components/ui/DropDown'
 import TextField from '../../../src/components/ui/TextField'
 import SlaBadge from '../../../src/components/sla/SlaBadge'
 import styles from './page.module.css'
-import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlerts, getAlertSources, linkAlert, promoteAlert } from '../../../src/services/alerts'
+import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlertObservables, getAlerts, getAlertSources, linkAlert, promoteAlert } from '../../../src/services/alerts'
 import { useAuth } from '../../../src/hooks/useAuth'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { getCustomers } from '../../../src/services/customers'
 import type { Alert, AlertFilters, AlertSeverity, AlertStatus } from '../../../src/types/alert'
+import type { Observable } from '../../../src/types/caseWork'
 import type { CustomerSummary } from '../../../src/types/customer'
 import { formatAge, formatShortDateTime, parseApiDate } from '../../../src/utils/dates'
 
@@ -526,6 +527,24 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
   const [related, setRelated] = useState<Alert[]>([])
   const [relatedLoading, setRelatedLoading] = useState(true)
   const [relatedError, setRelatedError] = useState('')
+  const [observables, setObservables] = useState<Observable[] | null>(null)
+  const [observablesError, setObservablesError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    setObservables(null)
+    setObservablesError('')
+    getAlertObservables(alert.id)
+      .then(data => {
+        if (!cancelled) setObservables(data)
+      })
+      .catch(() => {
+        if (!cancelled) setObservablesError('Could not load observables.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [alert.id])
 
   // Other alerts of the same customer, newest first: helps to see if this is part of a bigger attack.
   useEffect(() => {
@@ -666,6 +685,30 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
               <div><dt>Status</dt><dd>{statusLabels[alert.status]}</dd></div>
               <div><dt>SLA</dt><dd><SlaBadge sla={alert.sla} now={now} /></dd></div>
             </dl>
+          </Card>
+
+          <Card
+            title="Observables"
+            titleId="observables-title"
+            badge={observables ? <span className={styles.count}>{observables.length}</span> : undefined}
+            flush
+          >
+            {observablesError ? (
+              <p role="alert" className={styles.emptyText}>{observablesError}</p>
+            ) : observables === null ? (
+              <p className={styles.emptyText}>Loading observables…</p>
+            ) : observables.length === 0 ? (
+              <p className={styles.emptyText}>No observables for this alert.</p>
+            ) : (
+              <ul className={styles.related}>
+                {observables.map(item => (
+                  <li key={item.id}>
+                    <span>{item.type}</span>
+                    <span className={styles.observableValue}>{item.value}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         </div>
 

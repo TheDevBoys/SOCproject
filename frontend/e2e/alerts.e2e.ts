@@ -36,6 +36,20 @@ test('The alert SLA keeps running after assignment and stops when the alert is c
   await expect(sla).toContainText('Met')
 })
 
+test('Observables of an alert are shown, searchable and kept in the case', async ({ admin, data }) => {
+  const { customerId } = await (await admin.request.get('/api/tickets/' + data.active)).json()
+  await expect(await admin.request.post('/api/alerts', {
+    data: { title: 'Suspicious download', source: 'EDR', severity: 'High', customerId, observables: [{ type: 'IP address', value: '192.0.2.77' }] },
+  })).toBeOK()
+  await field(admin, 'Search alerts, cases and observables').fill('192.0.2.77')
+  await admin.getByRole('region', { name: 'Search results' }).getByRole('link', { name: /Suspicious download/ }).click()
+  await expect(admin.getByRole('region', { name: 'Observables' })).toContainText('192.0.2.77')
+  await button(admin, 'Promote to case').click()
+  await expect(admin).toHaveURL(/\/cases\/\d+$/)
+  await button(admin, 'Observables 1').click()
+  await expect(row(admin, '192.0.2.77')).toContainText('From ALR-')
+})
+
 test('Promotion opens the created case', async ({ admin }) => {
   await button(admin, 'Alpha malware').click()
   await button(admin, 'Promote to case').click()

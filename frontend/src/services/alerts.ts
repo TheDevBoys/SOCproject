@@ -1,4 +1,5 @@
 import { apiFetch } from './api'
+import type { Observable } from '../types/caseWork'
 import { endOfDay, startOfDay } from '../utils/dates'
 import type { Alert, AlertFilters, AlertPage } from '../types/alert'
 
@@ -25,6 +26,10 @@ export async function getAlerts(filters: AlertFilters): Promise<AlertPage> {
   }
 
   return response.json()
+}
+
+export function getAlertObservables(id: number) {
+  return apiFetch<Observable[]>(`/alerts/${id}/observables`)
 }
 
 export function getAlertSources() {

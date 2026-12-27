@@ -208,6 +208,32 @@ public class AlertController : ControllerBase
         return Ok(alert);
     }
 
+    [HttpGet("{id:int}/observables")]
+    [Authorize(Policy = Permissions.Alerts.Read)]
+    public async Task<ActionResult<List<ObservableDto>>> GetObservables(int id)
+    {
+        var customerId = await _context.Alerts.Where(a => a.Id == id).Select(a => (int?)a.CustomerId).FirstOrDefaultAsync();
+
+        if (customerId == null || !await _customerScope.CanAccessAsync(User, customerId.Value))
+        {
+            return NotFound();
+        }
+
+        return Ok(await _context.Observables
+            .Where(o => o.AlertId == id)
+            .OrderBy(o => o.Id)
+            .Select(o => new ObservableDto
+            {
+                Id = o.Id,
+                Type = o.Type,
+                Value = o.Value,
+                Verdict = o.Verdict,
+                Context = o.Context,
+                CreatedAt = o.CreatedAt
+            })
+            .ToListAsync());
+    }
+
     // POST api/alerts
     // Een nieuwe alert binnenkrijgen (later doet de securitytooling dit).
     [HttpPost]
@@ -233,6 +259,12 @@ public class AlertController : ControllerBase
             return Forbid();
         }
 
+        if (dto.Observables.Any(o => !ObservableTypes.All.Contains(o.Type)))
+        {
+            return BadRequest($"Type must be {string.Join(", ", ObservableTypes.All)}.");
+        }
+
+        var now = DateTime.UtcNow;
         var alert = new Alert
         {
             Title = dto.Title,
@@ -242,7 +274,12 @@ public class AlertController : ControllerBase
             SourceDetail = dto.SourceDetail,
             CustomerId = dto.CustomerId,
             Status = "New",               // een nieuwe alert begint altijd als New
-            Timestamp = DateTime.UtcNow   // tijd bepaalt de server
+            Observables = dto.Observables
+                .Select(o => (o.Type, Value: o.Value.Trim()))
+                .DistinctBy(o => (o.Type, o.Value.ToUpperInvariant()))
+                .Select(o => new Observable { Type = o.Type, Value = o.Value, Verdict = ObservableVerdicts.Unknown, CreatedAt = now })
+                .ToList(),
+            Timestamp = now   // tijd bepaalt de server
             // TicketId blijft leeg: de alert hangt nog nergens aan
         };
 

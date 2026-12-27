@@ -154,8 +154,9 @@ public class CaseWorkController : ControllerBase
         }
 
         var observables = await _context.Observables
-            .Where(o => o.TicketId == ticketId)
-            .OrderBy(o => o.CreatedAt)
+            .Where(o => o.TicketId == ticketId || o.Alert!.TicketId == ticketId)
+            .OrderBy(o => o.AlertId != null)
+            .ThenBy(o => o.CreatedAt)
             .ThenBy(o => o.Id)
             .Select(o => new ObservableDto
             {
@@ -163,13 +164,13 @@ public class CaseWorkController : ControllerBase
                 Type = o.Type,
                 Value = o.Value,
                 Verdict = o.Verdict,
-                Context = o.Context,
+                Context = o.AlertId != null ? "From ALR-" + o.AlertId : o.Context,
                 CreatedAt = o.CreatedAt,
                 CreatedByName = o.CreatedBy != null ? o.CreatedBy.Name : null
             })
             .ToListAsync();
 
-        return Ok(observables);
+        return Ok(observables.DistinctBy(o => (o.Type, o.Value.ToUpperInvariant())).ToList());
     }
 
     // POST api/tickets/5/observables

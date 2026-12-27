@@ -70,6 +70,7 @@ public class SearchController : ControllerBase
                 .Where(a =>
                     a.Title.Contains(search) ||
                     a.SourceDetail.Contains(search) ||
+                    a.Observables.Any(o => o.Value.Contains(search)) ||
                     (isAlertId && a.Id == alertId))
                 .OrderByDescending(a => a.Timestamp)
                 .Take(MaxResults)
@@ -89,18 +90,19 @@ public class SearchController : ControllerBase
         if (canReadCases)
         {
             IQueryable<Ticket> tickets = _context.Tickets;
-            IQueryable<Observable> observables = _context.Observables;
+            var observables = _context.Observables.Where(o => o.TicketId != null);
 
             if (allowed != null)
             {
                 tickets = tickets.Where(t => allowed.Contains(t.CustomerId));
-                observables = observables.Where(o => allowed.Contains(o.Ticket.CustomerId));
+                observables = observables.Where(o => allowed.Contains(o.Ticket!.CustomerId));
             }
 
             result.Cases = await tickets
                 .Where(t =>
                     t.Title.Contains(search) ||
                     t.Description.Contains(search) ||
+                    t.Alerts.Any(a => a.Observables.Any(o => o.Value.Contains(search))) ||
                     (isCaseId && t.Id == caseId))
                 .OrderByDescending(t => t.CreatedAt)
                 .Take(MaxResults)
@@ -125,8 +127,8 @@ public class SearchController : ControllerBase
                     Type = o.Type,
                     Value = o.Value,
                     Verdict = o.Verdict,
-                    TicketId = o.TicketId,
-                    TicketTitle = o.Ticket.Title,
+                    TicketId = o.TicketId!.Value,
+                    TicketTitle = o.Ticket!.Title,
                     CustomerName = o.Ticket.Customer.Name
                 })
                 .ToListAsync();

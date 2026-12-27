@@ -372,7 +372,7 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
         modelBuilder.Entity<Observable>(entity =>
         {
             entity.Property(o => o.Type).HasMaxLength(30).IsRequired();
-            entity.Property(o => o.Value).HasMaxLength(500).IsRequired();
+            entity.Property(o => o.Value).HasMaxLength(ObservableTypes.MaxValueLength).IsRequired();
             entity.Property(o => o.Verdict).HasMaxLength(20).IsRequired();
             entity.Property(o => o.Context).HasMaxLength(300);
 
@@ -380,6 +380,14 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 .WithMany(ticket => ticket.Observables)
                 .HasForeignKey(o => o.TicketId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(o => o.Alert)
+                .WithMany(alert => alert.Observables)
+                .HasForeignKey(o => o.AlertId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.ToTable(table => table.HasCheckConstraint("CK_Observables_Owner",
+                "([TicketId] IS NULL AND [AlertId] IS NOT NULL) OR ([TicketId] IS NOT NULL AND [AlertId] IS NULL)"));
 
             entity.HasOne(o => o.CreatedBy)
                 .WithMany()

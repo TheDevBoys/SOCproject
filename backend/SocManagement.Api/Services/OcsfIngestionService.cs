@@ -14,6 +14,7 @@ public class OcsfIngestionService : IOcsfIngestionService
 {
     public const int MaxEventsPerRequest = 500;
     public const long MaxRequestBytes = 2 * 1024 * 1024;
+    public const int MaxObservablesPerAlert = 50;
     public const int DetectionFindingClassUid = 2004;
     public static readonly string[] SupportedVersions = ["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"];
 
@@ -212,8 +213,45 @@ public class OcsfIngestionService : IOcsfIngestionService
             Status = "New",
             Timestamp = timestamp,
             CustomerId = customerId,
-            ExternalId = ExternalKey(product.Trim(), uid.Trim())
+            ExternalId = ExternalKey(product.Trim(), uid.Trim()),
+            Observables = MapObservables(item, now)
         }, null);
+    }
+
+    private static List<Observable> MapObservables(JsonElement item, DateTime now)
+    {
+        if (!item.TryGetProperty("observables", out var observables) || observables.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return observables.EnumerateArray()
+            .Where(o => o.ValueKind == JsonValueKind.Object)
+            .Select(o => (Type: MapObservableType(o), Value: GetString(o, "value")?.Trim()))
+            .Where(o => o.Type != null && o.Value is { Length: > 0 and <= ObservableTypes.MaxValueLength })
+            .DistinctBy(o => (o.Type, o.Value!.ToUpperInvariant()))
+            .Take(MaxObservablesPerAlert)
+            .Select(o => new Observable { Type = o.Type!, Value = o.Value!, Verdict = ObservableVerdicts.Unknown, CreatedAt = now })
+            .ToList();
+    }
+
+    private static string? MapObservableType(JsonElement observable)
+    {
+        if (!TryGetInt(observable, "type_id", out var typeId))
+        {
+            return null;
+        }
+
+        return typeId switch
+        {
+            1 => GetString(observable, "name")?.Contains("dst_endpoint", StringComparison.OrdinalIgnoreCase) == true ? "Domain" : "Host",
+            2 => "IP address",
+            4 => "User",
+            5 => "Email address",
+            6 => "URL",
+            8 => "File hash",
+            _ => null
+        };
     }
 
     private static Severity? MapSeverity(int severityId) => severityId switch

@@ -79,11 +79,12 @@ const statusBadges: Record<TicketStatus, string> = {
   Closed: listStyles.closed,
 }
 
-const verdictBadges: Record<ObservableVerdict, string> = {
+const verdictBadges: Record<Observable['verdict'], string> = {
   Malicious: listStyles.critical,
   Suspicious: listStyles.medium,
   Affected: listStyles.low,
   Clean: listStyles.resolved,
+  Unknown: listStyles.new,
 }
 
 // Shorter names in the "Change status" dropdown, so it stays narrow.

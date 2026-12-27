@@ -515,6 +515,11 @@
    Related alerts
 ========================= */
 
+.observableValue {
+  font-family: Consolas, 'Courier New', monospace;
+  overflow-wrap: anywhere;
+}
+
 .related {
   margin: 0;
   padding: 0;
