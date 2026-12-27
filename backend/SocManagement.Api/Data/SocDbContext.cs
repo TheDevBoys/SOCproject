@@ -374,6 +374,7 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
             entity.Property(o => o.Type).HasMaxLength(30).IsRequired();
             entity.Property(o => o.Value).HasMaxLength(ObservableTypes.MaxValueLength).IsRequired();
             entity.Property(o => o.Verdict).HasMaxLength(20).IsRequired();
+            entity.HasIndex(o => o.Value);
             entity.Property(o => o.Context).HasMaxLength(300);
 
             entity.HasOne(o => o.Ticket)

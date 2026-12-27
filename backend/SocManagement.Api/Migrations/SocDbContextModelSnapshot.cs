@@ -532,6 +532,8 @@ namespace SocManagement.Api.Migrations
 
                     b.HasIndex("TicketId");
 
+                    b.HasIndex("Value");
+
                     b.ToTable("Observables", t =>
                         {
                             t.HasCheckConstraint("CK_Observables_Owner", "([TicketId] IS NULL AND [AlertId] IS NOT NULL) OR ([TicketId] IS NOT NULL AND [AlertId] IS NULL)");

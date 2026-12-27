@@ -66,11 +66,18 @@ public class SearchController : ControllerBase
                 alerts = alerts.Where(a => allowed.Contains(a.CustomerId));
             }
 
+            var observableAlertIds = await alerts
+                .Where(a => a.Observables.Any(o => o.Value.StartsWith(search)))
+                .OrderByDescending(a => a.Timestamp)
+                .Take(MaxResults)
+                .Select(a => a.Id)
+                .ToListAsync();
+
             result.Alerts = await alerts
                 .Where(a =>
                     a.Title.Contains(search) ||
                     a.SourceDetail.Contains(search) ||
-                    a.Observables.Any(o => o.Value.Contains(search)) ||
+                    observableAlertIds.Contains(a.Id) ||
                     (isAlertId && a.Id == alertId))
                 .OrderByDescending(a => a.Timestamp)
                 .Take(MaxResults)
@@ -98,11 +105,18 @@ public class SearchController : ControllerBase
                 observables = observables.Where(o => allowed.Contains(o.Ticket!.CustomerId));
             }
 
+            var observableCaseIds = await tickets
+                .Where(t => t.Alerts.Any(a => a.Observables.Any(o => o.Value.StartsWith(search))))
+                .OrderByDescending(t => t.CreatedAt)
+                .Take(MaxResults)
+                .Select(t => t.Id)
+                .ToListAsync();
+
             result.Cases = await tickets
                 .Where(t =>
                     t.Title.Contains(search) ||
                     t.Description.Contains(search) ||
-                    t.Alerts.Any(a => a.Observables.Any(o => o.Value.Contains(search))) ||
+                    observableCaseIds.Contains(t.Id) ||
                     (isCaseId && t.Id == caseId))
                 .OrderByDescending(t => t.CreatedAt)
                 .Take(MaxResults)
