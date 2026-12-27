@@ -37,6 +37,15 @@ for (const [section, controls] of [
   })
 }
 
+test('Read-only access to a customer hides the edit actions', async ({ page, login }) => {
+  await login('Stijn')
+  await page.goto('/customers')
+  await expect(row(page, 'Test Bank Alpha')).toBeVisible()
+  await expect(page.getByText('You have read-only access to this customer.', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Contact email')).toBeDisabled()
+  await expect(button(page, /^(Save|Cancel|Deactivate customer|Save SLA settings)$/)).toHaveCount(0)
+})
+
 test('Read-only staff cannot persist a chat message', async ({ page, data }) => {
   await page.goto('/cases/' + data.active)
   const chat = page.getByRole('region', { name: 'Case chat' })

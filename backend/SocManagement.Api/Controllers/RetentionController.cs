@@ -109,6 +109,10 @@ public class RetentionController : ControllerBase
             query = query.Where(t => allowed.Contains(t.CustomerId));
         }
 
+        var modifiable = await _customerScope.GetModifiableCustomerIdsAsync(User);
+        var canModifyAll = modifiable == null;
+        var modifiableIds = modifiable ?? [];
+
         var holds = await query
             .OrderByDescending(t => t.LegalHoldSince)
             .Select(t => new LegalHoldDto
@@ -117,7 +121,8 @@ public class RetentionController : ControllerBase
                 Title = t.Title,
                 CustomerName = t.Customer.Name,
                 Reason = t.LegalHoldReason ?? string.Empty,
-                Since = t.LegalHoldSince!.Value
+                Since = t.LegalHoldSince!.Value,
+                CanModify = canModifyAll || modifiableIds.Contains(t.CustomerId)
             })
             .ToListAsync();
 
@@ -168,7 +173,8 @@ public class RetentionController : ControllerBase
             Title = ticket.Title,
             CustomerName = ticket.Customer.Name,
             Reason = reason,
-            Since = ticket.LegalHoldSince.Value
+            Since = ticket.LegalHoldSince.Value,
+            CanModify = true
         });
     }
 

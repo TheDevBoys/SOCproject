@@ -529,7 +529,7 @@ public class AlertController : ControllerBase
 
         if (dto.AssignedUserId.HasValue && !await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, alert.CustomerId))
         {
-            return BadRequest("Assign the alert to an active SOC employee with access to this customer.");
+            return BadRequest("Assign the alert to an active SOC employee with full access to this customer.");
         }
 
         alert.AssignedUserId = dto.AssignedUserId;

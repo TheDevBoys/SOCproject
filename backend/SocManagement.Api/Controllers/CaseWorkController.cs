@@ -80,7 +80,7 @@ public class CaseWorkController : ControllerBase
 
         if (dto.AssignedUserId.HasValue && !await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, ticket.CustomerId))
         {
-            return BadRequest("Assign the task to an active SOC employee with access to this customer.");
+            return BadRequest("Assign the task to an active SOC employee with full access to this customer.");
         }
 
         var now = DateTime.UtcNow;

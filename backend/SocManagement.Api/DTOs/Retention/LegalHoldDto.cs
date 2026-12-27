@@ -8,4 +8,5 @@ public class LegalHoldDto
     public string CustomerName { get; set; } = string.Empty;
     public string Reason { get; set; } = string.Empty;
     public DateTime Since { get; set; }
+    public bool CanModify { get; set; }
 }

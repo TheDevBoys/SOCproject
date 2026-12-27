@@ -123,6 +123,8 @@ public class CustomerScope : ICustomerScope
             return true;
         }
 
-        return (await _tenantService.GetAllowedCustomerIdsAsync(userId)).Contains(customerId);
+        var now = DateTime.UtcNow;
+        return await _context.TenantAccesses.AnyAsync(t => t.UserId == userId && t.CustomerId == customerId &&
+            t.AccessLevel == AccessLevel.FullAccess && (t.ExpiresAt == null || t.ExpiresAt > now));
     }
 }

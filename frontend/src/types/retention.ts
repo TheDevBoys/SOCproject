@@ -48,4 +48,5 @@ export type LegalHold = {
   customerName: string
   reason: string
   since: string
+  canModify: boolean
 }
