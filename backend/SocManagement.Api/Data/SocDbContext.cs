@@ -526,6 +526,13 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
             },
             new()
             {
+                Key = Auth.Permissions.Evidence.DownloadSensitive,
+                Name = "Download sensitive evidence",
+                Description = "Download evidence files that are marked as sensitive. Also requires Download evidence.",
+                IsAssignable = true
+            },
+            new()
+            {
                 Key = Auth.Permissions.Tickets.Read,
                 Name = "View tickets",
                 Description = "View the ticket list and individual ticket details."

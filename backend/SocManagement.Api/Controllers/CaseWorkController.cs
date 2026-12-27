@@ -396,6 +396,7 @@ public class CaseWorkController : ControllerBase
                 SizeBytes = dto.File.Length,
                 Content = stream.ToArray(),
                 RetentionDays = dto.RetentionDays,
+                IsSensitive = dto.IsSensitive,
                 UploadedAt = now,
                 UploadedById = CurrentUserId()
             };
@@ -403,7 +404,10 @@ public class CaseWorkController : ControllerBase
 
             AddHistory(ticketId, $"Evidence uploaded: {fileName}", now);
             await _context.SaveChangesAsync();
-            await _audit.AddAsync(EvidenceEvent(AuditActions.EvidenceUploaded, evidenceFile.Id, ticketId, fileName, ticket.CustomerId));
+            await _audit.AddAsync(EvidenceEvent(AuditActions.EvidenceUploaded, evidenceFile.Id, ticketId, fileName, ticket.CustomerId) with
+            {
+                Details = dto.IsSensitive ? "Marked as sensitive" : null
+            });
             await _context.SaveChangesAsync();
 
             await transaction.CommitAsync();
@@ -438,9 +442,25 @@ public class CaseWorkController : ControllerBase
         var file = await _context.EvidenceFiles
             .AsNoTracking()
             .Where(e => e.Id == fileId && e.TicketId == ticketId)
-            .Select(e => new { e.Id, e.FileName, e.Content })
+            .Select(e => new { e.Id, e.FileName, e.IsSensitive })
             .FirstOrDefaultAsync();
         if (file == null)
+        {
+            return NotFound();
+        }
+
+        if (file.IsSensitive && !CanDownloadSensitiveEvidence())
+        {
+            await _audit.WriteAsync(EvidenceEvent(AuditActions.EvidenceDownloadDenied, file.Id, ticketId, file.FileName, ticket.CustomerId) with
+            {
+                Success = false,
+                Details = "Sensitive file"
+            });
+            return Forbid();
+        }
+
+        var content = await _context.EvidenceFiles.Where(e => e.Id == file.Id).Select(e => e.Content).FirstOrDefaultAsync();
+        if (content == null)
         {
             return NotFound();
         }
@@ -452,7 +472,7 @@ public class CaseWorkController : ControllerBase
         Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
 
         // File(...) stuurt de bytes terug als download met de oorspronkelijke bestandsnaam.
-        return File(file.Content, "application/octet-stream", file.FileName);
+        return File(content, "application/octet-stream", file.FileName);
     }
 
     // ===== Hulpfuncties =====
@@ -474,6 +494,9 @@ public class CaseWorkController : ControllerBase
 
     private bool CanUpdateTickets() =>
         Permissions.IsSuperuser(User) || User.HasClaim(Permissions.ClaimType, Permissions.Tickets.Update);
+
+    private bool CanDownloadSensitiveEvidence() =>
+        Permissions.IsSuperuser(User) || User.HasClaim(Permissions.ClaimType, Permissions.Evidence.DownloadSensitive);
 
     private bool IsCustomerUser() => User.HasClaim(Permissions.RoleClaimType, nameof(UserRole.Customer));
 
@@ -536,6 +559,7 @@ public class CaseWorkController : ControllerBase
         ContentType = e.ContentType,
         SizeBytes = e.SizeBytes,
         RetentionDays = e.RetentionDays,
+        IsSensitive = e.IsSensitive,
         UploadedAt = e.UploadedAt,
         UploadedByName = e.UploadedBy.Name
     };

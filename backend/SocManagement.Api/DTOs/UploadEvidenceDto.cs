@@ -10,4 +10,6 @@ public class UploadEvidenceDto
 
     // Bewaartermijn: 30 of 90 dagen.
     public int RetentionDays { get; set; } = 90;
+
+    public bool IsSensitive { get; set; }
 }

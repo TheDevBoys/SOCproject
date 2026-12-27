@@ -64,6 +64,7 @@ public static class AuditActions
 
     public const string EvidenceUploaded = "Evidence uploaded";
     public const string EvidenceDownloaded = "Evidence downloaded";
+    public const string EvidenceDownloadDenied = "Evidence download denied";
 
     public const string LegalHoldSet = "Legal hold set";
     public const string LegalHoldLifted = "Legal hold lifted";

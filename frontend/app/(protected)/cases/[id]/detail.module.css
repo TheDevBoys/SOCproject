@@ -414,6 +414,27 @@
   white-space: nowrap;
 }
 
+.evidenceLabels {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.sensitive {
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: #fde8e8;
+  color: #b42318;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.sensitiveOption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* ===== Timeline ===== */
 
 .timeline {

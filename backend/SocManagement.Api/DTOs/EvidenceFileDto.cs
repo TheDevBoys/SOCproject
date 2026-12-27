@@ -8,6 +8,7 @@ public class EvidenceFileDto
     public string ContentType { get; set; } = string.Empty;
     public long SizeBytes { get; set; }
     public int RetentionDays { get; set; }
+    public bool IsSensitive { get; set; }
     public DateTime UploadedAt { get; set; }
     public string UploadedByName { get; set; } = string.Empty;
 }

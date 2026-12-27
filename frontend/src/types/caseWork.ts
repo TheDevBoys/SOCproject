@@ -49,6 +49,7 @@ export type EvidenceFile = {
   contentType: string
   sizeBytes: number
   retentionDays: number
+  isSensitive: boolean
   uploadedAt: string
   uploadedByName: string
 }

@@ -145,6 +145,26 @@ test('Evidence cannot be downloaded without the download permission', async ({ a
   expect((await admin.request.get(url)).status()).toBe(403)
 })
 
+test('A sensitive file cannot be opened with only the normal download permission', async ({ admin, login, data }) => {
+  await expect(await admin.request.put('/api/roles/permissions', {
+    data: { name: 'Tier2', permissions: ['ticket.read', 'ticket.update', 'evidence.download'] },
+  })).toBeOK()
+  for (const [name, sensitive] of [['normal.txt', false], ['secret.txt', true]] as const) {
+    await field(admin, 'Evidence file').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from('Test evidence') })
+    await field(admin, 'Sensitive').setChecked(sensitive)
+    await button(admin, 'Upload file').click()
+    await expect(admin.getByRole('link', { name })).toBeVisible()
+    await expect(field(admin, 'Sensitive')).not.toBeChecked()
+  }
+  const url = (await admin.getByRole('link', { name: 'secret.txt' }).getAttribute('href'))!
+  await login('Boran')
+  await admin.goto('/cases/' + data.active)
+  await expect(admin.getByRole('link', { name: 'normal.txt' })).toBeVisible()
+  await expect(admin.getByRole('listitem').filter({ hasText: 'secret.txt' })).toContainText('Sensitive')
+  await expect(admin.getByRole('link', { name: 'secret.txt' })).toHaveCount(0)
+  expect((await admin.request.get(url)).status()).toBe(403)
+})
+
 test('Customer responses contain no internal messages', async ({ admin, login, data }) => {
   await admin.goto('/cases/' + data.other)
   for (const [visibility, text] of [['Internal only', 'Staff investigation'], ['Visible to customer', 'Your incident is under review']]) {

@@ -429,6 +429,9 @@ namespace SocManagement.Api.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<bool>("IsSensitive")
+                        .HasColumnType("bit");
+
                     b.Property<int>("RetentionDays")
                         .HasColumnType("int");
 
@@ -681,6 +684,13 @@ namespace SocManagement.Api.Migrations
                             Description = "Download evidence files. Also requires Full access to the customer.",
                             IsAssignable = true,
                             Name = "Download evidence"
+                        },
+                        new
+                        {
+                            Key = "evidence.download-sensitive",
+                            Description = "Download evidence files that are marked as sensitive. Also requires Download evidence.",
+                            IsAssignable = true,
+                            Name = "Download sensitive evidence"
                         },
                         new
                         {
