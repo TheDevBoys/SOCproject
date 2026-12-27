@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { SlaTimer, TicketSla } from '../types/sla'
+import type { AlertSla, SlaTimer, TicketSla } from '../types/sla'
 import { activeTimer, formatRemaining, liveTimer, slaSortKey } from './sla'
 
 const now = Date.parse('2026-12-16T12:00:00Z')
@@ -22,6 +22,12 @@ describe('activeTimer', () => {
   it('shows the response time until the case is opened, then the resolution time', () => {
     expect(activeTimer(sla()).kind).toBe('Response')
     expect(activeTimer(sla({ response: timer({ stoppedAt: '2026-12-16T11:00:00' }) })).kind).toBe('Resolution')
+  })
+
+  it('keeps showing the response time of a closed alert', () => {
+    const response = timer({ status: 'Met', isRunning: false, stoppedAt: '2026-12-16T11:00:00' })
+    const alertSla: AlertSla = { priority: 'High', clock: 'TwentyFourSeven', warningThresholdPercent: 75, response }
+    expect(activeTimer(alertSla)).toEqual({ kind: 'Response', timer: response })
   })
 })
 

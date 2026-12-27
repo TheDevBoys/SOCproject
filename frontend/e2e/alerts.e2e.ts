@@ -23,6 +23,19 @@ test('Assigning an alert changes its owner in the queue', async ({ admin, data }
   await expect(row(admin, 'Alpha malware')).toContainText(data.accounts.Erim.name)
 })
 
+test('The alert SLA keeps running after assignment and stops when the alert is closed', async ({ admin }) => {
+  await expect(row(admin, 'Alpha malware')).toContainText('On track')
+  await button(admin, 'Alpha malware').click()
+  const sla = admin.getByRole('region', { name: 'Details' }).locator('dl > div').filter({ hasText: /^SLA/ })
+  await expect(sla).toContainText('On track')
+  await button(admin, 'Assign to me').click()
+  await expect(button(admin, 'Unassign')).toBeVisible()
+  await expect(sla).toContainText('On track')
+  admin.once('dialog', dialog => dialog.accept())
+  await button(admin, 'Close as false positive').click()
+  await expect(sla).toContainText('Met')
+})
+
 test('Promotion opens the created case', async ({ admin }) => {
   await button(admin, 'Alpha malware').click()
   await button(admin, 'Promote to case').click()

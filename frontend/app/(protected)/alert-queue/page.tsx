@@ -9,6 +9,7 @@ import Card from '../../../src/components/ui/Card'
 import SearchField from '../../../src/components/ui/SearchField'
 import DropDown from '../../../src/components/ui/DropDown'
 import TextField from '../../../src/components/ui/TextField'
+import SlaBadge from '../../../src/components/sla/SlaBadge'
 import styles from './page.module.css'
 import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlerts, getAlertSources, linkAlert, promoteAlert } from '../../../src/services/alerts'
 import { useAuth } from '../../../src/hooks/useAuth'
@@ -57,6 +58,8 @@ const defaultFilters: AlertFilters = {
   page: 1,
 }
 
+const refreshMs = 60_000
+
 const alertCode = (id: number) => `ALR-${id}`
 
 const isOpen = (alert: Alert) => alert.status === 'New' || alert.status === 'In triage'
@@ -94,6 +97,17 @@ function AlertQueue() {
       .then(setOpenAlert)
       .catch(() => router.replace('/alert-queue'))
   }, [alertId, router])
+
+  const openAlertId = openAlert?.id
+  useEffect(() => {
+    if (openAlertId === undefined) return
+    const timer = setInterval(() => {
+      getAlert(openAlertId)
+        .then(fresh => setOpenAlert(current => current?.id === fresh.id ? fresh : current))
+        .catch(() => undefined)
+    }, refreshMs)
+    return () => clearInterval(timer)
+  }, [openAlertId])
 
   const closeAlert = () => {
     setOpenAlert(null)
@@ -218,6 +232,28 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
       clearTimeout(timer)
     }
   }, [filters, reloadKey])
+
+  useEffect(() => {
+    if (loading || bulkBusy) return
+    let cancelled = false
+    const timer = setInterval(() => {
+      getAlerts({ ...filters, search: filters.search.trim() })
+        .then(result => {
+          if (cancelled) return
+          setAlerts(result.items)
+          setTotalCount(result.totalCount)
+          setSelected(current => current.filter(id => result.items.some(item => item.id === id)))
+          setLastUpdate(new Date().toLocaleTimeString('nl-NL'))
+          setError('')
+        })
+        .catch(() => undefined)
+    }, refreshMs)
+
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [filters, loading, bulkBusy])
 
   const changeFilter = (key: Exclude<keyof AlertFilters, 'page'>, value: string) => {
     setFilters({ ...filters, [key]: value, page: 1 })
@@ -376,6 +412,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                 <th scope="col">Alert</th>
                 <th scope="col">Customer</th>
                 <th scope="col">Received</th>
+                <th scope="col">SLA</th>
                 <th scope="col">Assigned</th>
                 <th scope="col">Status</th>
               </tr>
@@ -383,19 +420,19 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className={styles.emptyRow}>
+                  <td colSpan={8} className={styles.emptyRow}>
                     Loading alerts...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={7} className={styles.emptyRow} role="alert">
+                  <td colSpan={8} className={styles.emptyRow} role="alert">
                     {error}
                   </td>
                 </tr>
               ) : alerts.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className={styles.emptyRow}>
+                  <td colSpan={8} className={styles.emptyRow}>
                     No alerts match these filters.
                   </td>
                 </tr>
@@ -429,6 +466,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                       {formatShortDateTime(alert.timestamp, now)}
                       <span className={styles.subText}>{formatAge(alert.timestamp, now)}</span>
                     </td>
+                    <td><SlaBadge sla={alert.sla} now={now} /></td>
                     <td className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
                     <td>
                       <span className={`${styles.pill} ${statusClass[alert.status]}`}>{statusLabels[alert.status]}</span>
@@ -626,6 +664,7 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
               <div><dt>Source</dt><dd>{alert.source}</dd></div>
               <div><dt>Source detail</dt><dd className={styles.mono}>{alert.sourceDetail}</dd></div>
               <div><dt>Status</dt><dd>{statusLabels[alert.status]}</dd></div>
+              <div><dt>SLA</dt><dd><SlaBadge sla={alert.sla} now={now} /></dd></div>
             </dl>
           </Card>
         </div>

@@ -1,4 +1,4 @@
-import type { SlaClock, SlaStatus, SlaTimer, TicketSla } from '../types/sla'
+import type { AlertSla, SlaClock, SlaStatus, SlaTimer, TicketSla } from '../types/sla'
 import { parseApiDate } from './dates'
 
 export const slaStatusLabels: Record<SlaStatus, string> = {
@@ -21,8 +21,8 @@ export type ActiveTimer = {
 
 // The timer that matters now: the response timer until someone opens the ticket,
 // then the resolution timer.
-export function activeTimer(sla: TicketSla): ActiveTimer {
-  return sla.response.stoppedAt === null
+export function activeTimer(sla: TicketSla | AlertSla): ActiveTimer {
+  return !('resolution' in sla) || sla.response.stoppedAt === null
     ? { kind: 'Response', timer: sla.response }
     : { kind: 'Resolution', timer: sla.resolution }
 }
@@ -38,7 +38,7 @@ export type LiveTimer = {
 // On the 24/7 clock the browser counts down to the deadline itself.
 // On the business-hours clock it uses the server's value: the browser does not know the
 // customer's business hours and holidays. The page refreshes that value every minute.
-export function liveTimer(sla: TicketSla, timer: SlaTimer, now: number): LiveTimer {
+export function liveTimer(sla: TicketSla | AlertSla, timer: SlaTimer, now: number): LiveTimer {
   if (timer.isRunning && sla.clock === 'TwentyFourSeven' && timer.deadline) {
     const remainingMinutes = (parseApiDate(timer.deadline) - now) / 60_000
     const elapsedMinutes = timer.targetMinutes - remainingMinutes

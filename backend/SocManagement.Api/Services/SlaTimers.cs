@@ -109,6 +109,29 @@ public static class SlaTimers
         };
     }
 
+    public static AlertSlaDto EvaluateAlert(
+        DateTime receivedAtUtc, DateTime? closedAtUtc, Severity severity, CustomerSlaSettings settings, DateTime nowUtc)
+    {
+        var sla = Start(receivedAtUtc, TicketPriorities.FromSeverity(severity), settings);
+        var calendar = CalendarFor(sla);
+
+        if (closedAtUtc.HasValue)
+        {
+            sla.ResponseElapsedMinutes = calendar.MinutesBetween(receivedAtUtc, closedAtUtc.Value);
+            sla.ResponseRunningSince = null;
+            sla.ResponseStoppedAt = closedAtUtc;
+        }
+
+        return new AlertSlaDto
+        {
+            Priority = sla.Priority,
+            Clock = sla.Clock,
+            WarningThresholdPercent = sla.WarningThresholdPercent,
+            Response = EvaluateTimer(calendar, nowUtc, sla.ResponseTargetMinutes, sla.WarningThresholdPercent,
+                sla.ResponseElapsedMinutes, sla.ResponseRunningSince, sla.ResponseStoppedAt)
+        };
+    }
+
     private static SlaTimerDto EvaluateTimer(
         SlaCalendar calendar, DateTime nowUtc, int targetMinutes, int warningThresholdPercent,
         double elapsedMinutes, DateTime? runningSince, DateTime? stoppedAt)
