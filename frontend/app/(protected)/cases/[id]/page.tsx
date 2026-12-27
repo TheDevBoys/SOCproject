@@ -982,7 +982,7 @@ const maxUploadBytes = 10 * 1024 * 1024
 
 // Files that support the investigation. Every download is written to the audit log.
 function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUpload }: EvidenceCardProps) {
-  const canDownloadSensitive = usePermission('evidence.download-sensitive')
+  const canDownloadSensitive = usePermission('evidence.download.sensitive')
   const [file, setFile] = useState<File | null>(null)
   const [retentionDays, setRetentionDays] = useState<30 | 90>(90)
   const [isSensitive, setIsSensitive] = useState(false)

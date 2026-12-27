@@ -47,7 +47,7 @@ public static class Permissions
     public static class Evidence
     {
         public const string Download = "evidence.download";
-        public const string DownloadSensitive = "evidence.download-sensitive";
+        public const string DownloadSensitive = "evidence.download.sensitive";
     }
 
     public static class Alerts

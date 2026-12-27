@@ -12,7 +12,7 @@ namespace SocManagement.Api.Migrations
                 ('TicketIntakeOfficer', 'alert.read'), ('TicketIntakeOfficer', 'ticket.read'), ('TicketIntakeOfficer', 'ticket.create'),
                 ('Engineer', 'ticket.read'),
                 ('ForensicAnalyst', 'alert.read'), ('ForensicAnalyst', 'ticket.read'),
-                ('ForensicAnalyst', 'evidence.download'), ('ForensicAnalyst', 'evidence.download-sensitive')
+                ('ForensicAnalyst', 'evidence.download'), ('ForensicAnalyst', 'evidence.download.sensitive')
             ) AS d (RoleKey, PermissionKey)
             """;
 

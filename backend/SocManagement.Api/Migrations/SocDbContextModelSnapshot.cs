@@ -687,7 +687,7 @@ namespace SocManagement.Api.Migrations
                         },
                         new
                         {
-                            Key = "evidence.download-sensitive",
+                            Key = "evidence.download.sensitive",
                             Description = "Download evidence files that are marked as sensitive. Also requires Download evidence.",
                             IsAssignable = true,
                             Name = "Download sensitive evidence"
