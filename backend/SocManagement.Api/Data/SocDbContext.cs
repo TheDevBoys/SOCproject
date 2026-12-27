@@ -227,6 +227,8 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
 
         modelBuilder.Entity<AuditLog>(entity =>
         {
+            entity.ToTable(table => table.HasTrigger("TR_AuditLogs_AppendOnly"));
+
             entity.Property(a => a.ActorName).HasMaxLength(Services.AuditService.ActorNameMaxLength).IsRequired();
             entity.Property(a => a.Action).HasMaxLength(Services.AuditService.ActionMaxLength).IsRequired();
             entity.Property(a => a.TargetType).HasMaxLength(Services.AuditService.TargetTypeMaxLength);

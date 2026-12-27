@@ -247,7 +247,12 @@ namespace SocManagement.Api.Migrations
 
                     b.HasIndex("CustomerId", "OccurredAt");
 
-                    b.ToTable("AuditLogs");
+                    b.ToTable("AuditLogs", t =>
+                        {
+                            t.HasTrigger("TR_AuditLogs_AppendOnly");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SocManagement.Api.Models.CaseTask", b =>
