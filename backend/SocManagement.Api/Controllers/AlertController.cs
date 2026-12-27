@@ -172,6 +172,28 @@ public class AlertController : ControllerBase
             PageSize = pageSize
         });
     }
+
+    [HttpGet("sources")]
+    [Authorize(Policy = Permissions.Alerts.Read)]
+    public async Task<ActionResult<List<string>>> GetSources()
+    {
+        var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
+
+        IQueryable<Alert> query = _context.Alerts;
+
+        if (allowed != null)
+        {
+            query = query.Where(a => allowed.Contains(a.CustomerId));
+        }
+
+        return Ok(await query
+            .Where(a => a.Source != string.Empty)
+            .Select(a => a.Source)
+            .Distinct()
+            .OrderBy(source => source)
+            .ToListAsync());
+    }
+
      // GET api/alerts/{id}
     // Haal een alert op met dit id.
     [HttpGet("{id:int}")]

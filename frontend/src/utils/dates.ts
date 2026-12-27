@@ -5,6 +5,14 @@ export function parseApiDate(value: string): number {
   return Date.parse(hasZone ? value : `${value}Z`)
 }
 
+export function startOfDay(day: string): string {
+  return new Date(`${day}T00:00:00`).toISOString()
+}
+
+export function endOfDay(day: string): string {
+  return new Date(`${day}T23:59:59.999`).toISOString()
+}
+
 // "10:15" for today, otherwise "3 Dec 10:15".
 export function formatShortDateTime(value: string, now = Date.now()): string {
   const date = new Date(parseApiDate(value))

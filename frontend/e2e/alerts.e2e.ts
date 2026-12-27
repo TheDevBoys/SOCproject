@@ -97,11 +97,29 @@ test('Source and sort order change the alert list', async ({ admin }) => {
   await expect(first).toContainText('Alpha malware')
   await field(admin, 'Sort').selectOption({ label: 'Newest first' })
   await expect(first).toContainText('Beta intrusion')
-  await field(admin, 'Source').selectOption('NDR')
-  await expect(admin.getByText('No alerts match these filters.')).toBeVisible()
+  await expect(field(admin, 'Source').getByRole('option')).toHaveText(['All', 'EDR'])
   await field(admin, 'Source').selectOption('EDR')
   await expect(row(admin, 'Alpha malware')).toBeVisible()
   await expect(row(admin, 'Beta intrusion')).toBeVisible()
+})
+
+test('Alerts can be filtered by the day they were received', async ({ admin }) => {
+  const day = (offset: number) => {
+    const date = new Date()
+    date.setDate(date.getDate() + offset)
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0')).join('-')
+  }
+  await field(admin, 'Received from').fill(day(1))
+  await expect(admin.getByText('No alerts match these filters.')).toBeVisible()
+  await field(admin, 'Received from').fill(day(-1))
+  await field(admin, 'Received until').fill(day(0))
+  await expect(row(admin, 'Alpha malware')).toBeVisible()
+  await field(admin, 'Severity').selectOption({ label: 'Low' })
+  await expect(row(admin, 'Alpha malware')).toHaveCount(0)
+  await expect(row(admin, 'Beta intrusion')).toBeVisible()
+  await field(admin, 'Received from').fill('')
+  await field(admin, 'Received until').fill(day(-2))
+  await expect(admin.getByText('No alerts match these filters.')).toBeVisible()
 })
 
 test.describe('Bulk actions', () => {

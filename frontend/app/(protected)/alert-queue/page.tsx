@@ -8,8 +8,9 @@ import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import SearchField from '../../../src/components/ui/SearchField'
 import DropDown from '../../../src/components/ui/DropDown'
+import TextField from '../../../src/components/ui/TextField'
 import styles from './page.module.css'
-import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlerts, linkAlert, promoteAlert } from '../../../src/services/alerts'
+import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlerts, getAlertSources, linkAlert, promoteAlert } from '../../../src/services/alerts'
 import { useAuth } from '../../../src/hooks/useAuth'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { getCustomers } from '../../../src/services/customers'
@@ -49,6 +50,8 @@ const defaultFilters: AlertFilters = {
   severity: 'all',
   source: 'all',
   status: 'open',
+  from: '',
+  to: '',
   search: '',
   sort: 'priority',
   page: 1,
@@ -125,6 +128,8 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
   const [pageSize, setPageSize] = useState(50)
   const [customers, setCustomers] = useState<CustomerSummary[]>([])
   const [customersError, setCustomersError] = useState('')
+  const [sources, setSources] = useState<string[]>([])
+  const [sourcesError, setSourcesError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [lastUpdate, setLastUpdate] = useState('')
@@ -164,6 +169,21 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
       cancelled = true
     }
   }, [canReadCustomers])
+
+  useEffect(() => {
+    let cancelled = false
+    getAlertSources()
+      .then(data => {
+        if (!cancelled) setSources(data)
+      })
+      .catch(() => {
+        if (!cancelled) setSourcesError('Could not load sources.')
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -279,11 +299,18 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
           <option value="Medium">Medium</option>
           <option value="Low">Low</option>
         </DropDown>
-        <DropDown id="alert-source" label="Source" value={filters.source} onChange={event => changeFilter('source', event.target.value)}>
-          <option value="all">SIEM, EDR, NDR</option>
-          <option value="SIEM">SIEM</option>
-          <option value="EDR">EDR</option>
-          <option value="NDR">NDR</option>
+        <DropDown
+          id="alert-source"
+          label="Source"
+          value={filters.source}
+          disabled={Boolean(sourcesError)}
+          error={sourcesError || undefined}
+          onChange={event => changeFilter('source', event.target.value)}
+        >
+          <option value="all">All</option>
+          {sources.map(source => (
+            <option key={source} value={source}>{source}</option>
+          ))}
         </DropDown>
         <DropDown id="alert-status" label="Status" value={filters.status} onChange={event => changeFilter('status', event.target.value)}>
           <option value="open">Open (new + in triage)</option>
@@ -293,6 +320,8 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
           <option value="Linked">Linked to case</option>
           <option value="FalsePositive">False positive</option>
         </DropDown>
+        <TextField id="alert-from" label="Received from" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter('from', event.target.value)} />
+        <TextField id="alert-to" label="Received until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter('to', event.target.value)} />
         <DropDown id="alert-sort" label="Sort" value={filters.sort} onChange={event => changeFilter('sort', event.target.value)}>
           <option value="priority">Priority</option>
           <option value="received">Newest first</option>
@@ -471,6 +500,8 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
       severity: 'all',
       source: 'all',
       status: 'all',
+      from: '',
+      to: '',
       search: '',
       sort: 'received',
       page: 1,

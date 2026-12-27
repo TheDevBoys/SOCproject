@@ -32,6 +32,8 @@ export type AlertFilters = {
   severity: string
   source: string
   status: string
+  from: string
+  to: string
   search: string
   sort: string
   page: number

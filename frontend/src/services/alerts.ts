@@ -1,10 +1,16 @@
 import { apiFetch } from './api'
+import { endOfDay, startOfDay } from '../utils/dates'
 import type { Alert, AlertFilters, AlertPage } from '../types/alert'
 
 export async function getAlerts(filters: AlertFilters): Promise<AlertPage> {
   const params = new URLSearchParams()
+  const query = {
+    ...filters,
+    from: filters.from && startOfDay(filters.from),
+    to: filters.to && endOfDay(filters.to),
+  }
 
-  Object.entries(filters).forEach(([key, value]) => {
+  Object.entries(query).forEach(([key, value]) => {
     if (value !== '' && value !== 'all') {
       params.set(key, String(value))
     }
@@ -19,6 +25,10 @@ export async function getAlerts(filters: AlertFilters): Promise<AlertPage> {
   }
 
   return response.json()
+}
+
+export function getAlertSources() {
+  return apiFetch<string[]>('/alerts/sources')
 }
 
 export function getAlert(id: number) {
