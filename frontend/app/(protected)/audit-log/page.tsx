@@ -5,6 +5,7 @@ import styles from './page.module.css'
 import Button from '../../../src/components/ui/Button'
 import SearchField from '../../../src/components/ui/SearchField'
 import DropDown from '../../../src/components/ui/DropDown'
+import TextField from '../../../src/components/ui/TextField'
 import { auditLogExportUrl, getAuditLog, getAuditLogActors } from '../../../src/services/auditLog'
 import { getCustomers } from '../../../src/services/customers'
 import { parseApiDate } from '../../../src/utils/dates'
@@ -55,7 +56,7 @@ const periods = [
   { hours: 0, label: 'All time' },
 ]
 
-const emptyFilters: AuditLogFilters = { search: '', hours: 24 * 7, actorId: '', customerId: '', category: '', result: '', page: 1 }
+const emptyFilters: AuditLogFilters = { search: '', hours: 24 * 7, from: '', to: '', actorId: '', customerId: '', category: '', result: '', page: 1 }
 
 // Wait this long after the last key press before searching, so not every letter is a request.
 const searchDelayMs = 300
@@ -152,9 +153,11 @@ export default function AuditLogPage() {
           />
         </div>
         <div className={styles.searchHeaderRight}>
-          <DropDown id="audit-log-period" label="Period" value={filters.hours} onChange={event => changeFilter({ hours: Number(event.target.value) })}>
+          <DropDown id="audit-log-period" label="Period" value={filters.hours} onChange={event => changeFilter({ hours: Number(event.target.value), from: '', to: '' })}>
             {periods.map(period => <option key={period.hours} value={period.hours}>{period.label}</option>)}
           </DropDown>
+          <TextField id="audit-log-from" label="From" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter({ from: event.target.value, hours: 0 })} />
+          <TextField id="audit-log-to" label="Until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter({ to: event.target.value, hours: 0 })} />
           <DropDown id="audit-log-user" label="User" value={filters.actorId} onChange={event => changeFilter({ actorId: event.target.value })}>
             <option value="">All users</option>
             {actors.map(actor => <option key={actor.actorId} value={actor.actorId}>{actor.actorName}</option>)}

@@ -1,4 +1,4 @@
-import { test, expect, button, field, row } from './fixtures'
+import { test, expect, button, day, field, row } from './fixtures'
 
 test.beforeEach(async ({ admin }) => {
   await admin.goto('/alert-queue')
@@ -117,11 +117,6 @@ test('Source and sort order change the alert list', async ({ admin }) => {
 })
 
 test('Alerts can be filtered by the day they were received', async ({ admin }) => {
-  const day = (offset: number) => {
-    const date = new Date()
-    date.setDate(date.getDate() + offset)
-    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0')).join('-')
-  }
   await field(admin, 'Received from').fill(day(1))
   await expect(admin.getByText('No alerts match these filters.')).toBeVisible()
   await field(admin, 'Received from').fill(day(-1))

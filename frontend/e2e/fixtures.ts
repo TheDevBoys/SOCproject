@@ -52,3 +52,9 @@ export const createCase = async (page: Page, customer: string, title: string, pr
   await button(page, 'Create case').click()
   await expect(page.getByRole('status')).toContainText('was created for ' + customer)
 }
+
+export function day(offset: number) {
+  const date = new Date()
+  date.setDate(date.getDate() + offset)
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0')).join('-')
+}

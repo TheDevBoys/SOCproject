@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, button, caseReference, field, row } from './fixtures'
+import { test, expect, button, caseReference, day, field, row } from './fixtures'
 
 test.beforeEach(async ({ admin }) => {
   await admin.goto('/audit-log')
@@ -23,6 +23,19 @@ test('Failed result filter excludes successful events', async ({ admin }) => {
   await field(admin, 'Result').selectOption({ label: 'Failure' })
   await expect(admin.getByText('No entries match these filters.')).toBeVisible()
   await expect(row(admin, 'Login successful')).toHaveCount(0)
+})
+
+test('Date filter shows only events from the chosen days', async ({ admin }) => {
+  await field(admin, 'From').fill(day(0))
+  await field(admin, 'Until').fill(day(0))
+  await expect(field(admin, 'Period')).toHaveValue('0')
+  await expect(row(admin, 'Login successful')).toBeVisible()
+  await field(admin, 'From').fill('')
+  await field(admin, 'Until').fill(day(-1))
+  await expect(admin.getByText('No entries match these filters.')).toBeVisible()
+  await field(admin, 'Period').selectOption({ label: 'Last 7 days' })
+  await expect(field(admin, 'Until')).toHaveValue('')
+  await expect(row(admin, 'Login successful')).toBeVisible()
 })
 
 test('Audit CSV contains sign-in event and actor', async ({ admin, data }) => {

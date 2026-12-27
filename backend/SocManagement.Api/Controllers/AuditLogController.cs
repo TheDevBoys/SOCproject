@@ -156,6 +156,16 @@ public class AuditLogController : ControllerBase
             query = query.Where(a => a.OccurredAt >= since);
         }
 
+        if (filter.From.HasValue)
+        {
+            query = query.Where(a => a.OccurredAt >= filter.From.Value);
+        }
+
+        if (filter.To.HasValue)
+        {
+            query = query.Where(a => a.OccurredAt <= filter.To.Value);
+        }
+
         if (filter.ActorId.HasValue)
         {
             query = query.Where(a => a.ActorId == filter.ActorId.Value);

@@ -9,6 +9,8 @@ public class AuditLogFilterDto
     public string? Search { get; set; }
 
     public int? Hours { get; set; }
+    public DateTime? From { get; set; }
+    public DateTime? To { get; set; }
 
     public Guid? ActorId { get; set; }
     public int? CustomerId { get; set; }
