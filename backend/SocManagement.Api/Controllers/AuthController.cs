@@ -273,6 +273,7 @@ public class AuthController : ControllerBase
             user.Id,
             Request.Headers.UserAgent.ToString(),
             HttpContext.Connection.RemoteIpAddress?.ToString(),
+            HttpContext.Items[NetlifyProxyMiddleware.CountryItem] as string,
             issuedAt,
             expiresAt);
 

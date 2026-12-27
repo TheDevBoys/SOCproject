@@ -19,7 +19,7 @@ public class SessionService : ISessionService
         _context = context;
     }
 
-    public async Task<UserSession> CreateAsync(Guid userId, string? userAgent, string? ipAddress, DateTime createdAt, DateTime expiresAt)
+    public async Task<UserSession> CreateAsync(Guid userId, string? userAgent, string? ipAddress, string? country, DateTime createdAt, DateTime expiresAt)
     {
         var agent = Truncate(userAgent?.Trim() ?? string.Empty, MaxUserAgentLength);
         var info = HttpUserAgentParser.Parse(agent);
@@ -33,6 +33,7 @@ public class SessionService : ISessionService
             Browser = BrowserOf(info),
             DeviceModel = DeviceModelOf(info),
             IpAddress = ipAddress is { Length: <= 45 } ? ipAddress : null,
+            Country = country,
             CreatedAt = createdAt,
             LastActiveAt = createdAt,
             ExpiresAt = expiresAt
