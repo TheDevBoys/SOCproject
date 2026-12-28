@@ -10,7 +10,7 @@ import CustomerSlaSettings from '../../../src/components/customers/CustomerSlaSe
 import { usePermission } from '../../../src/hooks/usePermission'
 import { createCustomer, getCustomers, updateCustomer } from '../../../src/services/customers'
 import styles from './page.module.css'
-import type { Customer, CustomerInput, CustomerStatus, DataIsolation } from '../../../src/types/customer'
+import type { Customer, CustomerInput, CustomerStatus } from '../../../src/types/customer'
 
 const emptyCustomer: Customer = {
   id: 0,
@@ -22,15 +22,10 @@ const emptyCustomer: Customer = {
   contactName: '',
   contactEmail: '',
   status: 'Onboarding',
+  canModify: false,
 }
 
 const sectors = ['Bank', 'Healthcare', 'Government', 'Logistics', 'Retail', 'Energy', 'Education', 'Insurance']
-
-const dataIsolationLabels: Record<DataIsolation, string> = {
-  SharedRowLevelSecurity: 'Shared, row-level security',
-  OwnSchema: 'Own schema',
-  OwnDatabase: 'Own database',
-}
 
 const statusBadges: Record<CustomerStatus, string> = {
   Active: styles.activeBadge,
@@ -45,7 +40,6 @@ type FormErrors = {
   contactEmail?: string
 }
 
-// The fields the backend accepts: everything except id and status.
 function toInput(customer: Customer): CustomerInput {
   return {
     name: customer.name.trim(),
@@ -60,7 +54,7 @@ function toInput(customer: Customer): CustomerInput {
 
 export default function CustomersPage() {
   const canCreate = usePermission('customer.create')
-  const canUpdate = usePermission('customer.update')
+  const hasUpdatePermission = usePermission('customer.update')
 
   const [customers, setCustomers] = useState<Customer[]>([])
   const [form, setForm] = useState<Customer>(emptyCustomer)
@@ -75,6 +69,7 @@ export default function CustomersPage() {
   const [saved, setSaved] = useState<string | null>(null)
 
   const isNew = form.id === 0
+  const canUpdate = hasUpdatePermission && form.canModify
   // A new customer needs customer.create, an existing one customer.update.
   const canSave = isNew ? canCreate : canUpdate
   const showForm = !isNew || canCreate
@@ -247,7 +242,6 @@ export default function CustomersPage() {
                 <tr>
                   <th>Customer</th>
                   <th>Sector</th>
-                  <th>Data isolation</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -263,7 +257,6 @@ export default function CustomersPage() {
                       </button>
                     </td>
                     <td>{customer.sector}</td>
-                    <td>{dataIsolationLabels[customer.dataIsolation]}</td>
                     <td><span className={statusBadges[customer.status]}>{customer.status}</span></td>
                   </tr>
                 ))}
@@ -285,27 +278,15 @@ export default function CustomersPage() {
                   <option key={item} value={item}>{item}</option>
                 ))}
               </SelectField>
-              <fieldset className={styles.isolation} disabled={fieldsDisabled}>
-                <legend>Data isolation</legend>
-                {Object.entries(dataIsolationLabels).map(([value, label]) => (
-                  <label key={value}>
-                    <input
-                      type="radio"
-                      name="dataIsolation"
-                      value={value}
-                      checked={form.dataIsolation === value}
-                      onChange={() => updateField('dataIsolation', value)}
-                    />
-                    {label}
-                  </label>
-                ))}
-                <p>Banks and healthcare providers often have stricter data separation rules. Changing this requires a migration.</p>
-              </fieldset>
               <SelectField id="customer-retention" label="Default retention period" value={form.retentionDays} onChange={event => updateField('retentionDays', Number(event.target.value))} disabled={fieldsDisabled}>
                 <option value={30}>30 days</option>
                 <option value={90}>90 days</option>
               </SelectField>
-              <TextField id="customer-residency" label="Data residency" maxLength={50} value={form.dataResidency} onChange={event => updateField('dataResidency', event.target.value)} error={errors.dataResidency} disabled={fieldsDisabled} />
+              <TextField id="customer-residency" label="Data residency (administrative)" maxLength={50} value={form.dataResidency} onChange={event => updateField('dataResidency', event.target.value)} error={errors.dataResidency} disabled={fieldsDisabled} />
+              <p className={styles.note}>
+                Data residency records the agreement with the customer and does not change where data is stored.
+                All customers share one database; the application only shows users the customers they have access to.
+              </p>
               <TextField id="customer-contact-name" label="Contact name" maxLength={100} value={form.contactName} onChange={event => updateField('contactName', event.target.value)} error={errors.contactName} disabled={fieldsDisabled} />
               <TextField id="customer-contact-email" label="Contact email" type="email" maxLength={254} value={form.contactEmail} onChange={event => updateField('contactEmail', event.target.value)} error={errors.contactEmail} disabled={fieldsDisabled} />
               {/* A new customer always starts as Onboarding; an existing one can change status here. */}
@@ -318,14 +299,20 @@ export default function CustomersPage() {
               )}
               {formError && <p role="alert" className={styles.formError}>{formError}</p>}
               {saved && <p role="status" className={styles.formSaved}>{saved}</p>}
-              <div className={styles.actions}>
-                <Button type="submit" loading={saving} disabled={!canSave}>Save</Button>
-                <Button type="button" variant="secondary" onClick={cancelEdit} disabled={!canSave || saving}>Cancel</Button>
-                {!isNew && form.status !== 'Inactive' && canUpdate && (
-                  <Button type="button" variant="secondary" loading={saving} disabled={saving} onClick={deactivateCustomer}>Deactivate customer</Button>
-                )}
-              </div>
-              <p className={styles.note}>Changes are recorded in the audit log with name and time.</p>
+              {canSave ? (
+                <>
+                  <div className={styles.actions}>
+                    <Button type="submit" loading={saving}>Save</Button>
+                    <Button type="button" variant="secondary" onClick={cancelEdit} disabled={saving}>Cancel</Button>
+                    {!isNew && form.status !== 'Inactive' && (
+                      <Button type="button" variant="secondary" loading={saving} disabled={saving} onClick={deactivateCustomer}>Deactivate customer</Button>
+                    )}
+                  </div>
+                  <p className={styles.note}>Changes are recorded in the audit log with name and time.</p>
+                </>
+              ) : !form.canModify && (
+                <p className={styles.note}>You have read-only access to this customer.</p>
+              )}
             </form>
           ) : (
             <p className={styles.note}>

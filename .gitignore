@@ -25,3 +25,7 @@ publish/
 
 **/.env.local
 **/.env.*.local
+
+/frontend/playwright-report/
+/frontend/test-results/
+/frontend/e2e-reports/

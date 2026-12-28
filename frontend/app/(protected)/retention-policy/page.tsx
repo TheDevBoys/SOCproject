@@ -28,6 +28,7 @@ const expiryLabels: Record<ExpiryAction, string> = {
   Delete: 'Deleted',
   DeleteWithCase: 'Deleted with the case',
   Archive: 'Archived',
+  Keep: 'Never deleted',
 }
 
 const formatNumber = (value: number) => value.toLocaleString('en-US')
@@ -58,11 +59,12 @@ function caseReference(id: number) {
 }
 
 export default function RetentionPolicyPage() {
-  const canManage = usePermission('retention.manage')
+  const hasManagePermission = usePermission('retention.manage')
+  const canUpdateCustomers = usePermission('customer.update')
 
   const [policies, setPolicies] = useState<RetentionPolicy[]>([])
   const [holds, setHolds] = useState<LegalHold[]>([])
-  const [overrides, setOverrides] = useState<Customer[]>([])
+  const [customers, setCustomers] = useState<Customer[]>([])
   const [dryRun, setDryRun] = useState<RetentionDryRun | null>(null)
   const [status, setStatus] = useState<RetentionStatus | null>(null)
   const [loading, setLoading] = useState(true)
@@ -86,7 +88,7 @@ export default function RetentionPolicyPage() {
       setPolicies(policyData)
       setStatus(statusData)
       setHolds(holdData)
-      setOverrides(customerData.filter(customer => customer.retentionDays !== defaultCustomerDays))
+      setCustomers(customerData)
       setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the retention policy.')
@@ -155,6 +157,11 @@ export default function RetentionPolicyPage() {
     }
   }
 
+  const overrides = customers.filter(customer => customer.retentionDays !== defaultCustomerDays)
+  const hasFullAccess = customers.some(customer => customer.canModify)
+  const canAddHold = hasManagePermission && hasFullAccess
+  const canChangeCustomers = canUpdateCustomers && hasFullAccess
+
   const expiringTotal = dryRun ? dryRun.label30Within7Days + dryRun.label90Within7Days : 0
   const expiring = dryRun
     ? [
@@ -205,9 +212,6 @@ export default function RetentionPolicyPage() {
           </table>
         </div>
         {loading && <p className={styles.cardNote}>Loading…</p>}
-        {!loading && policies.some(policy => policy.retentionNote?.includes('to be decided')) && (
-          <p className={styles.cardNote}>The audit log retention period is not set yet and must be agreed with the client.</p>
-        )}
       </Card>
 
       <div className={styles.columns}>
@@ -314,7 +318,7 @@ export default function RetentionPolicyPage() {
                     </p>
                     <p className={styles.holdMeta}>{hold.reason} · since {formatDate(hold.since)}</p>
                   </div>
-                  {canManage && (
+                  {hasManagePermission && hold.canModify && (
                     <Button
                       type="button"
                       variant="secondary"
@@ -330,7 +334,7 @@ export default function RetentionPolicyPage() {
           )}
           <div className={styles.holdFooter}>
             <p>Cases under legal hold are excluded from deletion until a superuser lifts the hold.</p>
-            {canManage && (
+            {canAddHold && (
               <form className={styles.holdForm} onSubmit={addHold}>
                 <input
                   className={styles.input}
@@ -358,7 +362,7 @@ export default function RetentionPolicyPage() {
         title="Customer overrides"
         titleId="customer-overrides-title"
         subtitle={`customers with a retention period other than ${defaultCustomerDays} days`}
-        badge={<Link href="/customers" className={styles.caseLink}>Change on the Customers page</Link>}
+        badge={canChangeCustomers ? <Link href="/customers" className={styles.caseLink}>Change on the Customers page</Link> : undefined}
         flush
       >
         {overrides.length === 0 ? (

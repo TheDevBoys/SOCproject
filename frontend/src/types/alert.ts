@@ -1,3 +1,5 @@
+import type { AlertSla } from './sla'
+
 export type AlertSeverity = 'Critical' | 'High' | 'Medium' | 'Low'
 
 export type AlertStatus = 'New' | 'In triage' | 'Promoted' | 'Linked' | 'FalsePositive'
@@ -10,6 +12,8 @@ export type Alert = {
   severity: AlertSeverity
   status: AlertStatus
   timestamp: string
+  closedAt: string | null
+  sla: AlertSla | null
   customerId: number
   customerName: string
   ticketId: number | null
@@ -32,6 +36,8 @@ export type AlertFilters = {
   severity: string
   source: string
   status: string
+  from: string
+  to: string
   search: string
   sort: string
   page: number

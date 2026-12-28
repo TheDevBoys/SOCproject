@@ -158,7 +158,8 @@ public class TicketExportController : ControllerBase
             .Where(h => h.TicketId == id)
             .Where(h => !isCustomer || h.Action != "Internal message posted")
             .OrderBy(h => h.Timestamp)
-            .Select(h => new { h.Timestamp, UserName = h.User.Name, h.Action })
+            // Een interne reden (#162) alleen voor medewerkers.
+            .Select(h => new { h.Timestamp, UserName = h.User.Name, Action = !isCustomer && h.Reason != null ? h.Action + ": " + h.Reason : h.Action })
             .ToListAsync(cancellationToken);
 
         var reference = AuditTargets.CaseReference(ticket.Id);

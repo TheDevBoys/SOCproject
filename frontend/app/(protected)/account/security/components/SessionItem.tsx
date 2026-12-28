@@ -1,5 +1,6 @@
 import Icon, { type IconName } from '../../../../../src/components/ui/Icon'
 import type { UserSession } from '../../../../../src/types/session'
+import { countryName } from '../../../../../src/utils/countries'
 import styles from './SessionItem.module.css'
 
 const icons: Record<UserSession['deviceType'], IconName> = {
@@ -53,7 +54,7 @@ export default function SessionItem({ session, now, disabled, revoking, onRevoke
           {session.isCurrent && <span className={styles.current}>This session</span>}
         </p>
         <p className={styles.meta}>
-          {session.country ?? 'Unknown location'} · {lastActive(session, now)}
+          {countryName(session.country)} · {lastActive(session, now)}
         </p>
         <p className={styles.meta}>Signed in {signInDate.format(new Date(session.createdAt))}</p>
       </div>

@@ -8,12 +8,15 @@ import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import SearchField from '../../../src/components/ui/SearchField'
 import DropDown from '../../../src/components/ui/DropDown'
+import TextField from '../../../src/components/ui/TextField'
+import SlaBadge from '../../../src/components/sla/SlaBadge'
 import styles from './page.module.css'
-import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlerts, linkAlert, promoteAlert } from '../../../src/services/alerts'
+import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlertObservables, getAlerts, getAlertSources, linkAlert, promoteAlert } from '../../../src/services/alerts'
 import { useAuth } from '../../../src/hooks/useAuth'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { getCustomers } from '../../../src/services/customers'
 import type { Alert, AlertFilters, AlertSeverity, AlertStatus } from '../../../src/types/alert'
+import type { Observable } from '../../../src/types/caseWork'
 import type { CustomerSummary } from '../../../src/types/customer'
 import { formatAge, formatShortDateTime, parseApiDate } from '../../../src/utils/dates'
 
@@ -49,10 +52,14 @@ const defaultFilters: AlertFilters = {
   severity: 'all',
   source: 'all',
   status: 'open',
+  from: '',
+  to: '',
   search: '',
   sort: 'priority',
   page: 1,
 }
+
+const refreshMs = 60_000
 
 const alertCode = (id: number) => `ALR-${id}`
 
@@ -92,6 +99,17 @@ function AlertQueue() {
       .catch(() => router.replace('/alert-queue'))
   }, [alertId, router])
 
+  const openAlertId = openAlert?.id
+  useEffect(() => {
+    if (openAlertId === undefined) return
+    const timer = setInterval(() => {
+      getAlert(openAlertId)
+        .then(fresh => setOpenAlert(current => current?.id === fresh.id ? fresh : current))
+        .catch(() => undefined)
+    }, refreshMs)
+    return () => clearInterval(timer)
+  }, [openAlertId])
+
   const closeAlert = () => {
     setOpenAlert(null)
     if (alertId) router.replace('/alert-queue')
@@ -125,6 +143,8 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
   const [pageSize, setPageSize] = useState(50)
   const [customers, setCustomers] = useState<CustomerSummary[]>([])
   const [customersError, setCustomersError] = useState('')
+  const [sources, setSources] = useState<string[]>([])
+  const [sourcesError, setSourcesError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [lastUpdate, setLastUpdate] = useState('')
@@ -167,6 +187,21 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
 
   useEffect(() => {
     let cancelled = false
+    getAlertSources()
+      .then(data => {
+        if (!cancelled) setSources(data)
+      })
+      .catch(() => {
+        if (!cancelled) setSourcesError('Could not load sources.')
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
     setLoading(true)
     setError('')
 
@@ -198,6 +233,28 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
       clearTimeout(timer)
     }
   }, [filters, reloadKey])
+
+  useEffect(() => {
+    if (loading || bulkBusy) return
+    let cancelled = false
+    const timer = setInterval(() => {
+      getAlerts({ ...filters, search: filters.search.trim() })
+        .then(result => {
+          if (cancelled) return
+          setAlerts(result.items)
+          setTotalCount(result.totalCount)
+          setSelected(current => current.filter(id => result.items.some(item => item.id === id)))
+          setLastUpdate(new Date().toLocaleTimeString('nl-NL'))
+          setError('')
+        })
+        .catch(() => undefined)
+    }, refreshMs)
+
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [filters, loading, bulkBusy])
 
   const changeFilter = (key: Exclude<keyof AlertFilters, 'page'>, value: string) => {
     setFilters({ ...filters, [key]: value, page: 1 })
@@ -279,11 +336,18 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
           <option value="Medium">Medium</option>
           <option value="Low">Low</option>
         </DropDown>
-        <DropDown id="alert-source" label="Source" value={filters.source} onChange={event => changeFilter('source', event.target.value)}>
-          <option value="all">SIEM, EDR, NDR</option>
-          <option value="SIEM">SIEM</option>
-          <option value="EDR">EDR</option>
-          <option value="NDR">NDR</option>
+        <DropDown
+          id="alert-source"
+          label="Source"
+          value={filters.source}
+          disabled={Boolean(sourcesError)}
+          error={sourcesError || undefined}
+          onChange={event => changeFilter('source', event.target.value)}
+        >
+          <option value="all">All</option>
+          {sources.map(source => (
+            <option key={source} value={source}>{source}</option>
+          ))}
         </DropDown>
         <DropDown id="alert-status" label="Status" value={filters.status} onChange={event => changeFilter('status', event.target.value)}>
           <option value="open">Open (new + in triage)</option>
@@ -293,6 +357,8 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
           <option value="Linked">Linked to case</option>
           <option value="FalsePositive">False positive</option>
         </DropDown>
+        <TextField id="alert-from" label="Received from" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter('from', event.target.value)} />
+        <TextField id="alert-to" label="Received until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter('to', event.target.value)} />
         <DropDown id="alert-sort" label="Sort" value={filters.sort} onChange={event => changeFilter('sort', event.target.value)}>
           <option value="priority">Priority</option>
           <option value="received">Newest first</option>
@@ -347,6 +413,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                 <th scope="col">Alert</th>
                 <th scope="col">Customer</th>
                 <th scope="col">Received</th>
+                <th scope="col">SLA</th>
                 <th scope="col">Assigned</th>
                 <th scope="col">Status</th>
               </tr>
@@ -354,19 +421,19 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className={styles.emptyRow}>
+                  <td colSpan={8} className={styles.emptyRow}>
                     Loading alerts...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={7} className={styles.emptyRow} role="alert">
+                  <td colSpan={8} className={styles.emptyRow} role="alert">
                     {error}
                   </td>
                 </tr>
               ) : alerts.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className={styles.emptyRow}>
+                  <td colSpan={8} className={styles.emptyRow}>
                     No alerts match these filters.
                   </td>
                 </tr>
@@ -400,6 +467,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                       {formatShortDateTime(alert.timestamp, now)}
                       <span className={styles.subText}>{formatAge(alert.timestamp, now)}</span>
                     </td>
+                    <td><SlaBadge sla={alert.sla} now={now} /></td>
                     <td className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
                     <td>
                       <span className={`${styles.pill} ${statusClass[alert.status]}`}>{statusLabels[alert.status]}</span>
@@ -459,6 +527,24 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
   const [related, setRelated] = useState<Alert[]>([])
   const [relatedLoading, setRelatedLoading] = useState(true)
   const [relatedError, setRelatedError] = useState('')
+  const [observables, setObservables] = useState<Observable[] | null>(null)
+  const [observablesError, setObservablesError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    setObservables(null)
+    setObservablesError('')
+    getAlertObservables(alert.id)
+      .then(data => {
+        if (!cancelled) setObservables(data)
+      })
+      .catch(() => {
+        if (!cancelled) setObservablesError('Could not load observables.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [alert.id])
 
   // Other alerts of the same customer, newest first: helps to see if this is part of a bigger attack.
   useEffect(() => {
@@ -471,6 +557,8 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
       severity: 'all',
       source: 'all',
       status: 'all',
+      from: '',
+      to: '',
       search: '',
       sort: 'received',
       page: 1,
@@ -595,7 +683,32 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
               <div><dt>Source</dt><dd>{alert.source}</dd></div>
               <div><dt>Source detail</dt><dd className={styles.mono}>{alert.sourceDetail}</dd></div>
               <div><dt>Status</dt><dd>{statusLabels[alert.status]}</dd></div>
+              <div><dt>SLA</dt><dd><SlaBadge sla={alert.sla} now={now} /></dd></div>
             </dl>
+          </Card>
+
+          <Card
+            title="Observables"
+            titleId="observables-title"
+            badge={observables ? <span className={styles.count}>{observables.length}</span> : undefined}
+            flush
+          >
+            {observablesError ? (
+              <p role="alert" className={styles.emptyText}>{observablesError}</p>
+            ) : observables === null ? (
+              <p className={styles.emptyText}>Loading observables…</p>
+            ) : observables.length === 0 ? (
+              <p className={styles.emptyText}>No observables for this alert.</p>
+            ) : (
+              <ul className={styles.related}>
+                {observables.map(item => (
+                  <li key={item.id}>
+                    <span>{item.type}</span>
+                    <span className={styles.observableValue}>{item.value}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         </div>
 

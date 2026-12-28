@@ -1,4 +1,8 @@
 using System.Net;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using SocManagement.Api.Auth;
 using SocManagement.Api.Enums;
@@ -227,6 +231,30 @@ public sealed class MfaTests(SqlServerFixture database) : AuthenticationTest(dat
         Assert.Equal(HttpStatusCode.Unauthorized, setup.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, verify.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, setupAfterLogin.StatusCode);
+    }
+
+    // Na het aanzetten van de Key Vault komt er een nieuwe, beschermde sleutel. Geheimen onder de oude sleutel
+    // worden bij de eerstvolgende login met de nieuwe versleuteld.
+    [Fact]
+    public async Task SecretUnderOlderKey_IsProtectedWithTheCurrentKeyOnUse()
+    {
+        var before = (await UserAsync(Boran)).MfaSecret!;
+        // Nieuwer dan de huidige sleutel en al actief, ook als Data Protection de testklok gebruikt.
+        var now = DateTimeOffset.UtcNow;
+        Api.Services.GetRequiredService<IKeyManager>().CreateNewKey(now, now.AddDays(90));
+        Api.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        using var client = await SignInAsync(Boran);
+
+        var after = (await UserAsync(Boran)).MfaSecret!;
+        var protector = (IPersistedDataProtector)Api.Services.GetRequiredService<IDataProtectionProvider>()
+            .CreateProtector("SocManagement.MfaSecrets.v1");
+        protector.DangerousUnprotect(WebEncoders.Base64UrlDecode(before), false, out var beforeNeedsNewKey, out _);
+        var secret = protector.DangerousUnprotect(WebEncoders.Base64UrlDecode(after), false, out var afterNeedsNewKey, out _);
+
+        Assert.True(beforeNeedsNewKey);
+        Assert.False(afterNeedsNewKey);
+        Assert.Equal(Boran.MfaSecret, System.Text.Encoding.UTF8.GetString(secret));
     }
 
     [Fact]

@@ -35,6 +35,8 @@ public class Ticket
 
     public SLA? Sla { get; set; }
 
+    public IncidentReport? Report { get; set; }
+
     public List<Communication> Communications {get; set;} = new(); 
     public List<TicketHistory> History {get; set;} = new(); 
     public List<Alert> Alerts {get; set;} = new();

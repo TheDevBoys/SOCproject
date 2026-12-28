@@ -76,7 +76,7 @@
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(200px, 2fr) repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: end;
   gap: 12px;
   padding: 16px;
@@ -514,6 +514,11 @@
 /* =========================
    Related alerts
 ========================= */
+
+.observableValue {
+  font-family: Consolas, 'Courier New', monospace;
+  overflow-wrap: anywhere;
+}
 
 .related {
   margin: 0;

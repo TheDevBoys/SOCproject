@@ -58,6 +58,12 @@ public class CustomersController : ControllerBase
             .Select(CustomerDto.Projection)
             .ToListAsync();
 
+        var modifiable = await _customerScope.GetModifiableCustomerIdsAsync(User);
+        foreach (var customer in customers)
+        {
+            customer.CanModify = modifiable == null || modifiable.Contains(customer.Id);
+        }
+
         // 200 met de lijst als JSON.
         return Ok(customers);
     }
@@ -81,6 +87,8 @@ public class CustomersController : ControllerBase
         {
             return NotFound();
         }
+
+        customer.CanModify = await _customerScope.CanModifyAsync(User, customer.Id);
 
         // Gevonden: statuscode 200 met de klant.
         return Ok(customer);
@@ -117,6 +125,7 @@ public class CustomersController : ControllerBase
 
         // Zet het opgeslagen model om naar een DTO voor het antwoord.
         var result = CustomerDto.FromModel(customer);
+        result.CanModify = await _customerScope.CanModifyAsync(User, customer.Id);
 
         // 201 (aangemaakt) met de URL van de nieuwe klant in de header.
         return CreatedAtAction(nameof(GetCustomer), new { id = customer.Id }, result);
@@ -162,7 +171,9 @@ public class CustomersController : ControllerBase
         await _audit.AddAsync(CustomerEvent(action, customer) with { Details = retentionChange });
         await _context.SaveChangesAsync();
 
-        return Ok(CustomerDto.FromModel(customer));
+        var result = CustomerDto.FromModel(customer);
+        result.CanModify = true;
+        return Ok(result);
     }
 
     private static AuditEvent CustomerEvent(string action, Customer customer) =>

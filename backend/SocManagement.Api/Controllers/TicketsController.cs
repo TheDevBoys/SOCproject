@@ -342,11 +342,14 @@ public class TicketsController : ControllerBase
         }
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+        var previousName = ticket.AssignedUserId == dto.AssignedUserId ? null : await AssigneeNameAsync(ticket);
+        var previous = previousName == null ? string.Empty : $" (previously {previousName})";
+
         // Tekst voor de geschiedenis: toegewezen of toewijzing weggehaald.
         // Met de naam in plaats van het Id, zodat de timeline leesbaar is.
         var action = assigneeName != null
-        ? $"Assigned to {assigneeName}"//? korte if else als de eerste niet waar is de dan : -> tweede.
-        : "Assignment removed";
+        ? $"Assigned to {assigneeName}{previous}"
+        : $"Assignment removed{previous}";
 
         // schrijven van geschiedenis wie wat heeft gedaan.
         _context.TicketHistories.Add(new TicketHistory
@@ -359,7 +362,7 @@ public class TicketsController : ControllerBase
         // toewijzing aanpassen 
         ticket.AssignedUserId = dto.AssignedUserId;
         await AuditAsync(ticket, assigneeName != null ? AuditActions.CaseAssigned : AuditActions.CaseAssignmentRemoved,
-            assigneeName != null ? $"Assigned to {assigneeName}" : null);
+            assigneeName != null || previousName != null ? action : null);
 
         //sla de wijziging van de geschiedenisregel samen op.
         await _context.SaveChangesAsync();
@@ -404,7 +407,9 @@ public class TicketsController : ControllerBase
         Tier = t.Tier,
 
         // Niet geëscaleerd? Dan null, anders de naam van wie het deed.
-        EscalatedByName = t.EscalatedBy != null ? t.EscalatedBy.Name : null
+        EscalatedByName = t.EscalatedBy != null ? t.EscalatedBy.Name : null,
+
+        HasReport = t.Report != null
     };
 
     // Haalt één ticket op als TicketDto, met alle velden uit de andere tabellen.
@@ -444,13 +449,28 @@ public class TicketsController : ControllerBase
         var reason = dto.Reason.Trim();
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-        // Zelfde notatie als een statuswijziging met reden. Naam en tijdstip staan in UserId en Timestamp.
+        var now = DateTime.UtcNow;
+        var previousName = await AssigneeNameAsync(ticket);
+        if (previousName != null)
+        {
+            _context.TicketHistories.Add(new TicketHistory
+            {
+                TicketId = ticket.Id,
+                UserId = userId,
+                Action = $"Assignment removed (previously {previousName})",
+                Timestamp = now
+            });
+        }
+
+        // De reden staat apart (#162): medewerkers zien hem in de tijdlijn, klanten niet.
+        // Naam en tijdstip staan in UserId en Timestamp.
         _context.TicketHistories.Add(new TicketHistory
         {
             TicketId = ticket.Id,
             UserId = userId,
-            Action = $"Escalated from tier {ticket.Tier} to tier {ticket.Tier + 1}: {reason}",
-            Timestamp = DateTime.UtcNow
+            Action = $"Escalated from tier {ticket.Tier} to tier {ticket.Tier + 1}",
+            Reason = reason,
+            Timestamp = now
         });
 
         await AuditAsync(ticket, AuditActions.CaseEscalated, $"Tier {ticket.Tier} -> tier {ticket.Tier + 1}: {reason}");
@@ -555,6 +575,9 @@ public class TicketsController : ControllerBase
         return Ok(await GetDtoAsync(ticket.Id));
     }
 
+    private Task<string?> AssigneeNameAsync(Ticket ticket) =>
+        _context.Users.Where(u => u.Id == ticket.AssignedUserId).Select(u => u.Name).FirstOrDefaultAsync();
+
     private async Task<TicketDto> GetDtoAsync(int id)
     {
         var ticket = await _context.Tickets
@@ -609,7 +632,8 @@ public class TicketsController : ControllerBase
             .Select(h => new TicketHistoryDto
             {
                 Id = h.Id,
-                Action = h.Action,
+                // Medewerkers zien de interne reden erachter, klanten alleen de regel zelf (#162).
+                Action = !isCustomer && h.Reason != null ? h.Action + ": " + h.Reason : h.Action,
                 Timestamp = h.Timestamp,
                 UserId = h.UserId,
                 // Via de navigation property User naar de tabel Users.

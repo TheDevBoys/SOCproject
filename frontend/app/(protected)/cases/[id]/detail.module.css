@@ -279,6 +279,20 @@
 
 /* ===== Linked alerts ===== */
 
+.alertPager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  color: #647184;
+  font-size: 12px;
+
+  & span {
+    margin-right: auto;
+  }
+}
+
 .alertList {
   margin: 0;
   padding: 0;
@@ -398,6 +412,27 @@
   color: #3353d1;
   font-size: 11px;
   white-space: nowrap;
+}
+
+.evidenceLabels {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.sensitive {
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: #fde8e8;
+  color: #b42318;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.sensitiveOption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* ===== Timeline ===== */

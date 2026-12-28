@@ -7,28 +7,28 @@ import { canOpenPage } from '../../utils/pageAccess'
 import Icon, { type IconName } from '../ui/Icon'
 import styles from './Sidebar.module.css'
 
-const groups: { title: string; items: { label: string; roles: string; icon: IconName; href?: string }[] }[] = [
+const groups: { title: string; items: { label: string; icon: IconName; href: string }[] }[] = [
   {
     title: 'Workspace',
     items: [
-      { label: 'Dashboard', roles: 'all roles', icon: 'dashboard', href: '/dashboard' },
-      { label: 'Alert queue', roles: 'Tier 1–3, engineer, forensics', icon: 'bell', href: '/alert-queue' },
-      { label: 'Cases', roles: 'all roles', icon: 'folder', href: '/cases' },
+      { label: 'Dashboard', icon: 'dashboard', href: '/dashboard' },
+      { label: 'Alert queue', icon: 'bell', href: '/alert-queue' },
+      { label: 'Cases', icon: 'folder', href: '/cases' },
     ],
   },
   {
     title: 'Management',
     items: [
-      { label: 'Customers', roles: 'account manager, superuser', icon: 'building', href: '/customers' },
-      { label: 'Users & roles', roles: 'user.read', icon: 'users', href: '/users-roles' },
-      { label: 'Customer access', roles: 'superuser', icon: 'key', href: '/customer-access' },
-      { label: 'Retention policy', roles: 'superuser', icon: 'clock', href: '/retention-policy' },
-      { label: 'Audit log', roles: 'Tier 3, superuser', icon: 'list', href: '/audit-log' },
+      { label: 'Customers', icon: 'building', href: '/customers' },
+      { label: 'Users & roles', icon: 'users', href: '/users-roles' },
+      { label: 'Customer access', icon: 'key', href: '/customer-access' },
+      { label: 'Retention policy', icon: 'clock', href: '/retention-policy' },
+      { label: 'Audit log', icon: 'list', href: '/audit-log' },
     ],
   },
   {
     title: 'Reporting',
-    items: [{ label: 'SOC reports', roles: 'account manager, superuser', icon: 'chart', href: '/reports' }],
+    items: [{ label: 'SOC reports', icon: 'chart', href: '/reports' }],
   },
 ]
 
@@ -45,7 +45,7 @@ export default function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
   // Only pages the user may open (see utils/pageAccess). A group without any of them is left out.
   const permissions = user?.permissions ?? []
   const visibleGroups = groups
-    .map(group => ({ ...group, items: group.items.filter(item => !item.href || canOpenPage(item.href, permissions)) }))
+    .map(group => ({ ...group, items: group.items.filter(item => canOpenPage(item.href, permissions)) }))
     .filter(group => group.items.length > 0)
 
   return (
@@ -72,25 +72,14 @@ export default function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
             <h2>{group.title}</h2>
             <ul>
               {group.items.map(item => {
-                const label = (
-                  <>
-                    <Icon name={item.icon} />
-                    <span className={styles.itemLabel}>{item.label} { user?.role === "Superuser" && <small>[{item.roles}]</small> }</span>
-                  </>
-                )
                 const active = pathname === item.href
 
                 return (
                   <li key={item.label}>
-                    {item.href ? (
-                      <Link href={item.href} className={[styles.item, active && styles.active].filter(Boolean).join(' ')} aria-current={active ? 'page' : undefined} aria-label={item.label} title={item.label}>
-                        {label}
-                      </Link>
-                    ) : (
-                      <button type="button" className={styles.item} aria-disabled="true" aria-label={item.label} title={item.label}>
-                        {label}
-                      </button>
-                    )}
+                    <Link href={item.href} className={[styles.item, active && styles.active].filter(Boolean).join(' ')} aria-current={active ? 'page' : undefined} aria-label={item.label} title={item.label}>
+                      <Icon name={item.icon} />
+                      <span className={styles.itemLabel}>{item.label}</span>
+                    </Link>
                   </li>
                 )
               })}
@@ -99,13 +88,9 @@ export default function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
         ))}
         <Link href="/account" className={[styles.item, styles.accountLink, accountActive && styles.active].filter(Boolean).join(' ')} aria-current={accountActive ? 'location' : undefined} aria-label="My account" title="My account">
           <Icon name="user" />
-          <span className={styles.itemLabel}>My account<small>[all roles]</small></span>
+          <span className={styles.itemLabel}>My account</span>
         </Link>
       </nav>
-      <p className={styles.note}>
-        Brackets show the intended roles or required permission.
-        Superusers see customer data only after an access request.
-      </p>
     </aside>
   )
 }

@@ -1,6 +1,6 @@
 // Mirrors the DTOs of RetentionController. Times are UTC without a time zone suffix.
 
-export type ExpiryAction = 'Delete' | 'DeleteWithCase' | 'Archive'
+export type ExpiryAction = 'Delete' | 'DeleteWithCase' | 'Archive' | 'Keep'
 
 export type RetentionPolicy = {
   id: number
@@ -48,4 +48,5 @@ export type LegalHold = {
   customerName: string
   reason: string
   since: string
+  canModify: boolean
 }

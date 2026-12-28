@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { escalateTicket, handoverTicket, noTicketFilters, ticketPdfUrl, ticketQuery, ticketsExportUrl } from './tickets'
+import { createIncidentReport, escalateTicket, handoverTicket, incidentReportUrl, noTicketFilters, ticketPdfUrl, ticketQuery, ticketsExportUrl } from './tickets'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -50,5 +50,21 @@ describe('export urls', () => {
 
   it('exports one case as pdf', () => {
     expect(ticketPdfUrl(12)).toBe('/api/tickets/12/export')
+  })
+})
+
+describe('incident report', () => {
+  it('sends the summary and recommendations to the backend', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createIncidentReport(9, { summary: 'Blocked', recommendations: 'Train users' })).resolves.toBeNull()
+    expect(fetchMock).toHaveBeenCalledWith('/api/tickets/9/report', expect.objectContaining({
+      method: 'POST', body: '{"summary":"Blocked","recommendations":"Train users"}',
+    }))
+  })
+
+  it('downloads the report as pdf', () => {
+    expect(incidentReportUrl(9)).toBe('/api/tickets/9/report')
   })
 })

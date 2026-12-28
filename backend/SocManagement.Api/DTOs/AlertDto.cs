@@ -15,6 +15,8 @@ public class AlertDto
     public Severity Severity { get; set; }
     public string Status { get; set; } = string.Empty;
     public DateTime Timestamp { get; set; }
+    public DateTime? ClosedAt { get; set; }
+    public AlertSlaDto? Sla { get; set; }
     public string? Description { get; set; }
 
     public int CustomerId { get; set; }

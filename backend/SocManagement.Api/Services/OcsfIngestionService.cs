@@ -14,6 +14,7 @@ public class OcsfIngestionService : IOcsfIngestionService
 {
     public const int MaxEventsPerRequest = 500;
     public const long MaxRequestBytes = 2 * 1024 * 1024;
+    public const int MaxObservablesPerAlert = 50;
     public const int DetectionFindingClassUid = 2004;
     public static readonly string[] SupportedVersions = ["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"];
 
@@ -51,11 +52,20 @@ public class OcsfIngestionService : IOcsfIngestionService
             return result;
         }
 
+        var customerName = await _context.Customers.Where(c => c.Id == customerId).Select(c => c.Name).SingleAsync(cancellationToken);
+        var skipped = 0;
         var now = DateTime.UtcNow;
         var candidates = new List<(int Index, Alert Alert)>();
 
         for (var index = 0; index < events.Count; index++)
         {
+            if (BelongsToOtherCustomer(events[index], customerName))
+            {
+                skipped++;
+                result.Rejected.Add(new OcsfRejectionDto { Index = index, Error = "metadata.tenant_uid does not match the selected customer." });
+                continue;
+            }
+
             var (alert, error) = Map(events[index], customerId, now);
             if (alert == null)
             {
@@ -88,7 +98,7 @@ public class OcsfIngestionService : IOcsfIngestionService
             accepted.Add(alert);
         }
 
-        if (accepted.Count == 0)
+        if (accepted.Count == 0 && skipped == 0)
         {
             return result;
         }
@@ -99,7 +109,8 @@ public class OcsfIngestionService : IOcsfIngestionService
             TargetType = AuditTargets.Alert,
             TargetName = "OCSF Detection Finding",
             CustomerId = customerId,
-            Details = $"{accepted.Count} accepted, {result.Duplicates} duplicates, {result.Rejected.Count} rejected"
+            Success = accepted.Count > 0,
+            Details = $"{accepted.Count} accepted, {result.Duplicates} duplicates, {result.Rejected.Count} rejected, {skipped} of another or unknown customer"
         }, cancellationToken);
 
         try
@@ -116,6 +127,12 @@ public class OcsfIngestionService : IOcsfIngestionService
         result.AlertIds = accepted.Select(a => a.Id).ToList();
         return result;
     }
+
+    private static bool BelongsToOtherCustomer(JsonElement item, string customerName) =>
+        item.ValueKind == JsonValueKind.Object &&
+        item.TryGetProperty("metadata", out var metadata) && metadata.ValueKind == JsonValueKind.Object &&
+        metadata.TryGetProperty("tenant_uid", out var tenant) && tenant.ValueKind != JsonValueKind.Null &&
+        !string.Equals(GetString(metadata, "tenant_uid")?.Trim(), customerName.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static (Alert? Alert, string? Error) Map(JsonElement item, int customerId, DateTime now)
     {
@@ -212,8 +229,45 @@ public class OcsfIngestionService : IOcsfIngestionService
             Status = "New",
             Timestamp = timestamp,
             CustomerId = customerId,
-            ExternalId = ExternalKey(product.Trim(), uid.Trim())
+            ExternalId = ExternalKey(product.Trim(), uid.Trim()),
+            Observables = MapObservables(item, now)
         }, null);
+    }
+
+    private static List<Observable> MapObservables(JsonElement item, DateTime now)
+    {
+        if (!item.TryGetProperty("observables", out var observables) || observables.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return observables.EnumerateArray()
+            .Where(o => o.ValueKind == JsonValueKind.Object)
+            .Select(o => (Type: MapObservableType(o), Value: GetString(o, "value")?.Trim()))
+            .Where(o => o.Type != null && o.Value is { Length: > 0 and <= ObservableTypes.MaxValueLength })
+            .DistinctBy(o => (o.Type, o.Value!.ToUpperInvariant()))
+            .Take(MaxObservablesPerAlert)
+            .Select(o => new Observable { Type = o.Type!, Value = o.Value!, Verdict = ObservableVerdicts.Unknown, CreatedAt = now })
+            .ToList();
+    }
+
+    private static string? MapObservableType(JsonElement observable)
+    {
+        if (!TryGetInt(observable, "type_id", out var typeId))
+        {
+            return null;
+        }
+
+        return typeId switch
+        {
+            1 => GetString(observable, "name")?.Contains("dst_endpoint", StringComparison.OrdinalIgnoreCase) == true ? "Domain" : "Host",
+            2 => "IP address",
+            4 => "User",
+            5 => "Email address",
+            6 => "URL",
+            8 => "File hash",
+            _ => null
+        };
     }
 
     private static Severity? MapSeverity(int severityId) => severityId switch

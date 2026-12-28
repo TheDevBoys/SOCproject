@@ -7,7 +7,7 @@ import DropDown from '../ui/DropDown'
 import SelectField from '../ui/SelectField'
 import TextField from '../ui/TextField'
 import { usePermission } from '../../hooks/usePermission'
-import type { CustomerSummary } from '../../types/customer'
+import type { Customer } from '../../types/customer'
 import { getCustomerSla, updateCustomerSla } from '../../services/sla'
 import type { CustomerSlaSettings as Settings, DayOfWeek, Priority, SlaClock, SlaTarget } from '../../types/sla'
 import { slaClockLabels } from '../../utils/sla'
@@ -28,7 +28,7 @@ const validPriorities = new Set<Priority>(['Critical', 'High', 'Medium', 'Low'])
 const validClocks = new Set<SlaClock>(Object.keys(slaClockLabels) as SlaClock[])
 
 type CustomerSlaSettingsProps = {
-  customers: CustomerSummary[]
+  customers: Customer[]
   customersLoading: boolean
   customersError?: string | null
 }
@@ -132,7 +132,7 @@ export default function CustomerSlaSettings({
   customersLoading,
   customersError = null,
 }: CustomerSlaSettingsProps) {
-  const canManage = usePermission('sla.manage')
+  const hasManagePermission = usePermission('sla.manage')
 
   const [customerId, setCustomerId] = useState<number | null>(null)
   const [settings, setSettings] = useState<Settings | null>(null)
@@ -191,6 +191,8 @@ export default function CustomerSlaSettings({
     }
   }, [customerId])
 
+  const readOnlyCustomer = customers.some(customer => customer.id === customerId && !customer.canModify)
+  const canManage = hasManagePermission && !readOnlyCustomer
   const activeSettings = settings && settings.customerId === customerId ? settings : null
   const activeSaved = saved && saved.customerId === customerId ? saved : null
   const isLoading = loading || (customerId === null && (customersLoading || customers.length > 0))
@@ -277,7 +279,9 @@ export default function CustomerSlaSettings({
         <p className={styles.intro}>
           Response and resolution times per priority for one customer. A customer without its own settings uses the
           standard SLA.
-          {!canManage && ' You can view these values; changing them requires the Manage SLA settings permission.'}
+          {!hasManagePermission
+            ? ' You can view these values; changing them requires the Manage SLA settings permission.'
+            : readOnlyCustomer && ' You have read-only access to this customer.'}
         </p>
 
         {customers.length > 0 && (

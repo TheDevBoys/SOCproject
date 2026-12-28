@@ -52,6 +52,8 @@ export type AuditLogActor = {
 export type AuditLogFilters = {
   search: string
   hours: number
+  from: string
+  to: string
   actorId: string
   customerId: string
   category: string

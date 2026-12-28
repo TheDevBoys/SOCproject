@@ -20,6 +20,7 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
     public DbSet<Communication> Communications => Set<Communication>();
     public DbSet<TicketHistory> TicketHistories => Set<TicketHistory>();
     public DbSet<TicketHandover> TicketHandovers => Set<TicketHandover>();
+    public DbSet<IncidentReport> IncidentReports => Set<IncidentReport>();
     public DbSet<SLA> Slas => Set<SLA>();
     public DbSet<CustomerSlaSettings> CustomerSlaSettings => Set<CustomerSlaSettings>();
     public DbSet<SlaTarget> SlaTargets => Set<SlaTarget>();
@@ -226,6 +227,8 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
 
         modelBuilder.Entity<AuditLog>(entity =>
         {
+            entity.ToTable(table => table.HasTrigger("TR_AuditLogs_AppendOnly"));
+
             entity.Property(a => a.ActorName).HasMaxLength(Services.AuditService.ActorNameMaxLength).IsRequired();
             entity.Property(a => a.Action).HasMaxLength(Services.AuditService.ActionMaxLength).IsRequired();
             entity.Property(a => a.TargetType).HasMaxLength(Services.AuditService.TargetTypeMaxLength);
@@ -322,6 +325,26 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<IncidentReport>(entity =>
+        {
+            entity.Property(r => r.Summary).HasMaxLength(IncidentReport.MaxTextLength).IsRequired();
+            entity.Property(r => r.Recommendations).HasMaxLength(IncidentReport.MaxTextLength);
+
+            entity.HasOne(r => r.Ticket)
+                .WithOne(t => t.Report)
+                .HasForeignKey<IncidentReport>(r => r.TicketId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.CreatedBy)
+                .WithMany()
+                .HasForeignKey(r => r.CreatedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TicketHistory>()
+            .Property(h => h.Reason)
+            .HasMaxLength(DTOs.EscalateTicketDto.MaxReasonLength);
+
         modelBuilder.Entity<TicketHistory>()
             .HasOne(h => h.Handover)
             .WithMany()
@@ -351,14 +374,23 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
         modelBuilder.Entity<Observable>(entity =>
         {
             entity.Property(o => o.Type).HasMaxLength(30).IsRequired();
-            entity.Property(o => o.Value).HasMaxLength(500).IsRequired();
+            entity.Property(o => o.Value).HasMaxLength(ObservableTypes.MaxValueLength).IsRequired();
             entity.Property(o => o.Verdict).HasMaxLength(20).IsRequired();
+            entity.HasIndex(o => o.Value);
             entity.Property(o => o.Context).HasMaxLength(300);
 
             entity.HasOne(o => o.Ticket)
                 .WithMany(ticket => ticket.Observables)
                 .HasForeignKey(o => o.TicketId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(o => o.Alert)
+                .WithMany(alert => alert.Observables)
+                .HasForeignKey(o => o.AlertId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.ToTable(table => table.HasCheckConstraint("CK_Observables_Owner",
+                "([TicketId] IS NULL AND [AlertId] IS NOT NULL) OR ([TicketId] IS NOT NULL AND [AlertId] IS NULL)"));
 
             entity.HasOne(o => o.CreatedBy)
                 .WithMany()
@@ -490,6 +522,13 @@ public class SocDbContext(DbContextOptions<SocDbContext> options) : DbContext(op
                 Key = Auth.Permissions.Evidence.Download,
                 Name = "Download evidence",
                 Description = "Download evidence files. Also requires Full access to the customer.",
+                IsAssignable = true
+            },
+            new()
+            {
+                Key = Auth.Permissions.Evidence.DownloadSensitive,
+                Name = "Download sensitive evidence",
+                Description = "Download evidence files that are marked as sensitive. Also requires Download evidence.",
                 IsAssignable = true
             },
             new()

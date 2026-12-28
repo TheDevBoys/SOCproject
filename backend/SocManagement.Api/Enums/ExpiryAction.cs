@@ -5,5 +5,6 @@ public enum ExpiryAction
 {
     Delete,
     DeleteWithCase,
-    Archive
+    Archive,
+    Keep
 }

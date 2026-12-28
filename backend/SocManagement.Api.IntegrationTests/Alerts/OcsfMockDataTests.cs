@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using SocManagement.Api.Auth;
 using SocManagement.Api.Enums;
 using SocManagement.Api.IntegrationTests.Fixtures;
 using SocManagement.Api.IntegrationTests.Helpers;
@@ -53,6 +54,28 @@ public sealed class OcsfMockDataTests(SqlServerFixture database) : Authenticatio
             Assert.Equal(severities, await WithDatabaseAsync(context => context.Alerts.Where(alert => alert.CustomerId == customerId)
                 .GroupBy(alert => alert.Severity).ToDictionaryAsync(group => group.Key, group => group.Count())));
         }
+    }
+
+    [Fact]
+    public async Task AlertsOfAnotherOrUnknownCustomer_AreSkippedAndLogged()
+    {
+        var alerts = LoadAlerts().Take(4).ToList();
+        string[] tenants = ["Bank Alpha", "Care Beta", "Onbekende klant", "Bank Alpha"];
+        for (var i = 0; i < alerts.Count; i++) alerts[i]["metadata"]!["tenant_uid"] = tenants[i];
+        var alpha = await AddCustomerAsync("Bank Alpha");
+        await AddCustomerAsync("Care Beta");
+        using var administrator = await SignInAsync(Erim);
+
+        using var mixed = await ImportAsync(administrator, alpha, alerts);
+        using var onlyOthers = await ImportAsync(administrator, alpha, alerts.Skip(1).Take(2));
+
+        Assert.Equal(HttpStatusCode.OK, mixed.StatusCode);
+        Assert.Equal((2, 0, 2), await ResultAsync(mixed));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, onlyOthers.StatusCode);
+        Assert.Equal([alpha, alpha], await WithDatabaseAsync(context => context.Alerts.Select(alert => alert.CustomerId).ToArrayAsync()));
+        var audit = await AuditAsync(AuditActions.AlertsIngested);
+        Assert.Equal([true, false], audit.Select(entry => entry.Success));
+        Assert.All(audit, entry => Assert.EndsWith("2 of another or unknown customer", entry.Details));
     }
 
     // De import weigert alerts van meer dan een jaar oud. Daarom schuiven we alle tijden op,

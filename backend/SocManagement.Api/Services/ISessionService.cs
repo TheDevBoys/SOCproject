@@ -5,7 +5,7 @@ namespace SocManagement.Api.Services;
 
 public interface ISessionService
 {
-    Task<UserSession> CreateAsync(Guid userId, string? userAgent, string? ipAddress, DateTime createdAt, DateTime expiresAt);
+    Task<UserSession> CreateAsync(Guid userId, string? userAgent, string? ipAddress, string? country, DateTime createdAt, DateTime expiresAt);
 
     Task<bool> ValidateAsync(Guid sessionId, Guid userId, DateTime? renewedExpiresAt, CancellationToken cancellationToken = default);
 

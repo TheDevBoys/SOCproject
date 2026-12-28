@@ -8,7 +8,6 @@ import { roleLabel } from '../../types/roleLabels'
 
 type PageTopbarProps = {
   title: string
-  sampleData?: boolean
 }
 
 // Lets a page replace the route title while it is mounted (e.g. an opened alert).
@@ -23,14 +22,14 @@ export function useTopbarTitle(title: string | null) {
   }, [setTitle, title])
 }
 
-export default function PageTopbar({ title, sampleData = false }: PageTopbarProps) {
+export default function PageTopbar({ title }: PageTopbarProps) {
   const { user, logout } = useAuth()
 
   return (
     <header className={styles.topbar}>
       <p>{title}</p>
       <SearchBar />
-      <div className={styles.badges}>{sampleData && <span>Sample data</span>}
+      <div className={styles.badges}>
         {user && (
           <>
             <span>{user.name} - {roleLabel(user.role, user.roleName)} - {user.mfaEnabled ? ' 2FA on' : ' 2FA off'}</span>

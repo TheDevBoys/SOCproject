@@ -1,4 +1,5 @@
 import { apiFetch } from './api'
+import { endOfDay, startOfDay } from '../utils/dates'
 import type { CustomerSummary } from '../types/customer'
 import type { NewTicket, Ticket, TicketAssignee, TicketFilters, TicketHistoryItem, TicketStatus } from '../types/ticket'
 
@@ -10,8 +11,8 @@ export function ticketQuery(filters: TicketFilters): string {
   const params = new URLSearchParams()
   if (filters.customerId) params.set('customerId', filters.customerId)
   if (filters.priority) params.set('priority', filters.priority)
-  if (filters.from) params.set('from', new Date(`${filters.from}T00:00:00`).toISOString())
-  if (filters.to) params.set('to', new Date(`${filters.to}T23:59:59.999`).toISOString())
+  if (filters.from) params.set('from', startOfDay(filters.from))
+  if (filters.to) params.set('to', endOfDay(filters.to))
 
   const query = params.toString()
   return query && `?${query}`
@@ -86,4 +87,19 @@ export function ticketsExportUrl(filters: TicketFilters) {
 
 export function ticketPdfUrl(id: number) {
   return `/api/tickets/${id}/export`
+}
+
+export const maxReportTextLength = 4000
+
+export type NewIncidentReport = {
+  summary: string
+  recommendations?: string
+}
+
+export function createIncidentReport(id: number, report: NewIncidentReport) {
+  return apiFetch<null>(`/tickets/${id}/report`, { method: 'POST', body: report })
+}
+
+export function incidentReportUrl(id: number) {
+  return `/api/tickets/${id}/report`
 }

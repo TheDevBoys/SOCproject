@@ -22,17 +22,23 @@ public class Observable
     public Guid? CreatedById { get; set; }
     public User? CreatedBy { get; set; }
 
-    public int TicketId { get; set; }
-    public Ticket Ticket { get; set; } = null!;
+    public int? TicketId { get; set; }
+    public Ticket? Ticket { get; set; }
+
+    public int? AlertId { get; set; }
+    public Alert? Alert { get; set; }
 }
 
 // De toegestane soorten, op één plek (net als TicketStatuses).
 public static class ObservableTypes
 {
+    public const int MaxValueLength = 500;
     public static readonly string[] All = ["Domain", "IP address", "Email address", "URL", "User", "Host", "File hash"];
 }
 
 public static class ObservableVerdicts
 {
+    public const string Unknown = "Unknown";
+
     public static readonly string[] All = ["Malicious", "Suspicious", "Affected", "Clean"];
 }

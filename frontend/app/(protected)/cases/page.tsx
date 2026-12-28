@@ -327,7 +327,7 @@ export default function CasesPage() {
                   </p>
                 </div>
                 <SlaBadge sla={item.sla} now={now} />
-                {canAssign && (
+                {canAssign && canUpdate && item.canModify && (
                   <Button type="button" loading={busyIds.has(item.id)} onClick={() => pickUp(item)}>Pick up</Button>
                 )}
               </li>

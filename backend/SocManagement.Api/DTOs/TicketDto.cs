@@ -7,6 +7,7 @@ public class TicketDto
 {
     public bool CanModify { get; set; }
     public bool CanDownloadEvidence { get; set; }
+    public bool HasReport { get; set; }
 
     public int Id { get; set; }
 

@@ -132,16 +132,6 @@ public class AlertController : ControllerBase
         {
             query = query.OrderByDescending(a => a.Timestamp).ThenByDescending(a => a.Id);
         }
-        else if (filter.Sort == "sla")
-        {
-            query = query.OrderBy(a =>
-                a.Severity == Severity.Critical ? a.Timestamp.AddHours(1) :
-                a.Severity == Severity.High ? a.Timestamp.AddHours(4) :
-                a.Severity == Severity.Medium ? a.Timestamp.AddHours(8) :
-                a.Timestamp.AddHours(24))
-                .ThenByDescending(a => a.Severity)
-                .ThenBy(a => a.Id);
-        }
         else
         {
             query = query
@@ -164,6 +154,8 @@ public class AlertController : ControllerBase
             alert.CanModify = modifiable == null || modifiable.Contains(alert.CustomerId);
         }
 
+        await _slaService.EvaluateAsync(alerts);
+
         return Ok(new AlertPageDto
         {
             Items = alerts,
@@ -172,6 +164,28 @@ public class AlertController : ControllerBase
             PageSize = pageSize
         });
     }
+
+    [HttpGet("sources")]
+    [Authorize(Policy = Permissions.Alerts.Read)]
+    public async Task<ActionResult<List<string>>> GetSources()
+    {
+        var allowed = await _customerScope.GetAllowedCustomerIdsAsync(User);
+
+        IQueryable<Alert> query = _context.Alerts;
+
+        if (allowed != null)
+        {
+            query = query.Where(a => allowed.Contains(a.CustomerId));
+        }
+
+        return Ok(await query
+            .Where(a => a.Source != string.Empty)
+            .Select(a => a.Source)
+            .Distinct()
+            .OrderBy(source => source)
+            .ToListAsync());
+    }
+
      // GET api/alerts/{id}
     // Haal een alert op met dit id.
     [HttpGet("{id:int}")]
@@ -190,7 +204,34 @@ public class AlertController : ControllerBase
         }
 
         alert.CanModify = await _customerScope.CanModifyAsync(User, alert.CustomerId);
+        await _slaService.EvaluateAsync([alert]);
         return Ok(alert);
+    }
+
+    [HttpGet("{id:int}/observables")]
+    [Authorize(Policy = Permissions.Alerts.Read)]
+    public async Task<ActionResult<List<ObservableDto>>> GetObservables(int id)
+    {
+        var customerId = await _context.Alerts.Where(a => a.Id == id).Select(a => (int?)a.CustomerId).FirstOrDefaultAsync();
+
+        if (customerId == null || !await _customerScope.CanAccessAsync(User, customerId.Value))
+        {
+            return NotFound();
+        }
+
+        return Ok(await _context.Observables
+            .Where(o => o.AlertId == id)
+            .OrderBy(o => o.Id)
+            .Select(o => new ObservableDto
+            {
+                Id = o.Id,
+                Type = o.Type,
+                Value = o.Value,
+                Verdict = o.Verdict,
+                Context = o.Context,
+                CreatedAt = o.CreatedAt
+            })
+            .ToListAsync());
     }
 
     // POST api/alerts
@@ -218,6 +259,12 @@ public class AlertController : ControllerBase
             return Forbid();
         }
 
+        if (dto.Observables.Any(o => !ObservableTypes.All.Contains(o.Type)))
+        {
+            return BadRequest($"Type must be {string.Join(", ", ObservableTypes.All)}.");
+        }
+
+        var now = DateTime.UtcNow;
         var alert = new Alert
         {
             Title = dto.Title,
@@ -227,18 +274,19 @@ public class AlertController : ControllerBase
             SourceDetail = dto.SourceDetail,
             CustomerId = dto.CustomerId,
             Status = "New",               // een nieuwe alert begint altijd als New
-            Timestamp = DateTime.UtcNow   // tijd bepaalt de server
+            Observables = dto.Observables
+                .Select(o => (o.Type, Value: o.Value.Trim()))
+                .DistinctBy(o => (o.Type, o.Value.ToUpperInvariant()))
+                .Select(o => new Observable { Type = o.Type, Value = o.Value, Verdict = ObservableVerdicts.Unknown, CreatedAt = now })
+                .ToList(),
+            Timestamp = now
             // TicketId blijft leeg: de alert hangt nog nergens aan
         };
 
         _context.Alerts.Add(alert);
         await _context.SaveChangesAsync();
 
-        var result = await _context.Alerts
-            .Where(a => a.Id == alert.Id)
-            .Select(ToDto)
-            .FirstAsync();
-
+        var result = await GetDtoAsync(alert.Id);
         result.CanModify = true;
         return CreatedAtAction(nameof(GetAlert), new { id = alert.Id }, result);
     }
@@ -308,6 +356,7 @@ public class AlertController : ControllerBase
         Severity = a.Severity,
         Status = a.Status,
         Timestamp = a.Timestamp,
+        ClosedAt = a.ClosedAt,
         Description = a.Description,
         CustomerId = a.CustomerId,
         CustomerName = a.Customer.Name,
@@ -317,6 +366,13 @@ public class AlertController : ControllerBase
         AssignedUserId = a.AssignedUserId,
         AssignedUserName = a.AssignedUser != null ? a.AssignedUser.Name : null
     };
+
+    private async Task<AlertDto> GetDtoAsync(int id)
+    {
+        var alert = await _context.Alerts.Where(a => a.Id == id).Select(ToDto).FirstAsync();
+        await _slaService.EvaluateAsync([alert]);
+        return alert;
+    }
 
         // POST api/alerts/5/promote
     // Maakt van een alert een ticket (case) en koppelt de alert daaraan.
@@ -395,11 +451,7 @@ public class AlertController : ControllerBase
         });
         await _context.SaveChangesAsync();
 
-        var result = await _context.Alerts
-            .Where(a => a.Id == alert.Id)
-            .Select(ToDto)
-            .FirstAsync();
-
+        var result = await GetDtoAsync(alert.Id);
         result.CanModify = await _customerScope.CanModifyAsync(User, result.CustomerId);
         return Ok(result);
     }
@@ -454,11 +506,7 @@ public class AlertController : ControllerBase
         await AuditAsync(alert, AuditActions.AlertLinked, $"Linked to {AuditTargets.CaseReference(ticket.Id)}");
         await _context.SaveChangesAsync();
 
-        var result = await _context.Alerts
-            .Where(a => a.Id == alert.Id)
-            .Select(ToDto)
-            .FirstAsync();
-
+        var result = await GetDtoAsync(alert.Id);
         result.CanModify = await _customerScope.CanModifyAsync(User, result.CustomerId);
         return Ok(result);
     }
@@ -499,11 +547,7 @@ public class AlertController : ControllerBase
         await AuditAsync(alert, AuditActions.AlertFalsePositive);
         await _context.SaveChangesAsync();
 
-        var result = await _context.Alerts
-            .Where(a => a.Id == alert.Id)
-            .Select(ToDto)
-            .FirstAsync();
-
+        var result = await GetDtoAsync(alert.Id);
         result.CanModify = await _customerScope.CanModifyAsync(User, result.CustomerId);
         return Ok(result);
     }
@@ -529,7 +573,7 @@ public class AlertController : ControllerBase
 
         if (dto.AssignedUserId.HasValue && !await _customerScope.CanBeAssignedAsync(dto.AssignedUserId.Value, alert.CustomerId))
         {
-            return BadRequest("Assign the alert to an active SOC employee with access to this customer.");
+            return BadRequest("Assign the alert to an active SOC employee with full access to this customer.");
         }
 
         alert.AssignedUserId = dto.AssignedUserId;
@@ -543,11 +587,7 @@ public class AlertController : ControllerBase
         await AuditAsync(alert, dto.AssignedUserId.HasValue ? AuditActions.AlertAssigned : AuditActions.AlertAssignmentRemoved);
         await _context.SaveChangesAsync();
 
-        var result = await _context.Alerts
-            .Where(a => a.Id == alert.Id)
-            .Select(ToDto)
-            .FirstAsync();
-
+        var result = await GetDtoAsync(alert.Id);
         result.CanModify = await _customerScope.CanModifyAsync(User, result.CustomerId);
         return Ok(result);
     }

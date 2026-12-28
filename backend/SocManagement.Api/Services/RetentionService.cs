@@ -228,15 +228,19 @@ public class RetentionService : IRetentionService
                     .Select(g => new { CustomerId = g.Key, Count = g.Count() })
                     .ToListAsync(cancellationToken);
 
+                await _context.Observables
+                    .Where(o => (o.TicketId != null && ids.Contains(o.TicketId.Value)) ||
+                                (o.Alert!.TicketId != null && ids.Contains(o.Alert.TicketId.Value)))
+                    .ExecuteDeleteAsync(cancellationToken);
                 await _context.Alerts.Where(a => a.TicketId != null && ids.Contains(a.TicketId.Value)).ExecuteDeleteAsync(cancellationToken);
                 await _context.EvidenceFiles.Where(e => ids.Contains(e.TicketId)).ExecuteDeleteAsync(cancellationToken);
                 await _context.Communications.Where(c => ids.Contains(c.TicketId)).ExecuteDeleteAsync(cancellationToken);
                 await _context.CaseTasks.Where(t => ids.Contains(t.TicketId)).ExecuteDeleteAsync(cancellationToken);
-                await _context.Observables.Where(o => ids.Contains(o.TicketId)).ExecuteDeleteAsync(cancellationToken);
                 await _context.TicketHistories.Where(h => ids.Contains(h.TicketId)).ExecuteDeleteAsync(cancellationToken);
                 // Na de tijdlijn, want een tijdlijnregel kan naar een overdracht wijzen.
                 await _context.TicketHandovers.Where(h => ids.Contains(h.TicketId)).ExecuteDeleteAsync(cancellationToken);
                 await _context.Slas.Where(s => ids.Contains(s.TicketId)).ExecuteDeleteAsync(cancellationToken);
+                await _context.IncidentReports.Where(r => ids.Contains(r.TicketId)).ExecuteDeleteAsync(cancellationToken);
                 var deletedCases = await _context.Tickets
                     .Where(t => ids.Contains(t.Id) && t.Status == TicketStatuses.Closed && t.LegalHoldSince == null)
                     .ExecuteDeleteAsync(cancellationToken);
@@ -265,6 +269,9 @@ public class RetentionService : IRetentionService
                 if (alertRows.Count > 0)
                 {
                     var ids = alertRows.Select(a => a.Id).ToList();
+                    await _context.Observables
+                        .Where(o => o.AlertId != null && ids.Contains(o.AlertId.Value) && o.Alert!.Status == FalsePositiveStatus && o.Alert.TicketId == null)
+                        .ExecuteDeleteAsync(cancellationToken);
                     await _context.Alerts
                         .Where(a => ids.Contains(a.Id) && a.Status == FalsePositiveStatus && a.TicketId == null)
                         .ExecuteDeleteAsync(cancellationToken);

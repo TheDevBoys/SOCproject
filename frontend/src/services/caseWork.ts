@@ -44,10 +44,11 @@ export function getEvidence(ticketId: number) {
 }
 
 // Sends the file as multipart/form-data, the way the backend expects an upload.
-export function uploadEvidence(ticketId: number, file: File, retentionDays: 30 | 90) {
+export function uploadEvidence(ticketId: number, file: File, retentionDays: 30 | 90, isSensitive: boolean) {
   const form = new FormData()
   form.append('file', file)
   form.append('retentionDays', String(retentionDays))
+  form.append('isSensitive', String(isSensitive))
   return apiFetch<EvidenceFile>(`/tickets/${ticketId}/evidence`, { method: 'POST', body: form })
 }
 

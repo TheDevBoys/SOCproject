@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.4",
@@ -17,6 +20,7 @@
     "tailwindcss": "^4.3.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
     "typescript": "7.0.2",

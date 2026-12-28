@@ -13,6 +13,8 @@ namespace SocManagement.Api.IntegrationTests.Tickets;
 public sealed class EscalateTicketTests(SqlServerFixture database) : AuthenticationTest(database)
 {
     private const string Alpha = "Test Bank Alpha";
+    private const string Beta = "Test Care Beta";
+    private const string Escalated = "Escalated from tier 1 to tier 2";
 
     [Fact]
     public async Task EscalationWithReason_RaisesTierAndLogsReasonNameAndTime()
@@ -29,20 +31,51 @@ public sealed class EscalateTicketTests(SqlServerFixture database) : Authenticat
         Assert.Equal(2, dto.GetProperty("tier").GetInt32());
         Assert.Equal(System.Text.Json.JsonValueKind.Null, dto.GetProperty("assignedUserId").ValueKind);
 
-        // De reden staat in de geschiedenis, zonder de spaties eromheen, met naam en tijdstip.
+        // De reden staat apart in de geschiedenis (#162), zonder de spaties eromheen, met naam en tijdstip.
         const string expected = "Escalated from tier 1 to tier 2: Mogelijk ransomware, tier 2 nodig";
         var entry = Assert.Single(await HistoryAsync(ticket));
-        Assert.Equal(expected, entry.Action);
+        Assert.Equal((Escalated, "Mogelijk ransomware, tier 2 nodig"), (entry.Action, entry.Reason));
         Assert.Equal((await UserAsync(Erim)).Id, entry.UserId);
         Assert.InRange(entry.Timestamp, before.AddSeconds(-1), DateTime.UtcNow.AddSeconds(1));
 
-        // De timeline van het scherm toont dezelfde regel met de naam erbij.
+        // Een medewerker ziet in de timeline de regel met de reden en de naam erbij.
         var shown = Assert.Single((await ApiClient.JsonAsync(historyResponse)).EnumerateArray());
         Assert.Equal(expected, shown.GetProperty("action").GetString());
         Assert.Equal(Erim.Name, shown.GetProperty("userName").GetString());
 
         var audit = Assert.Single(await AuditAsync(AuditActions.CaseEscalated));
         Assert.Equal("Tier 1 -> tier 2: Mogelijk ransomware, tier 2 nodig", audit.Details);
+    }
+
+    // De reden is intern: een klantgebruiker ziet alleen dat er geëscaleerd is (#162).
+    [Fact]
+    public async Task CustomerUser_SeesEscalationWithoutReason()
+    {
+        var ticket = await AddTicketAsync(Beta);
+        await AddEscalationAsync(ticket, "Klant reageert traag, tier 2 moet het overnemen");
+        using var customer = await SignInAsync(Mesto);
+
+        using var response = await customer.GetAsync($"/api/tickets/{ticket}/history");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var shown = Assert.Single((await ApiClient.JsonAsync(response)).EnumerateArray());
+        Assert.Equal(Escalated, shown.GetProperty("action").GetString());
+        Assert.DoesNotContain("traag", await response.Content.ReadAsStringAsync());
+    }
+
+    // De SOC-rapportage telt escalaties aan de hand van de regel zonder reden.
+    [Fact]
+    public async Task Escalation_IsCountedInTheReport()
+    {
+        var ticket = await AddTicketAsync();
+        using var client = await SignInAsync(Erim);
+
+        using var escalated = await EscalateAsync(client, ticket, new { reason = "Mogelijk ransomware" });
+        using var report = await client.GetAsync("/api/reports?period=7");
+
+        Assert.Equal(HttpStatusCode.OK, escalated.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+        Assert.Equal(1, (await ApiClient.JsonAsync(report)).GetProperty("cases").GetProperty("escalationsToTier2").GetInt32());
     }
 
     [Theory]
@@ -112,15 +145,26 @@ public sealed class EscalateTicketTests(SqlServerFixture database) : Authenticat
     private Task<List<TicketHistory>> HistoryAsync(int ticket) =>
         WithDatabaseAsync(context => context.TicketHistories.AsNoTracking().Where(h => h.TicketId == ticket).ToListAsync());
 
-    private Task<int> AddTicketAsync() => WithDatabaseAsync(async context =>
+    private Task<int> AddTicketAsync(string customer = Alpha) => WithDatabaseAsync(async context =>
     {
         var ticket = new Ticket
         {
             Title = "Testticket", Description = "Testticket", Status = TicketStatuses.New, Priority = "Low", Tier = 1,
-            CreatedAt = DateTime.UtcNow, Customer = await context.Customers.SingleAsync(customer => customer.Name == Alpha)
+            CreatedAt = DateTime.UtcNow, Customer = await context.Customers.SingleAsync(c => c.Name == customer)
         };
         context.Tickets.Add(ticket);
         await context.SaveChangesAsync();
         return ticket.Id;
+    });
+
+    private Task AddEscalationAsync(int ticket, string reason) => WithDatabaseAsync(async context =>
+    {
+        context.TicketHistories.Add(new TicketHistory
+        {
+            TicketId = ticket, Action = Escalated, Reason = reason, Timestamp = DateTime.UtcNow,
+            UserId = (await context.Users.SingleAsync(u => u.Email == Erim.Email)).Id
+        });
+        await context.SaveChangesAsync();
+        return true;
     });
 }
