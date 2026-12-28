@@ -12,9 +12,9 @@ public sealed class AccountStatusAndLockoutTests(SqlServerFixture database) : Au
     private const string WrongPassword = "Wrong-password-123";
 
     [Fact]
-    public async Task FifthFailedPassword_LocksAccountForFifteenMinutes()
+    public async Task ThirdFailedPassword_LocksAccountForFifteenMinutes()
     {
-        await FailLoginsAsync(4);
+        await FailLoginsAsync(2);
         Assert.Null((await UserAsync(Stijn)).LockedUntil);
 
         await FailLoginsAsync(1);
@@ -30,19 +30,19 @@ public sealed class AccountStatusAndLockoutTests(SqlServerFixture database) : Au
     [Fact]
     public async Task ConcurrentFailedPasswords_AreAllCounted()
     {
-        var clients = Enumerable.Range(0, 5).Select(_ => Api.CreateApiClient()).ToList();
+        var clients = Enumerable.Range(0, 3).Select(_ => Api.CreateApiClient()).ToList();
 
         await Task.WhenAll(clients.Select(client => client.LoginAsync(Stijn.Email, WrongPassword)));
 
         var user = await UserAsync(Stijn);
-        Assert.Equal(5, user.FailedLoginAttempts);
+        Assert.Equal(3, user.FailedLoginAttempts);
         Assert.NotNull(user.LockedUntil);
     }
 
     [Fact]
     public async Task SuccessfulLogin_ResetsFailedAttempts()
     {
-        await FailLoginsAsync(4);
+        await FailLoginsAsync(2);
 
         using var client = await SignInAsync(Stijn);
 
@@ -54,7 +54,7 @@ public sealed class AccountStatusAndLockoutTests(SqlServerFixture database) : Au
     {
         await UpdateUserAsync(Stijn, user =>
         {
-            user.FailedLoginAttempts = 5;
+            user.FailedLoginAttempts = 3;
             user.LockedUntil = DateTime.UtcNow.AddSeconds(-1);
         });
 
@@ -70,7 +70,7 @@ public sealed class AccountStatusAndLockoutTests(SqlServerFixture database) : Au
     {
         await UpdateUserAsync(Boran, user =>
         {
-            user.FailedLoginAttempts = 5;
+            user.FailedLoginAttempts = 3;
             user.LockedUntil = DateTime.UtcNow.AddSeconds(-1);
         });
         using var client = await StartMfaAsync(Boran);
@@ -83,10 +83,10 @@ public sealed class AccountStatusAndLockoutTests(SqlServerFixture database) : Au
     }
 
     [Fact]
-    public async Task FifthFailedMfaCode_LocksAccount()
+    public async Task ThirdFailedMfaCode_LocksAccount()
     {
         using var client = await StartMfaAsync(Boran);
-        for (var attempt = 0; attempt < 5; attempt++)
+        for (var attempt = 0; attempt < 3; attempt++)
         {
             using var failed = await client.VerifyMfaAsync(WrongCodeFor(Boran));
             Assert.Equal(HttpStatusCode.Unauthorized, failed.StatusCode);
@@ -103,14 +103,14 @@ public sealed class AccountStatusAndLockoutTests(SqlServerFixture database) : Au
     {
         using (var first = await StartMfaAsync(Boran))
         {
-            for (var attempt = 0; attempt < 4; attempt++)
+            for (var attempt = 0; attempt < 2; attempt++)
             {
                 using var failed = await first.VerifyMfaAsync(WrongCodeFor(Boran));
             }
         }
 
         using var second = await StartMfaAsync(Boran);
-        using var fifth = await second.VerifyMfaAsync(WrongCodeFor(Boran));
+        using var third = await second.VerifyMfaAsync(WrongCodeFor(Boran));
 
         Assert.NotNull((await UserAsync(Boran)).LockedUntil);
     }
