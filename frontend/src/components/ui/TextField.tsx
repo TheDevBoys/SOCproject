@@ -1,42 +1,23 @@
-import type { InputHTMLAttributes } from 'react'
-import styles from './TextField.module.css'
+import { useId, type InputHTMLAttributes } from 'react'
+import Field, { describedBy, type FieldProps } from './Field'
+import styles from './Field.module.css'
 
-type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
-  id: string
-  label?: string
-  error?: string
-  containerClassName?: string
-}
+type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & FieldProps
 
-export default function TextField({
-  id,
-  label,
-  type = 'text',
-  className,
-  containerClassName,
-  error,
-  ...props
-}: TextFieldProps) {
+export default function TextField({ id, label, hint, error, containerClassName, type = 'text', className, ...props }: TextFieldProps) {
+  const generatedId = useId()
+  const fieldId = id ?? generatedId
+
   return (
-    <div className={[styles.field, containerClassName].filter(Boolean).join(' ')}>
-      {label && (<label className={styles.label} htmlFor={id}>{label}</label>)}
+    <Field id={fieldId} label={label} hint={hint} error={error} containerClassName={containerClassName}>
       <input
         {...props}
-        id={id}
+        id={fieldId}
         type={type}
-        className={[styles.input, className].filter(Boolean).join(' ')}
+        className={[styles.control, className].filter(Boolean).join(' ')}
         aria-invalid={error ? true : props['aria-invalid']}
-        aria-describedby={
-          [props['aria-describedby'], error ? `${id}-error` : undefined]
-            .filter(Boolean)
-            .join(' ') || undefined
-        }
+        aria-describedby={describedBy(fieldId, { hint, error }, props['aria-describedby'])}
       />
-      {error && (
-        <span id={`${id}-error`} className={styles.error} role="alert">
-          {error}
-        </span>
-      )}
-    </div>
+    </Field>
   )
 }

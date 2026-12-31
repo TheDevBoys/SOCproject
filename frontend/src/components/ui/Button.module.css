@@ -44,6 +44,66 @@
   }
 }
 
+.danger {
+  border-color: #a52222;
+  background: #a52222;
+  color: #fff;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    border-color: #8a1c1c;
+    background: #8a1c1c;
+  }
+}
+
+.dangerOutline {
+  border-color: #bdc9d8;
+  background: #fff;
+  color: #a52222;
+  font-weight: 400;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    border-color: #8c9bae;
+    background: #f4f6fa;
+  }
+}
+
+.warning {
+  border-color: #f59e0b;
+  background: #fbbf24;
+  color: #451a03;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    border-color: #d97706;
+    background: #f59e0b;
+  }
+}
+
+.warningOutline {
+  border-color: #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+  font-weight: 400;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    border-color: #f59e0b;
+    background: #fef3c7;
+  }
+}
+
+.small {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 .fullWidth {
   width: 100%;
 }

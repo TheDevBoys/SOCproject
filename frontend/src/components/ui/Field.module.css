@@ -1,0 +1,63 @@
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  color: #465365;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hint {
+  color: #647184;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.error {
+  color: #b42318;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.control {
+  width: 100%;
+  min-height: 38px;
+  padding: 9px 10px;
+  border: 1px solid #bdc9d8;
+  border-radius: 6px;
+  background-color: #fff;
+  color: #202731;
+  font: inherit;
+  font-size: 13px;
+  transition: border-color 150ms, box-shadow 150ms;
+
+  &::placeholder {
+    color: #454c57;
+  }
+
+  &:hover {
+    border-color: #8c9bae;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #4264e8;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    background-color: #f3f5f8;
+    cursor: not-allowed;
+  }
+
+  &[aria-invalid='true'] {
+    border-color: #b42318;
+  }
+}
+
+textarea.control {
+  min-height: 96px;
+  resize: vertical;
+}

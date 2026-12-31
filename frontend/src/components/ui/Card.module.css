@@ -22,10 +22,31 @@
 }
 
 .body {
-  padding: 20px 16px 16px;
+  padding: 16px;
 }
 
 .subtitle {
   color: #647184;
   font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin: -4px 0 -4px auto;
+}
+
+.yellow {
+  border-color: #f3d98b;
+  background: #fffbeb;
+
+  & .header {
+    border-bottom-color: #f3d98b;
+  }
+}
+
+@media (max-width: 700px) {
+  .actions {
+    margin: 0;
+  }
 }

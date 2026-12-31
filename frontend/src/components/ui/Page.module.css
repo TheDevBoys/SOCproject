@@ -1,0 +1,49 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding: 24px 24px 48px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+
+  & h1 {
+    margin: 4px 0 0;
+    color: #202731;
+    font-size: 22px;
+  }
+
+  & p {
+    max-width: 630px;
+    margin: 6px 0 0;
+    color: #647184;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+@media (max-width: 700px) {
+  .page {
+    padding: 16px 16px 40px;
+  }
+
+  .header {
+    flex-direction: column;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+  }
+}
