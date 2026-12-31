@@ -143,7 +143,7 @@ public class AlertController : ControllerBase
 
         // Skip slaat de alerts van de vorige pagina's over en Take pakt alleen de alerts van deze pagina
         var alerts = await query
-            .Skip((page - 1) * pageSize)
+            .Skip((int)Math.Min((page - 1L) * pageSize, int.MaxValue))
             .Take(pageSize)
             .Select(ToDto)
             .ToListAsync();

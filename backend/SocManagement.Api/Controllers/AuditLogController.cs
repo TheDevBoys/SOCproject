@@ -48,7 +48,7 @@ public class AuditLogController : ControllerBase
         var items = await query
             .OrderByDescending(a => a.OccurredAt)
             .ThenByDescending(a => a.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)Math.Min((page - 1L) * pageSize, int.MaxValue))
             .Take(pageSize)
             .Select(ToDto(CanViewIpAddresses))
             .ToListAsync(cancellationToken);

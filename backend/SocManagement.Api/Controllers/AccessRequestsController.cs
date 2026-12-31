@@ -201,6 +201,7 @@ public class AccessRequestsController : ControllerBase
         }
         var request = await _context.AccessRequests
             .Include(r => r.User)
+                .ThenInclude(u => u.AccessRole)
             .Include(r => r.Customer)
             .FirstOrDefaultAsync(r => r.Id == id);
 
@@ -214,37 +215,32 @@ public class AccessRequestsController : ControllerBase
             return Conflict("This request has already been decided.");
         }
 
+        if (request.User.AccessRole.Key == nameof(UserRole.Customer))
+        {
+            return Conflict(new { message = "Customer users cannot be given customer access. Reject this request." });
+        }
+
         var now = DateTime.UtcNow;
         var expiresAt = request.DurationInHours is int hours ? now.AddHours(hours) : (DateTime?)null;
 
-        // Heeft de medewerker al toegang, dan verlengen we die niet stilletjes korter:
-        // een bestaande permanente toegang blijft permanent.
         var access = await _context.TenantAccesses
             .FirstOrDefaultAsync(t => t.UserId == request.UserId && t.CustomerId == request.CustomerId);
 
-        if (access == null)
+        if (access != null && (access.ExpiresAt == null || access.ExpiresAt > now))
         {
-            _context.TenantAccesses.Add(new TenantAccess
-            {
-                UserId = request.UserId,
-                CustomerId = request.CustomerId,
-                GrantedAt = now,
-                AccessLevel = accessLevel,
-                ExpiresAt = expiresAt,
-                GrantedById = CurrentUserId()
-            });
-        }
-        else if (access.ExpiresAt != null && (expiresAt == null || expiresAt > access.ExpiresAt))
-        {
-            access.ExpiresAt = expiresAt;
+            return Conflict(new { message = "This employee already has access to this customer. Change the existing access or reject this request." });
         }
 
-        if (access != null)
+        if (access == null)
         {
-            access.AccessLevel = accessLevel;
-            access.GrantedAt = now;
-            access.GrantedById = CurrentUserId();
+            access = new TenantAccess { UserId = request.UserId, CustomerId = request.CustomerId };
+            _context.TenantAccesses.Add(access);
         }
+
+        access.AccessLevel = accessLevel;
+        access.GrantedAt = now;
+        access.ExpiresAt = expiresAt;
+        access.GrantedById = CurrentUserId();
 
         Decide(request, AccessRequestStatus.Approved, now);
 
