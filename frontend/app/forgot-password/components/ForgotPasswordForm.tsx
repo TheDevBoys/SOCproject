@@ -1,12 +1,12 @@
 'use client'
 
 import { useState, type SubmitEvent } from 'react'
-import Link from 'next/link'
 import TextField from '../../../src/components/ui/TextField'
 import Button from '../../../src/components/ui/Button'
 import AuthCard from '../../../src/components/auth/AuthCard'
-import FormError from '../../../src/components/auth/FormError'
-import styles from '../../invite/accept/components/AcceptInvitationForm.module.css'
+import AuthLink from '../../../src/components/auth/AuthLink'
+import Message from '../../../src/components/ui/Message'
+import styles from '../../../src/components/auth/AuthForm.module.css'
 import { requestPasswordReset } from '../../../src/services/auth'
 
 export default function ForgotPasswordForm() {
@@ -34,7 +34,7 @@ export default function ForgotPasswordForm() {
       <AuthCard title="Check your email" titleId="forgot-title" size="compact">
         <p className={styles.text}>{sentMessage}</p>
         <p className={styles.text}>The link is valid for 15 minutes and can be used once.</p>
-        <Link href="/login" className={styles.link}>Back to sign in</Link>
+        <AuthLink href="/login">Back to sign in</AuthLink>
       </AuthCard>
     )
   }
@@ -61,11 +61,11 @@ export default function ForgotPasswordForm() {
             onChange={e => { setEmail(e.target.value); setError('') }}
           />
         </div>
-        <FormError message={error} />
+        <Message layout="text">{error}</Message>
         <Button variant="primary" type="submit" className={styles.submit} loading={loading}>
           {loading ? 'Sending…' : 'Send reset link'}
         </Button>
-        <Link href="/login" className={styles.link}>Back to sign in</Link>
+        <AuthLink href="/login">Back to sign in</AuthLink>
       </form>
     </AuthCard>
   )

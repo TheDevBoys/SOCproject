@@ -2,10 +2,11 @@
 
 import { useState, type SubmitEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import TextField from '../../../src/components/ui/TextField'
 import Button from '../../../src/components/ui/Button'
 import AuthCard from '../../../src/components/auth/AuthCard'
+import AuthLink from '../../../src/components/auth/AuthLink'
+import formStyles from '../../../src/components/auth/AuthForm.module.css'
 import styles from './LoginForm.module.css'
 import { login } from '../../../src/services/auth'
 
@@ -46,7 +47,7 @@ export default function LoginForm() {
       note="After signing in you confirm with your authenticator app."
     >
       <form onSubmit={handleSubmit}>
-        <div className={styles.fields}>
+        <div className={formStyles.fields}>
           <TextField
             id="email"
             name="email"
@@ -71,12 +72,12 @@ export default function LoginForm() {
             error={error || undefined}
           />
         </div>
-        <Button variant="primary" className={styles.submit} type="submit" loading={loading}>
+        <Button variant="primary" className={formStyles.submit} type="submit" loading={loading}>
           {loading ? 'Signing in…' : 'Sign in'}
         </Button>
-        <Link className={styles.forgot} href="/forgot-password">
-          Forgot password?
-        </Link>
+        <div className={styles.forgot}>
+          <AuthLink href="/forgot-password">Forgot password?</AuthLink>
+        </div>
       </form>
     </AuthCard>
   )

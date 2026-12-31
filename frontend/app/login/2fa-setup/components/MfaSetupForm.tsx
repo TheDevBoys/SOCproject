@@ -1,25 +1,21 @@
 'use client'
 
-import { useEffect, useRef, useState, type SubmitEvent } from 'react'
-import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { QRCodeSVG } from 'qrcode.react'
-import Button from '../../../../src/components/ui/Button'
 import AuthCard from '../../../../src/components/auth/AuthCard'
-import CodeInput, { CODE_LENGTH, emptyCode } from '../../components/CodeInput'
-import FormError from '../../../../src/components/auth/FormError'
+import MfaCodeForm from '../../components/MfaCodeForm'
+import AuthLink from '../../../../src/components/auth/AuthLink'
+import Message from '../../../../src/components/ui/Message'
 import styles from './MfaSetupForm.module.css'
-import { getMfaSetup, verifyMfa } from '../../../../src/services/auth'
+import { getMfaSetup } from '../../../../src/services/auth'
 import type { MfaSetup } from '../../../../src/types/auth'
 
 export default function MfaSetupForm() {
   const router = useRouter()
-  const inputs = useRef<(HTMLInputElement | null)[]>([])
 
   const [setup, setSetup] = useState<MfaSetup | null>(null)
-  const [digits, setDigits] = useState<string[]>(emptyCode)
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -47,46 +43,6 @@ export default function MfaSetupForm() {
     return () => { active = false }
   }, [router])
 
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const code = digits.join('')
-
-    if (code.length !== CODE_LENGTH) {
-      setError('Enter all 6 digits.')
-      return
-    }
-
-    setError('')
-    setLoading(true)
-
-    try {
-      const result = await verifyMfa(code)
-
-      if (result.status === 'verified') {
-        router.replace('/dashboard')
-        return
-      }
-
-      if (result.status === 'session_expired') {
-        router.replace('/login')
-        return
-      }
-
-      if (result.status === 'rate_limited') {
-        setError(result.message)
-        return
-      }
-
-      setError('Invalid or expired code. Try the newest code in your app.')
-      setDigits(emptyCode())
-      inputs.current[0]?.focus()
-    } catch {
-      setError('Could not reach the server. Please try again later.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
   return (
     <AuthCard title="Set up two-factor authentication" titleId="mfa-setup-title">
       {setup ? (
@@ -113,26 +69,15 @@ export default function MfaSetupForm() {
           <p id="mfa-setup-description" className={styles.instructions}>
             Then enter the 6-digit code your app shows to activate two-factor authentication.
           </p>
-          <form onSubmit={handleSubmit}>
-            <CodeInput
-              digits={digits}
-              onChange={next => { setDigits(next); setError('') }}
-              inputsRef={inputs}
-              describedBy="mfa-setup-description"
-            />
-            <FormError message={error} />
-            <Button variant="primary" type="submit" className={styles.submit} loading={loading}>
-              {loading ? 'Verifying…' : 'Activate 2FA'}
-            </Button>
-          </form>
+          <MfaCodeForm submitLabel="Activate 2FA" describedBy="mfa-setup-description" />
         </>
       ) : error ? (
-        <FormError message={error} />
+        <Message layout="text">{error}</Message>
       ) : (
         <p className={styles.instructions}>Loading two-factor setup…</p>
       )}
 
-      <Link href="/login" className={styles.backLink}>Back to sign in</Link>
+      <AuthLink href="/login">Back to sign in</AuthLink>
     </AuthCard>
   )
 }
