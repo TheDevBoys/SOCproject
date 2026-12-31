@@ -53,13 +53,29 @@
   }
 }
 
+.signOutError {
+  margin: 0;
+  padding: 10px 24px;
+  background: #fde4e4;
+  color: #a52a2a;
+  font-size: 13px;
+}
+
 @media (max-width: 700px) {
   .topbar {
     flex-wrap: wrap;
     padding: 12px 16px;
   }
 
+  .logout {
+    min-height: 44px;
+  }
+
   .badges {
     gap: 6px;
+
+    & span {
+      white-space: normal;
+    }
   }
 }

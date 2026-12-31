@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import styles from './page.module.css'
+import cardStyles from '../../../src/components/ui/CardTable.module.css'
 import Button from '../../../src/components/ui/Button'
 import SearchField from '../../../src/components/ui/SearchField'
 import DropDown from '../../../src/components/ui/DropDown'
+import FilterPanel from '../../../src/components/ui/FilterPanel'
 import TextField from '../../../src/components/ui/TextField'
 import { auditLogExportUrl, getAuditLog, getAuditLogActors } from '../../../src/services/auditLog'
 import { getCustomers } from '../../../src/services/customers'
@@ -123,6 +125,15 @@ export default function AuditLogPage() {
     setFilters(current => ({ ...current, ...change, page: 1 }))
   }
 
+  const activeFilterCount = [
+    filters.hours !== emptyFilters.hours && !filters.from && !filters.to,
+    filters.from,
+    filters.to,
+    filters.actorId,
+    filters.customerId,
+    filters.category,
+    filters.result,
+  ].filter(Boolean).length
   const entries = result?.items ?? []
   const totalCount = result?.totalCount ?? 0
   const pageSize = result?.pageSize ?? 25
@@ -153,34 +164,36 @@ export default function AuditLogPage() {
           />
         </div>
         <div className={styles.searchHeaderRight}>
-          <DropDown id="audit-log-period" label="Period" value={filters.hours} onChange={event => changeFilter({ hours: Number(event.target.value), from: '', to: '' })}>
-            {periods.map(period => <option key={period.hours} value={period.hours}>{period.label}</option>)}
-          </DropDown>
-          <TextField id="audit-log-from" label="From" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter({ from: event.target.value, hours: 0 })} />
-          <TextField id="audit-log-to" label="Until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter({ to: event.target.value, hours: 0 })} />
-          <DropDown id="audit-log-user" label="User" value={filters.actorId} onChange={event => changeFilter({ actorId: event.target.value })}>
-            <option value="">All users</option>
-            {actors.map(actor => <option key={actor.actorId} value={actor.actorId}>{actor.actorName}</option>)}
-          </DropDown>
-          <DropDown id="audit-log-customer" label="Customer" value={filters.customerId} onChange={event => changeFilter({ customerId: event.target.value })}>
-            <option value="">All customers</option>
-            {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-          </DropDown>
-          <DropDown id="audit-log-actionType" label="Action Type" value={filters.category} onChange={event => changeFilter({ category: event.target.value })}>
-            <option value="">All actions</option>
-            {auditCategories.map(category => <option key={category} value={category}>{categoryLabels[category]}</option>)}
-          </DropDown>
-          <DropDown id="audit-log-result" label="Result" value={filters.result} onChange={event => changeFilter({ result: event.target.value })}>
-            <option value="">All results</option>
-            {auditResults.map(value => <option key={value} value={value}>{resultLabels[value]}</option>)}
-          </DropDown>
+          <FilterPanel activeCount={activeFilterCount}>
+            <DropDown id="audit-log-period" label="Period" value={filters.hours} onChange={event => changeFilter({ hours: Number(event.target.value), from: '', to: '' })}>
+              {periods.map(period => <option key={period.hours} value={period.hours}>{period.label}</option>)}
+            </DropDown>
+            <TextField id="audit-log-from" label="From" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter({ from: event.target.value, hours: 0 })} />
+            <TextField id="audit-log-to" label="Until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter({ to: event.target.value, hours: 0 })} />
+            <DropDown id="audit-log-user" label="User" value={filters.actorId} onChange={event => changeFilter({ actorId: event.target.value })}>
+              <option value="">All users</option>
+              {actors.map(actor => <option key={actor.actorId} value={actor.actorId}>{actor.actorName}</option>)}
+            </DropDown>
+            <DropDown id="audit-log-customer" label="Customer" value={filters.customerId} onChange={event => changeFilter({ customerId: event.target.value })}>
+              <option value="">All customers</option>
+              {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+            </DropDown>
+            <DropDown id="audit-log-actionType" label="Action Type" value={filters.category} onChange={event => changeFilter({ category: event.target.value })}>
+              <option value="">All actions</option>
+              {auditCategories.map(category => <option key={category} value={category}>{categoryLabels[category]}</option>)}
+            </DropDown>
+            <DropDown id="audit-log-result" label="Result" value={filters.result} onChange={event => changeFilter({ result: event.target.value })}>
+              <option value="">All results</option>
+              {auditResults.map(value => <option key={value} value={value}>{resultLabels[value]}</option>)}
+            </DropDown>
+          </FilterPanel>
         </div>
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <section className={styles.card} aria-labelledby="audit-log-heading">
         <h2 id="audit-log-heading" className={styles.visuallyHidden}>Audit log entries</h2>
         <div className={styles.tableWrapper}>
-          <table className={styles.table}>
+          <table className={`${styles.table} ${cardStyles.cards}`} role="table">
             <thead>
               <tr>
                 <th scope="col">Timestamp</th>
@@ -195,15 +208,15 @@ export default function AuditLogPage() {
             </thead>
             <tbody>
               {entries.map(entry => (
-                <tr key={entry.id}>
-                  <td className={styles.muted}>{formatTimestamp(entry.occurredAt)}</td>
-                  <td className={styles.userName}>{entry.actorName}</td>
-                  <td className={styles.muted}>{categoryLabels[entry.category] ?? entry.category}</td>
-                  <td title={entry.details ?? undefined}>{entry.action}</td>
-                  <td>{targetText(entry)}</td>
-                  <td>{entry.customerName ?? '-'}</td>
-                  <td className={entry.success === null ? styles.muted : undefined}>{resultText(entry.success)}</td>
-                  {showIp && <td className={styles.muted}>{entry.ipAddress ?? 'Not recorded'}</td>}
+                <tr role="row" key={entry.id}>
+                  <td role="cell" data-label="Timestamp" className={styles.muted}>{formatTimestamp(entry.occurredAt)}</td>
+                  <td role="cell" data-label="Actor" className={styles.userName}>{entry.actorName}</td>
+                  <td role="cell" data-label="Category" className={styles.muted}>{categoryLabels[entry.category] ?? entry.category}</td>
+                  <td role="cell" data-label="Action" title={entry.details ?? undefined}>{entry.action}</td>
+                  <td role="cell" data-label="Target">{targetText(entry)}</td>
+                  <td role="cell" data-label="Customer">{entry.customerName ?? '-'}</td>
+                  <td role="cell" data-label="Result" className={entry.success === null ? styles.muted : undefined}>{resultText(entry.success)}</td>
+                  {showIp && <td role="cell" data-label="IP address" className={styles.muted}>{entry.ipAddress ?? 'Not recorded'}</td>}
                 </tr>
               ))}
             </tbody>

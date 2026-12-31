@@ -1,0 +1,98 @@
+@media screen and (max-width: 700px) {
+  .cards.cards.cards {
+    display: block;
+    min-width: 0;
+
+    & thead {
+      display: none;
+    }
+
+    & caption {
+      display: block;
+      padding: 12px 12px 0;
+    }
+
+    & tbody {
+      display: grid;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    & tr {
+      display: block;
+      height: auto;
+      padding: 8px 12px;
+      border: 1px solid #d7dee8;
+      border-radius: 8px;
+    }
+
+    & :is(td, tbody th) {
+      display: grid;
+      grid-template-columns: 84px minmax(0, 1fr);
+      gap: 2px 12px;
+      justify-items: start;
+      width: auto;
+      height: auto;
+      padding: 6px 0;
+      border: 0;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    & :is(td, tbody th)[data-label]::before {
+      content: attr(data-label);
+      color: #647184;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    & :is(td, tbody th) > * {
+      grid-column: 2;
+      margin-left: 0;
+      max-width: 100%;
+    }
+
+    & :is(td, tbody th):has(> :is(a, button):first-child)::before {
+      min-height: 44px;
+      align-content: center;
+    }
+
+    & td:not([data-label]) {
+      display: block;
+    }
+
+    & td:empty {
+      display: none;
+    }
+
+    & input[type='checkbox'] {
+      width: 24px;
+      height: 24px;
+    }
+
+    & select,
+    & input[type='number'],
+    & button[aria-haspopup='dialog'] {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+}
+
+@media screen and (max-width: 360px) {
+  .cards.cards.cards {
+    & :is(td, tbody th) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    & :is(td, tbody th) > * {
+      grid-column: 1;
+    }
+
+    & :is(td, tbody th):has(> :is(a, button):first-child)::before {
+      min-height: 0;
+    }
+  }
+}

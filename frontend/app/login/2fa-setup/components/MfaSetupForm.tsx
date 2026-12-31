@@ -95,7 +95,7 @@ export default function MfaSetupForm() {
             <p className={styles.setupText}>
               Scan this QR code with Microsoft Authenticator or Google Authenticator.
             </p>
-            <QRCodeSVG value={setup.qrCodeUri} size={180} className={styles.qr} />
+            <QRCodeSVG value={setup.qrCodeUri} size={180} title="QR code for setting up your authenticator app" className={styles.qr} />
             <details>
               <summary className={styles.setupToggle}>Can&apos;t scan the QR code?</summary>
               <div className={styles.manual}>

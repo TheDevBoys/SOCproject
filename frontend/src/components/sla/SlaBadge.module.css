@@ -20,7 +20,6 @@
 
 .clock {
   font-size: 10px;
-  opacity: 0.8;
 }
 
 /* Colours follow the SLA document: orange = at risk, red = breached. */
@@ -51,7 +50,7 @@
 
 .none {
   background: #eef2f7;
-  color: #647184;
+  color: #465365;
 }
 
 .srOnly {

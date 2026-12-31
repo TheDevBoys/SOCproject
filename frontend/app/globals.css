@@ -12,3 +12,31 @@ body {
 button, input {
   font-family: inherit;
 }
+
+@media screen and (max-width: 700px) {
+  body :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  main :is(a, summary) {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  body input:is([type='checkbox'], [type='radio']) {
+    width: 20px;
+    height: 20px;
+    vertical-align: middle;
+  }
+
+  label:has(> input:is([type='checkbox'], [type='radio'])) {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  input[type='file'],
+  input[type='file']::file-selector-button {
+    min-height: 44px;
+  }
+}

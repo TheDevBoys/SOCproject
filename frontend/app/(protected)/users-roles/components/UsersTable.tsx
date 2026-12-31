@@ -3,6 +3,7 @@ import { roleLabel } from '../../../../src/types/roleLabels'
 import type { User } from '../../../../src/types/user'
 import type { UserActionMenu } from './UserActionsMenu'
 import styles from '../page.module.css'
+import cardStyles from '../../../../src/components/ui/CardTable.module.css'
 
 function formatLastSignIn(lastSignIn: string | null): string {
   if (!lastSignIn) {
@@ -86,7 +87,7 @@ export default function UsersTable({
         <p role="alert">{error}</p>
       ) : (
         <div className={styles.tableWrapper}>
-          <table className={styles.table}>
+          <table className={`${styles.table} ${cardStyles.cards}`} role="table">
             <thead>
               <tr>
                 <th>Name</th>
@@ -102,8 +103,8 @@ export default function UsersTable({
 
             <tbody>
               {loading && (
-                <tr>
-                  <td colSpan={8} className={styles.muted}>
+                <tr role="row">
+                  <td role="cell" colSpan={8} className={styles.muted}>
                     <span role="status">Loading users…</span>
                   </td>
                 </tr>
@@ -120,19 +121,19 @@ export default function UsersTable({
                 const canResetMfaForUser = canResetMfa && currentUserId !== undefined && currentUserId !== user.id && user.status !== 'Invited'
 
                 return (
-                  <tr key={user.id}>
-                    <td className={styles.userName}>
+                  <tr role="row" key={user.id}>
+                    <td role="cell" data-label="Name" className={styles.userName}>
                       {user.name}
                     </td>
 
-                    <td>{user.email}</td>
-                    <td>{roleLabel(user.role, user.roleName)}</td>
+                    <td role="cell" data-label="Email">{user.email}</td>
+                    <td role="cell" data-label="Role">{roleLabel(user.role, user.roleName)}</td>
 
-                    <td>
+                    <td role="cell" data-label="Customer access">
                       {user.customerAccess}
                     </td>
 
-                    <td>
+                    <td role="cell" data-label="2FA">
                       <span
                         className={
                           user.twoFactor
@@ -146,12 +147,12 @@ export default function UsersTable({
                       </span>
                     </td>
 
-                    <td className={styles.muted}>
+                    <td role="cell" data-label="Last sign-in" className={styles.muted}>
                       {formatLastSignIn(user.lastSignIn)}
                     </td>
 
-                    <td>{user.status}</td>
-                    <td>
+                    <td role="cell" data-label="Status">{user.status}</td>
+                    <td role="cell" data-label="Actions">
                       {(canEdit || canEditAccess || canChangeStatus || canDelete || canResetMfaForUser) && (
                         <button type="button" className={styles.userActions}
                           aria-label={`Actions for ${user.name}`} aria-haspopup="dialog"

@@ -10,6 +10,7 @@ import CustomerSlaSettings from '../../../src/components/customers/CustomerSlaSe
 import { usePermission } from '../../../src/hooks/usePermission'
 import { createCustomer, getCustomers, updateCustomer } from '../../../src/services/customers'
 import styles from './page.module.css'
+import cardStyles from '../../../src/components/ui/CardTable.module.css'
 import type { Customer, CustomerInput, CustomerStatus } from '../../../src/types/customer'
 
 const emptyCustomer: Customer = {
@@ -237,7 +238,7 @@ export default function CustomersPage() {
             </DropDown>
           </div>
           <div className={styles.tableWrapper}>
-            <table className={styles.table}>
+            <table className={`${styles.table} ${cardStyles.cards}`} role="table">
               <thead>
                 <tr>
                   <th>Customer</th>
@@ -247,17 +248,17 @@ export default function CustomersPage() {
               </thead>
               <tbody>
                 {visibleCustomers.map(customer => (
-                  <tr
+                  <tr role="row"
                     key={customer.id}
                     className={[customer.id === form.id && styles.selectedRow, customer.status === 'Inactive' && styles.inactiveRow].filter(Boolean).join(' ')}
                   >
-                    <td>
+                    <td role="cell" data-label="Customer">
                       <button type="button" className={styles.customerName} onClick={() => selectCustomer(customer)}>
                         {customer.name}
                       </button>
                     </td>
-                    <td>{customer.sector}</td>
-                    <td><span className={statusBadges[customer.status]}>{customer.status}</span></td>
+                    <td role="cell" data-label="Sector">{customer.sector}</td>
+                    <td role="cell" data-label="Status"><span className={statusBadges[customer.status]}>{customer.status}</span></td>
                   </tr>
                 ))}
               </tbody>

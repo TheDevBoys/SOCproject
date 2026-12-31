@@ -2,6 +2,7 @@ import Card from '../../../../src/components/ui/Card'
 import type { SlaStatistics } from '../../../../src/types/reports'
 import { formatMinutes, formatNumber, formatPercentage } from '../format'
 import styles from './ReportTable.module.css'
+import cardStyles from '../../../../src/components/ui/CardTable.module.css'
 
 const complianceWarningThreshold = 95
 
@@ -26,7 +27,7 @@ export default function SLAComplianceTable({ sla }: { sla: SlaStatistics }) {
         <p className={styles.footer}>No cases with SLA targets in this period.</p>
       ) : (
         <div className={styles.tableWrapper}>
-          <table className={styles.table}>
+          <table className={`${styles.table} ${cardStyles.cards}`} role="table">
             <thead>
               <tr>
                 <th>Customer</th>
@@ -41,13 +42,13 @@ export default function SLAComplianceTable({ sla }: { sla: SlaStatistics }) {
 
             <tbody>
               {customers.map(customer => (
-                <tr key={customer.customerId}>
-                  <td className={styles.customerName}>{customer.customerName}</td>
-                  <td>{formatNumber(customer.cases)}</td>
-                  <td>{formatNumber(customer.measured)}</td>
-                  <td>{formatNumber(customer.metWithinTarget)}</td>
-                  <td>{formatNumber(customer.breached)}</td>
-                  <td>
+                <tr role="row" key={customer.customerId}>
+                  <td role="cell" data-label="Customer" className={styles.customerName}>{customer.customerName}</td>
+                  <td role="cell" data-label="Cases">{formatNumber(customer.cases)}</td>
+                  <td role="cell" data-label="Completed">{formatNumber(customer.measured)}</td>
+                  <td role="cell" data-label="Within SLA">{formatNumber(customer.metWithinTarget)}</td>
+                  <td role="cell" data-label="Breached">{formatNumber(customer.breached)}</td>
+                  <td role="cell" data-label="Compliance">
                     <div className={styles.compliance}>
                       <div className={styles.progress}>
                         <div
@@ -61,7 +62,7 @@ export default function SLAComplianceTable({ sla }: { sla: SlaStatistics }) {
                       <strong>{formatPercentage(customer.compliancePercentage)}</strong>
                     </div>
                   </td>
-                  <td>{formatMinutes(customer.averageResolutionMinutes)}</td>
+                  <td role="cell" data-label="Avg. resolution time">{formatMinutes(customer.averageResolutionMinutes)}</td>
                 </tr>
               ))}
             </tbody>

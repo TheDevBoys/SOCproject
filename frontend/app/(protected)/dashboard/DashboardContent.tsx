@@ -236,6 +236,7 @@ export default function DashboardContent() {
               <>
                 <div
                   className={styles.stackedBar}
+                  role="img"
                   aria-label={`Open alerts: ${sources.map(item => `${item.source} ${percent(item.count)} percent`).join(', ') || 'none'}`}
                 >
                   {sources.map(item => (

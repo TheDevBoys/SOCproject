@@ -626,3 +626,44 @@ a.fileName {
     text-decoration: underline;
   }
 }
+
+@media (max-width: 700px) {
+  .uploadForm {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .tabs button {
+    min-height: 44px;
+  }
+
+  .taskList input {
+    width: 24px;
+    height: 24px;
+  }
+
+  a.fileName {
+    display: inline-block;
+  }
+}
+
+@media (max-width: 640px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow-x: visible;
+
+    & button {
+      padding: 8px 4px;
+      white-space: normal;
+    }
+  }
+}
+
+@media (max-width: 360px) {
+  .tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

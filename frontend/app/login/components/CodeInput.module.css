@@ -4,7 +4,7 @@
   gap: 12px;
 }
 
-.digit {
+.digits .digit {
   width: 100%;
   min-width: 0;
   height: 56px;
@@ -27,7 +27,7 @@
     gap: 8px;
   }
 
-  .digit {
+  .digits .digit {
     height: 48px;
   }
 }

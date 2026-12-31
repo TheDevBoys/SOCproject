@@ -12,6 +12,7 @@ import { getCustomerSla, updateCustomerSla } from '../../services/sla'
 import type { CustomerSlaSettings as Settings, DayOfWeek, Priority, SlaClock, SlaTarget } from '../../types/sla'
 import { slaClockLabels } from '../../utils/sla'
 import styles from './CustomerSlaSettings.module.css'
+import cardStyles from '../ui/CardTable.module.css'
 
 const weekDays: { day: DayOfWeek; label: string }[] = [
   { day: 'Monday', label: 'Mon' },
@@ -313,7 +314,7 @@ export default function CustomerSlaSettings({
           <form onSubmit={save} noValidate>
             <fieldset className={styles.fieldset} disabled={!canManage || saving}>
               <div className={styles.tableScroll}>
-                <table className={styles.table}>
+                <table className={`${styles.table} ${cardStyles.cards}`} role="table">
                   <caption className={styles.caption}>Terms per priority</caption>
                   <thead>
                     <tr>
@@ -326,9 +327,9 @@ export default function CustomerSlaSettings({
                   </thead>
                   <tbody>
                     {activeSettings.targets.map(target => (
-                      <tr key={target.priority}>
-                        <th scope="row">{target.priority}</th>
-                        <td>
+                      <tr role="row" key={target.priority}>
+                        <th role="rowheader" data-label="Priority" scope="row">{target.priority}</th>
+                        <td role="cell" data-label="Response time (min)">
                           <input
                             type="number"
                             min={1}
@@ -341,7 +342,7 @@ export default function CustomerSlaSettings({
                           />
                           <span className={styles.hint}>{formatMinutes(target.responseMinutes)}</span>
                         </td>
-                        <td>
+                        <td role="cell" data-label="Resolution time (min)">
                           <input
                             type="number"
                             min={1}
@@ -354,7 +355,7 @@ export default function CustomerSlaSettings({
                           />
                           <span className={styles.hint}>{formatMinutes(target.resolutionMinutes)}</span>
                         </td>
-                        <td>
+                        <td role="cell" data-label="Clock">
                           <DropDown
                             aria-label={`${target.priority} clock`}
                             value={target.clock}
@@ -365,7 +366,7 @@ export default function CustomerSlaSettings({
                             ))}
                           </DropDown>
                         </td>
-                        <td>
+                        <td role="cell" data-label="Target within SLA (%)">
                           <input
                             type="number"
                             min={1}

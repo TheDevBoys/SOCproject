@@ -2,6 +2,7 @@ import Card from '../../../../src/components/ui/Card'
 import type { ReportCustomer, ReportCustomerCount } from '../../../../src/types/reports'
 import { formatNumber } from '../format'
 import styles from './ReportTable.module.css'
+import cardStyles from '../../../../src/components/ui/CardTable.module.css'
 
 type CustomerActivityTableProps = {
   customers: ReportCustomer[]
@@ -23,7 +24,7 @@ export default function CustomerActivityTable({ customers, alertsPerCustomer, ca
   return (
     <Card title="Activity per customer" titleId="customer-activity-table" subtitle="most alerts first" flush>
       <div className={styles.tableWrapper}>
-        <table className={styles.table}>
+        <table className={`${styles.table} ${cardStyles.cards}`} role="table">
           <thead>
             <tr>
               <th>Customer</th>
@@ -33,10 +34,10 @@ export default function CustomerActivityTable({ customers, alertsPerCustomer, ca
           </thead>
           <tbody>
             {rows.map(row => (
-              <tr key={row.id}>
-                <td className={styles.customerName}>{row.name}</td>
-                <td>{formatNumber(row.alerts)}</td>
-                <td>{formatNumber(row.cases)}</td>
+              <tr role="row" key={row.id}>
+                <td role="cell" data-label="Customer" className={styles.customerName}>{row.name}</td>
+                <td role="cell" data-label="Alerts received">{formatNumber(row.alerts)}</td>
+                <td role="cell" data-label="Cases created">{formatNumber(row.cases)}</td>
               </tr>
             ))}
           </tbody>

@@ -132,9 +132,18 @@
   }
 }
 
+.selectedRow .customerName {
+  color: #3353d1;
+}
+
 .inactiveRow td,
 .inactiveRow .customerName {
-  color: #94a3b8;
+  color: #647184;
+}
+
+.selectedRow.inactiveRow td,
+.selectedRow.inactiveRow .customerName {
+  color: #465365;
 }
 
 .activeBadge,
@@ -162,7 +171,7 @@
 
 .inactiveBadge {
   background: #eef2f7;
-  color: #647184;
+  color: #465365;
 }
 
 .empty {
@@ -224,4 +233,10 @@
   border: 1px solid #bfe3cc;
   background: #e3f4ea;
   color: #1d6b3d;
+}
+
+@media (max-width: 700px) {
+  .customerName {
+    min-height: 44px;
+  }
 }

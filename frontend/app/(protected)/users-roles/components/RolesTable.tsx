@@ -2,6 +2,7 @@ import Button from '../../../../src/components/ui/Button'
 import { roleLabel } from '../../../../src/types/roleLabels'
 import type { RoleAccess } from '../../../../src/types/role'
 import styles from '../page.module.css'
+import cardStyles from '../../../../src/components/ui/CardTable.module.css'
 
 type RolesTableProps = {
   roles?: RoleAccess[]
@@ -20,26 +21,26 @@ export default function RolesTable({ roles, onCreate, onViewPermissions, onOpenA
         </Button>
       </div>
       <div className={styles.tableWrapper}>
-        <table className={styles.permissionsTable}>
+        <table className={`${styles.permissionsTable} ${cardStyles.cards}`} role="table">
           <thead>
             <tr><th>Role</th><th>Users</th><th>Permissions</th><th>Actions</th></tr>
           </thead>
           <tbody>
             {roles?.map(role => (
-              <tr key={role.name}>
-                <td>{roleLabel(role.name, role.displayName)}</td>
-                <td>{role.userCount ?? 0}</td>
-                <td>
+              <tr role="row" key={role.name}>
+                <td role="cell" data-label="Role">{roleLabel(role.name, role.displayName)}</td>
+                <td role="cell" data-label="Users">{role.userCount ?? 0}</td>
+                <td role="cell" data-label="Permissions">
                   {role.permissions.length ? (
                     <button type="button" className={styles.permissionCount}
                       aria-haspopup="dialog"
-                      aria-label={`View permissions for ${roleLabel(role.name, role.displayName)}`}
+                      aria-label={`${role.permissions.length} ${role.permissions.length === 1 ? 'permission' : 'permissions'} for ${roleLabel(role.name, role.displayName)}`}
                       onClick={() => onViewPermissions(role)}>
                       {role.permissions.length} {role.permissions.length === 1 ? 'permission' : 'permissions'}
                     </button>
                   ) : '—'}
                 </td>
-                <td>{role.name !== 'Superuser' && (
+                <td role="cell" data-label="Actions">{role.name !== 'Superuser' && (
                   <button type="button" className={styles.userActions}
                     aria-label={`Actions for ${roleLabel(role.name, role.displayName)}`}
                     aria-haspopup="dialog"

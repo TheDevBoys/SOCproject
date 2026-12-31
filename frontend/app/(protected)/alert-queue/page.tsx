@@ -8,9 +8,11 @@ import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import SearchField from '../../../src/components/ui/SearchField'
 import DropDown from '../../../src/components/ui/DropDown'
+import FilterPanel from '../../../src/components/ui/FilterPanel'
 import TextField from '../../../src/components/ui/TextField'
 import SlaBadge from '../../../src/components/sla/SlaBadge'
 import styles from './page.module.css'
+import cardStyles from '../../../src/components/ui/CardTable.module.css'
 import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlertObservables, getAlerts, getAlertSources, linkAlert, promoteAlert } from '../../../src/services/alerts'
 import { useAuth } from '../../../src/hooks/useAuth'
 import { usePermission } from '../../../src/hooks/usePermission'
@@ -260,6 +262,8 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
     setFilters({ ...filters, [key]: value, page: 1 })
   }
 
+  const activeFilterCount = (['customerId', 'severity', 'source', 'status', 'from', 'to'] as const)
+    .filter(key => filters[key] !== defaultFilters[key]).length
   const firstShown = totalCount === 0 || alerts.length === 0 ? 0 : (filters.page - 1) * pageSize + 1
   const lastShown = totalCount === 0 || alerts.length === 0 ? 0 : (filters.page - 1) * pageSize + alerts.length
   const hasNextPage = filters.page * pageSize < totalCount
@@ -314,55 +318,57 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
           onChange={event => changeFilter('search', event.target.value)}
           containerClassName={styles.searchFilter}
         />
-        {canReadCustomers && (
+        <FilterPanel activeCount={activeFilterCount} hasError={Boolean(customersError || sourcesError)}>
+          {canReadCustomers && (
+            <DropDown
+              id="alert-customer"
+              label="Customer"
+              value={filters.customerId}
+              disabled={Boolean(customersError)}
+              error={customersError || undefined}
+              onChange={event => changeFilter('customerId', event.target.value)}
+            >
+              <option value="all">All assigned ({customers.length})</option>
+              {customers.map(customer => (
+                <option key={customer.id} value={customer.id}>{customer.name}</option>
+              ))}
+            </DropDown>
+          )}
+          <DropDown id="alert-severity" label="Severity" value={filters.severity} onChange={event => changeFilter('severity', event.target.value)}>
+            <option value="all">All</option>
+            <option value="Critical">Critical</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </DropDown>
           <DropDown
-            id="alert-customer"
-            label="Customer"
-            value={filters.customerId}
-            disabled={Boolean(customersError)}
-            error={customersError || undefined}
-            onChange={event => changeFilter('customerId', event.target.value)}
+            id="alert-source"
+            label="Source"
+            value={filters.source}
+            disabled={Boolean(sourcesError)}
+            error={sourcesError || undefined}
+            onChange={event => changeFilter('source', event.target.value)}
           >
-            <option value="all">All assigned ({customers.length})</option>
-            {customers.map(customer => (
-              <option key={customer.id} value={customer.id}>{customer.name}</option>
+            <option value="all">All</option>
+            {sources.map(source => (
+              <option key={source} value={source}>{source}</option>
             ))}
           </DropDown>
-        )}
-        <DropDown id="alert-severity" label="Severity" value={filters.severity} onChange={event => changeFilter('severity', event.target.value)}>
-          <option value="all">All</option>
-          <option value="Critical">Critical</option>
-          <option value="High">High</option>
-          <option value="Medium">Medium</option>
-          <option value="Low">Low</option>
-        </DropDown>
-        <DropDown
-          id="alert-source"
-          label="Source"
-          value={filters.source}
-          disabled={Boolean(sourcesError)}
-          error={sourcesError || undefined}
-          onChange={event => changeFilter('source', event.target.value)}
-        >
-          <option value="all">All</option>
-          {sources.map(source => (
-            <option key={source} value={source}>{source}</option>
-          ))}
-        </DropDown>
-        <DropDown id="alert-status" label="Status" value={filters.status} onChange={event => changeFilter('status', event.target.value)}>
-          <option value="open">Open (new + in triage)</option>
-          <option value="New">New</option>
-          <option value="In triage">In triage</option>
-          <option value="Promoted">Promoted to case</option>
-          <option value="Linked">Linked to case</option>
-          <option value="FalsePositive">False positive</option>
-        </DropDown>
-        <TextField id="alert-from" label="Received from" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter('from', event.target.value)} />
-        <TextField id="alert-to" label="Received until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter('to', event.target.value)} />
-        <DropDown id="alert-sort" label="Sort" value={filters.sort} onChange={event => changeFilter('sort', event.target.value)}>
-          <option value="priority">Priority</option>
-          <option value="received">Newest first</option>
-        </DropDown>
+          <DropDown id="alert-status" label="Status" value={filters.status} onChange={event => changeFilter('status', event.target.value)}>
+            <option value="open">Open (new + in triage)</option>
+            <option value="New">New</option>
+            <option value="In triage">In triage</option>
+            <option value="Promoted">Promoted to case</option>
+            <option value="Linked">Linked to case</option>
+            <option value="FalsePositive">False positive</option>
+          </DropDown>
+          <TextField id="alert-from" label="Received from" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter('from', event.target.value)} />
+          <TextField id="alert-to" label="Received until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter('to', event.target.value)} />
+          <DropDown id="alert-sort" label="Sort" value={filters.sort} onChange={event => changeFilter('sort', event.target.value)}>
+            <option value="priority">Priority</option>
+            <option value="received">Newest first</option>
+          </DropDown>
+        </FilterPanel>
       </section>
 
       {!loading && !error && selected.length > 0 && (
@@ -405,7 +411,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
 
       <section className={styles.tableCard} aria-label="Open alerts">
         <div className={styles.tableScroll} role="region" aria-label="Open alerts table" tabIndex={0}>
-          <table className={`${styles.table} ${styles.queueTable}`}>
+          <table className={`${styles.table} ${styles.queueTable} ${cardStyles.cards}`} role="table">
             <thead>
               <tr>
                 <th scope="col"><span className={styles.visuallyHidden}>Select</span></th>
@@ -420,27 +426,27 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan={8} className={styles.emptyRow}>
+                <tr role="row">
+                  <td role="cell" colSpan={8} className={styles.emptyRow}>
                     Loading alerts...
                   </td>
                 </tr>
               ) : error ? (
-                <tr>
+                <tr role="row">
                   <td colSpan={8} className={styles.emptyRow} role="alert">
                     {error}
                   </td>
                 </tr>
               ) : alerts.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className={styles.emptyRow}>
+                <tr role="row">
+                  <td role="cell" colSpan={8} className={styles.emptyRow}>
                     No alerts match these filters.
                   </td>
                 </tr>
               ) : (
                 alerts.map(alert => (
-                  <tr key={alert.id} className={selected.includes(alert.id) ? styles.selectedRow : undefined}>
-                    <td>
+                  <tr role="row" key={alert.id} className={selected.includes(alert.id) ? styles.selectedRow : undefined}>
+                    <td role="cell" data-label="Select">
                       <input
                         type="checkbox"
                         className={styles.checkbox}
@@ -450,26 +456,26 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                         aria-label={`Select ${alert.title}`}
                       />
                     </td>
-                    <td>
+                    <td role="cell" data-label="Severity">
                       <span className={styles.severityCell}>
                         <span className={`${styles.pill} ${severityClass[alert.severity]}`}>{alert.severity}</span>
                         <span className={styles.score}>{alert.score}</span>
                       </span>
                     </td>
-                    <td>
+                    <td role="cell" data-label="Alert">
                       <button type="button" className={styles.alertLink} onClick={() => onOpen(alert)}>
                         {alert.title}
                       </button>
                       <span className={styles.subText}>{alertCode(alert.id)} · {alert.source} · {alert.sourceDetail}</span>
                     </td>
-                    <td>{alert.customerName}</td>
-                    <td>
+                    <td role="cell" data-label="Customer">{alert.customerName}</td>
+                    <td role="cell" data-label="Received">
                       {formatShortDateTime(alert.timestamp, now)}
                       <span className={styles.subText}>{formatAge(alert.timestamp, now)}</span>
                     </td>
-                    <td><SlaBadge sla={alert.sla} now={now} /></td>
-                    <td className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
-                    <td>
+                    <td role="cell" data-label="SLA"><SlaBadge sla={alert.sla} now={now} /></td>
+                    <td role="cell" data-label="Assigned" className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
+                    <td role="cell" data-label="Status">
                       <span className={`${styles.pill} ${statusClass[alert.status]}`}>{statusLabels[alert.status]}</span>
                     </td>
                   </tr>

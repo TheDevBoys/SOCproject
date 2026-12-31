@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import styles from './PageTopbar.module.css'
 import SearchBar from './SearchBar'
 import { useAuth } from '../../hooks/useAuth'
@@ -24,21 +24,39 @@ export function useTopbarTitle(title: string | null) {
 
 export default function PageTopbar({ title }: PageTopbarProps) {
   const { user, logout } = useAuth()
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutFailed, setSignOutFailed] = useState(false)
+
+  async function handleSignOut() {
+    setSigningOut(true)
+    setSignOutFailed(false)
+    try {
+      await logout()
+    } catch {
+      setSignOutFailed(true)
+      setSigningOut(false)
+    }
+  }
 
   return (
-    <header className={styles.topbar}>
-      <p>{title}</p>
-      <SearchBar />
-      <div className={styles.badges}>
-        {user && (
-          <>
-            <span>{user.name} - {roleLabel(user.role, user.roleName)} - {user.mfaEnabled ? ' 2FA on' : ' 2FA off'}</span>
-            <button type="button" className={styles.logout} onClick={logout}>
-              Sign out
-            </button>
-          </>
-        )}
-      </div>
-    </header>
+    <>
+      <header className={styles.topbar}>
+        <p>{title}</p>
+        <SearchBar />
+        <div className={styles.badges}>
+          {user && (
+            <>
+              <span>{user.name} - {roleLabel(user.role, user.roleName)} - {user.mfaEnabled ? ' 2FA on' : ' 2FA off'}</span>
+              <button type="button" className={styles.logout} onClick={handleSignOut} disabled={signingOut}>
+                {signingOut ? 'Signing out…' : 'Sign out'}
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+      {signOutFailed && (
+        <p role="alert" className={styles.signOutError}>Could not sign you out. You may still be signed in. Try again.</p>
+      )}
+    </>
   )
 }

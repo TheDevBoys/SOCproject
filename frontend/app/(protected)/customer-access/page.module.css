@@ -201,9 +201,14 @@
 .selectedUser,
 .selectedUser:hover {
   background: #eef3ff;
+
+  & span {
+    color: #465365;
+  }
 }
 
 .tableWrapper {
+  position: relative;
   width: 100%;
   overflow-x: auto;
 }
@@ -292,7 +297,7 @@
 
 .noAccessBadge {
   background: #eef2f7;
-  color: #647184;
+  color: #465365;
 }
 
 .cardFooter {
@@ -331,6 +336,22 @@
 @media (max-width: 700px) {
   .main {
     padding: 16px;
+  }
+
+  .request .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+
+    & > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .linkButton {
+    min-width: 44px;
+    min-height: 44px;
+    text-align: left;
   }
 
   .cardHeader {

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Button from '../../../src/components/ui/Button'
 import DropDown from '../../../src/components/ui/DropDown'
 import styles from './page.module.css'
+import cardStyles from '../../../src/components/ui/CardTable.module.css'
 import { getUsers } from '../../../src/services/users'
 import { getCustomers } from '../../../src/services/customers'
 import { getCustomerAccess, grantAccess, revokeAccess } from '../../../src/services/customerAccess'
@@ -323,7 +324,7 @@ export default function CustomerAccessPage() {
             <p className={styles.empty}>Select a user to manage customer access.</p>
           ) : (
             <div className={styles.tableWrapper}>
-              <table className={styles.table}>
+              <table className={`${styles.table} ${cardStyles.cards}`} role="table">
                 <thead>
                   <tr>
                     <th>Customer</th>
@@ -335,8 +336,8 @@ export default function CustomerAccessPage() {
                 </thead>
                 <tbody>
                   {customers.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className={styles.muted}>No customers available.</td>
+                    <tr role="row">
+                      <td role="cell" colSpan={5} className={styles.muted}>No customers available.</td>
                     </tr>
                   ) : (
                     customers.map(customer => {
@@ -344,9 +345,9 @@ export default function CustomerAccessPage() {
                       const level: AccessLevel = selectedIsSuperuser ? 'FullAccess' : grant?.accessLevel ?? 'NoAccess'
 
                       return (
-                        <tr key={customer.id}>
-                          <td className={styles.customerName}>{customer.name}</td>
-                          <td>
+                        <tr role="row" key={customer.id}>
+                          <td role="cell" data-label="Customer" className={styles.customerName}>{customer.name}</td>
+                          <td role="cell" data-label="Access">
                             {editingCustomer === customer.id ? (
                               <DropDown
                                 aria-label={`Access to ${customer.name}`}
@@ -363,9 +364,9 @@ export default function CustomerAccessPage() {
                               <span className={accessBadges[level]}>{accessLabels[level]}</span>
                             )}
                           </td>
-                          <td className={styles.muted}>{grant?.expiresAt ? new Date(parseApiDate(grant.expiresAt)).toLocaleString('en-GB') : 'No expiry'}</td>
-                          <td className={styles.muted}>{selectedIsSuperuser ? 'Superuser role' : grant?.grantedByName ?? 'Unknown'}</td>
-                          <td className={styles.editCell}>
+                          <td role="cell" data-label="Expires" className={styles.muted}>{grant?.expiresAt ? new Date(parseApiDate(grant.expiresAt)).toLocaleString('en-GB') : 'No expiry'}</td>
+                          <td role="cell" data-label="Granted by" className={styles.muted}>{selectedIsSuperuser ? 'Superuser role' : grant?.grantedByName ?? 'Unknown'}</td>
+                          <td role="cell" data-label="Actions" className={styles.editCell}>
                             {!selectedUser || selectedIsSuperuser ? null : editingCustomer === customer.id ? (
                               <>
                                 <Button type="button" loading={savingAccess} disabled={busyRequestId !== null} onClick={() => changeAccess(customer.id, editingLevel)}>Save</Button>

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import Card from '../../../../src/components/ui/Card'
 import { activeTimer, formatRemaining, liveTimer } from '../../../../src/utils/sla'
 import styles from './CaseTable.module.css'
+import cardStyles from '../../../../src/components/ui/CardTable.module.css'
 import type { Ticket } from '../../../../src/types/ticket'
 
 type CaseTableProps = {
@@ -38,7 +39,7 @@ export default function CaseTable({ cases, now, loading }: CaseTableProps) {
       flush
     >
       <div className={styles.tableScroll} role="region" aria-label="Cases at SLA risk" tabIndex={0}>
-        <table className={styles.table}>
+        <table className={`${styles.table} ${cardStyles.cards}`} role="table">
           <thead>
             <tr>
               <th scope="col">Case</th>
@@ -50,21 +51,21 @@ export default function CaseTable({ cases, now, loading }: CaseTableProps) {
           </thead>
           <tbody>
             {cases.map(item => (
-              <tr key={item.id}>
-                <td>
+              <tr role="row" key={item.id}>
+                <td role="cell" data-label="Case">
                   <Link href={`/cases/${item.id}`} className={styles.caseLink}>{caseReference(item.id)}</Link>
                   <span className={styles.caseTitle}>{item.title}</span>
                 </td>
-                <td>{item.customerName}</td>
-                <td>
+                <td role="cell" data-label="Customer">{item.customerName}</td>
+                <td role="cell" data-label="Severity">
                   <span className={[styles.pill, item.severity === 'Critical' ? styles.critical : styles.high].join(' ')}>
                     {item.severity}
                   </span>
                 </td>
-                <td>
+                <td role="cell" data-label="Remaining">
                   <span className={styles.remaining}>{remaining(item, now)}</span>
                 </td>
-                <td>{ownerLabel(item)}</td>
+                <td role="cell" data-label="Owner">{ownerLabel(item)}</td>
               </tr>
             ))}
           </tbody>

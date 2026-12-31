@@ -299,7 +299,7 @@
 .low,
 .closed {
   background: #eef2f7;
-  color: #647184;
+  color: #465365;
 }
 
 .new {
@@ -499,6 +499,14 @@
     padding: 16px;
   }
 
+  .caseTitle {
+    min-width: 0;
+  }
+
+  .exportLink {
+    min-height: 44px;
+  }
+
   .filters {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -511,4 +519,17 @@
 /* A case reference that opens the case detail page. */
 .caseRef.caseLink {
   color: #4264e8;
+}
+
+@media (max-width: 700px) {
+  .caseRef.caseLink {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .pickUp {
+    min-width: 44px;
+    min-height: 44px;
+    text-align: left;
+  }
 }

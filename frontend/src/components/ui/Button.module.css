@@ -47,3 +47,9 @@
 .fullWidth {
   width: 100%;
 }
+
+@media screen and (max-width: 700px) {
+  .button.button {
+    min-height: 44px;
+  }
+}

@@ -159,7 +159,14 @@
 
 @media (max-width: 700px) {
   .sidebar {
+    z-index: 40;
+    width: 232px;
     padding: 16px 8px;
+  }
+
+  .collapsed {
+    z-index: auto;
+    width: 64px;
   }
 
   .brand {

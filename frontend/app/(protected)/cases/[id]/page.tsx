@@ -40,6 +40,7 @@ import HandoverCaseDialog from '../components/HandoverCaseDialog'
 import IncidentReportDialog from '../components/IncidentReportDialog'
 import listStyles from '../page.module.css'
 import styles from './detail.module.css'
+import cardStyles from '../../../../src/components/ui/CardTable.module.css'
 import type { AlertPage } from '../../../../src/types/alert'
 import {
   observableTypes,
@@ -792,7 +793,7 @@ function ObservablesCard({ observables, canEdit, busy, onAdd }: ObservablesCardP
         <p className={listStyles.empty}>No observables yet.</p>
       ) : (
         <div className={styles.tableScroll}>
-          <table className={styles.table}>
+          <table className={`${styles.table} ${cardStyles.cards}`} role="table">
             <thead>
               <tr>
                 <th scope="col">Type</th>
@@ -803,11 +804,11 @@ function ObservablesCard({ observables, canEdit, busy, onAdd }: ObservablesCardP
             </thead>
             <tbody>
               {observables.map(item => (
-                <tr key={item.id}>
-                  <td>{item.type}</td>
-                  <td className={listStyles.mono}>{item.value}</td>
-                  <td><span className={[listStyles.pill, verdictBadges[item.verdict]].join(' ')}>{item.verdict}</span></td>
-                  <td>{item.context}</td>
+                <tr role="row" key={item.id}>
+                  <td role="cell" data-label="Type">{item.type}</td>
+                  <td role="cell" data-label="Value" className={listStyles.mono}>{item.value}</td>
+                  <td role="cell" data-label="Verdict"><span className={[listStyles.pill, verdictBadges[item.verdict]].join(' ')}>{item.verdict}</span></td>
+                  <td role="cell" data-label="In this case">{item.context}</td>
                 </tr>
               ))}
             </tbody>

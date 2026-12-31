@@ -68,7 +68,7 @@
   padding: 0 7px;
   border-radius: 20px;
   background: #eef2f7;
-  color: #647184;
+  color: #465365;
   font-size: 11px;
   font-weight: 600;
 }
@@ -215,6 +215,15 @@
     padding: 16px;
   }
 
+  .pageHeaderWrapper {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .searchHeaderRight {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .cardHeader {
     flex-direction: column;
     align-items: flex-start;
@@ -266,4 +275,16 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+@media (max-width: 500px) {
+  .searchHeaderRight {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .exportLink {
+    min-height: 44px;
+  }
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import AuthProvider from '../../src/components/auth/AuthProvider'
@@ -28,13 +28,30 @@ const pageTitles: Record<string, string> = {
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
+  const [narrow, setNarrow] = useState(false)
   const [titleOverride, setTitleOverride] = useState<string | null>(null)
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 700px)')
+    const update = () => {
+      setNarrow(query.matches)
+      setCollapsed(query.matches)
+    }
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
+    if (narrow) setCollapsed(true)
+  }, [narrow, pathname])
 
   return (
     <AuthProvider>
       <TopbarTitleContext.Provider value={setTitleOverride}>
         <div className={[styles.shell, collapsed && styles.collapsedShell].filter(Boolean).join(' ')}>
           <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} />
+          {narrow && !collapsed && <div className={styles.backdrop} onClick={() => setCollapsed(true)} />}
           <Workspace title={titleOverride ?? pageTitles[pathname] ?? ''}>
             {children}
           </Workspace>

@@ -14,6 +14,7 @@ import { formatShortDateTime } from '../../../src/utils/dates'
 import { slaSortKey } from '../../../src/utils/sla'
 import NewCaseDialog from './components/NewCaseDialog'
 import styles from './page.module.css'
+import cardStyles from '../../../src/components/ui/CardTable.module.css'
 import type { CaseTab } from '../../../src/types/case'
 import type { Severity, Ticket, TicketFilters, TicketStatus } from '../../../src/types/ticket'
 
@@ -352,7 +353,7 @@ export default function CasesPage() {
 
       <section className={styles.card} aria-label="Cases">
         <div className={styles.tableScroll} role="region" aria-label="Cases table" tabIndex={0}>
-          <table className={styles.table}>
+          <table className={`${styles.table} ${cardStyles.cards}`} role="table">
             <thead>
               <tr>
                 <th scope="col">Case</th>
@@ -369,24 +370,24 @@ export default function CasesPage() {
             </thead>
             <tbody>
               {visibleCases.map(item => (
-                <tr key={item.id}>
-                  <td>
+                <tr role="row" key={item.id}>
+                  <td role="cell" data-label="Case">
                     <Link href={`/cases/${item.id}`} className={[styles.caseRef, styles.caseLink].join(' ')}>
                       {caseReference(item)}
                     </Link>
                     <span className={styles.caseTitle}>{item.title}</span>
                   </td>
-                  <td>
+                  <td role="cell" data-label="Severity">
                     <span className={[styles.pill, severityBadges[item.severity]].join(' ')}>{item.severity}</span>
                   </td>
-                  <td>
+                  <td role="cell" data-label="Priority">
                     <span className={[styles.pill, severityBadges[item.priority]].join(' ')}>{item.priority}</span>
                   </td>
-                  <td>{item.customerName}</td>
-                  <td>
+                  <td role="cell" data-label="Customer">{item.customerName}</td>
+                  <td role="cell" data-label="Status">
                     <span className={[styles.pill, statusBadges[item.status]].join(' ')}>{item.status}</span>
                   </td>
-                  <td>
+                  <td role="cell" data-label="Owner">
                     {/* No owner yet: you can pick the case up right here. */}
                     <div className={styles.owner}>
                       <span>{ownerLabel(item)}</span>
@@ -402,13 +403,13 @@ export default function CasesPage() {
                       )}
                     </div>
                   </td>
-                  <td>
+                  <td role="cell" data-label="SLA">
                     <SlaBadge sla={item.sla} now={now} />
                   </td>
-                  <td>{item.alertCount}</td>
-                  <td className={[styles.mono, styles.muted].join(' ')}>{formatShortDateTime(item.lastUpdated, now)}</td>
+                  <td role="cell" data-label="Alerts">{item.alertCount}</td>
+                  <td role="cell" data-label="Last update" className={[styles.mono, styles.muted].join(' ')}>{formatShortDateTime(item.lastUpdated, now)}</td>
                   {showActions && (
-                    <td>
+                    <td role="cell" data-label="Actions">
                       <div className={styles.rowActions}>
                         {canUpdate && item.canModify && item.nextStatuses.length > 0 && (
                           <DropDown

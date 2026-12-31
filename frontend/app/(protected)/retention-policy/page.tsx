@@ -16,6 +16,7 @@ import {
 } from '../../../src/services/retention'
 import { parseApiDate } from '../../../src/utils/dates'
 import styles from './page.module.css'
+import cardStyles from '../../../src/components/ui/CardTable.module.css'
 import type { Customer } from '../../../src/types/customer'
 import type { ExpiryAction, LegalHold, RetentionDryRun, RetentionPolicy, RetentionStatus } from '../../../src/types/retention'
 
@@ -188,7 +189,7 @@ export default function RetentionPolicyPage() {
 
       <Card title="Default policy per data type" titleId="default-policy-title" flush>
         <div className={styles.tableScroll} role="region" aria-label="Default policy per data type table" tabIndex={0}>
-          <table className={styles.table}>
+          <table className={`${styles.table} ${cardStyles.cards}`} role="table">
             <thead>
               <tr>
                 <th scope="col">Data type</th>
@@ -200,12 +201,12 @@ export default function RetentionPolicyPage() {
             </thead>
             <tbody>
               {policies.map(policy => (
-                <tr key={policy.id}>
-                  <th scope="row">{policy.dataType}</th>
-                  <td><span className={[styles.pill, styles[retentionTone(policy)]].join(' ')}>{retentionText(policy)}</span></td>
-                  <td>{policy.countedFrom}</td>
-                  <td>{policy.canOverride ? 'Yes' : 'No'}</td>
-                  <td>{expiryLabels[policy.whenExpired]}</td>
+                <tr role="row" key={policy.id}>
+                  <th role="rowheader" data-label="Data type" scope="row">{policy.dataType}</th>
+                  <td role="cell" data-label="Retention"><span className={[styles.pill, styles[retentionTone(policy)]].join(' ')}>{retentionText(policy)}</span></td>
+                  <td role="cell" data-label="Counted from">{policy.countedFrom}</td>
+                  <td role="cell" data-label="Per-customer override">{policy.canOverride ? 'Yes' : 'No'}</td>
+                  <td role="cell" data-label="When expired">{expiryLabels[policy.whenExpired]}</td>
                 </tr>
               ))}
             </tbody>
@@ -230,7 +231,7 @@ export default function RetentionPolicyPage() {
               </dl>
               {dryRun.categories.length > 0 && (
                 <div className={styles.tableScroll} role="region" aria-label="Dry run per data type" tabIndex={0}>
-                  <table className={styles.table}>
+                  <table className={`${styles.table} ${cardStyles.cards}`} role="table">
                     <thead>
                       <tr>
                         <th scope="col">Data type</th>
@@ -242,12 +243,12 @@ export default function RetentionPolicyPage() {
                     </thead>
                     <tbody>
                       {dryRun.categories.map(category => (
-                        <tr key={category.dataType}>
-                          <th scope="row">{category.dataType}</th>
-                          <td className={styles.number}>{formatNumber(category.expiredNow)}</td>
-                          <td className={styles.number}>{formatNumber(category.expiringSoon)}</td>
-                          <td className={styles.number}>{formatNumber(category.unknownClosureDate)}</td>
-                          <td className={styles.number}>{formatNumber(category.skippedLegalHold)}</td>
+                        <tr role="row" key={category.dataType}>
+                          <th role="rowheader" data-label="Data type" scope="row">{category.dataType}</th>
+                          <td role="cell" data-label="Expired" className={styles.number}>{formatNumber(category.expiredNow)}</td>
+                          <td role="cell" data-label={`Within ${dryRun.lookAheadDays} days`} className={styles.number}>{formatNumber(category.expiringSoon)}</td>
+                          <td role="cell" data-label="Unknown date" className={styles.number}>{formatNumber(category.unknownClosureDate)}</td>
+                          <td role="cell" data-label="Legal hold" className={styles.number}>{formatNumber(category.skippedLegalHold)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -369,7 +370,7 @@ export default function RetentionPolicyPage() {
           <p className={styles.cardNote}>{loading ? 'Loading…' : 'Every customer uses the default retention period.'}</p>
         ) : (
           <div className={styles.tableScroll} role="region" aria-label="Customer overrides table" tabIndex={0}>
-            <table className={styles.table}>
+            <table className={`${styles.table} ${cardStyles.cards}`} role="table">
               <thead>
                 <tr>
                   <th scope="col">Customer</th>
@@ -380,11 +381,11 @@ export default function RetentionPolicyPage() {
               </thead>
               <tbody>
                 {overrides.map(customer => (
-                  <tr key={customer.id}>
-                    <th scope="row">{customer.name}</th>
-                    <td className={styles.number}>{customer.retentionDays} days</td>
-                    <td className={styles.number}>{customer.retentionDays <= 30 ? 30 : 90} days</td>
-                    <td>{customer.status}</td>
+                  <tr role="row" key={customer.id}>
+                    <th role="rowheader" data-label="Customer" scope="row">{customer.name}</th>
+                    <td role="cell" data-label="Cases" className={styles.number}>{customer.retentionDays} days</td>
+                    <td role="cell" data-label="Evidence (default label)" className={styles.number}>{customer.retentionDays <= 30 ? 30 : 90} days</td>
+                    <td role="cell" data-label="Status">{customer.status}</td>
                   </tr>
                 ))}
               </tbody>
