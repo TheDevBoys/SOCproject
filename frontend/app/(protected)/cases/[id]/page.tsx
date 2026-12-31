@@ -728,13 +728,15 @@ function TasksCard({ tasks, canEdit, busy, now, onToggle, onAdd }: TasksCardProp
         <ul className={styles.taskList}>
           {tasks.map(task => (
             <li key={task.id} className={task.isDone ? styles.taskDone : undefined}>
-              <input
-                type="checkbox"
-                checked={task.isDone}
-                disabled={!canEdit || busy}
-                onChange={() => void onToggle(task)}
-                aria-label={task.isDone ? `Reopen task: ${task.title}` : `Complete task: ${task.title}`}
-              />
+              <label className={styles.taskCheck}>
+                <input
+                  type="checkbox"
+                  checked={task.isDone}
+                  disabled={!canEdit || busy}
+                  onChange={() => void onToggle(task)}
+                  aria-label={task.isDone ? `Reopen task: ${task.title}` : `Complete task: ${task.title}`}
+                />
+              </label>
               <span>{task.title}</span>
               <span>
                 {task.assignedUserName

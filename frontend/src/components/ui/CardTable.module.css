@@ -54,7 +54,7 @@
       max-width: 100%;
     }
 
-    & :is(td, tbody th):has(> :is(a, button):first-child)::before {
+    & :is(td, tbody th):has(> :is(a, button, label):first-child)::before {
       min-height: 44px;
       align-content: center;
     }
@@ -91,7 +91,7 @@
       grid-column: 1;
     }
 
-    & :is(td, tbody th):has(> :is(a, button):first-child)::before {
+    & :is(td, tbody th):has(> :is(a, button, label):first-child)::before {
       min-height: 0;
     }
   }

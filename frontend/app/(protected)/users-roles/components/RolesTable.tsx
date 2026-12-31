@@ -15,7 +15,9 @@ export default function RolesTable({ roles, onCreate, onViewPermissions, onOpenA
   return (
     <section className={styles.card} aria-labelledby="roles-heading">
       <div className={styles.cardHeader}>
-        <h2 id="roles-heading">Roles and permissions</h2>
+        <div className={styles.cardTitle}>
+          <h2 id="roles-heading">Roles and permissions</h2>
+        </div>
         <Button type="button" disabled={!roles} onClick={onCreate}>
           New role
         </Button>

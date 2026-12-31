@@ -8,32 +8,10 @@
   gap: 12px;
 }
 
-.yAxis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  color: #64748b;
-  font-size: 12px;
-  min-width: 28px;
-}
-
 .plot {
   position: relative;
   flex: 1;
   min-width: 0;
-}
-
-.gridLines {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.gridLines span {
-  border-top: 1px dashed #e2e8f0;
-  width: 100%;
 }
 
 .bars {

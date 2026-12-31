@@ -81,32 +81,12 @@
   font-weight: 600;
 }
 
-.addPhoto {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 3px solid white;
-  border-radius: 50%;
-  background: #4264e8;
-  color: #fff;
-
-  &:focus-visible {
-    outline: 2px solid #4264e8;
-    outline-offset: 3px;
-  }
-}
-
 .role {
   padding: 4px 9px;
   border-radius: 16px;
   background: #e8e2fa;
   color: #473580;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -135,7 +115,7 @@
   gap: 18px 16px;
 }
 
-.readOnly {
+input.readOnly {
   background: #f4f6fa;
   color: #536071;
 }
@@ -145,11 +125,6 @@
   color: #647184;
   font-size: 12px;
   line-height: 1.6;
-}
-
-.actions {
-  display: flex;
-  gap: 10px;
 }
 
 @media (max-width: 900px) {

@@ -38,7 +38,7 @@ export default function CaseTable({ cases, now, loading }: CaseTableProps) {
       subtitle="by remaining time"
       flush
     >
-      <div className={styles.tableScroll} role="region" aria-label="Cases at SLA risk" tabIndex={0}>
+      <div className={styles.tableScroll} role="region" aria-label="Cases at SLA risk table" tabIndex={0}>
         <table className={`${styles.table} ${cardStyles.cards}`} role="table">
           <thead>
             <tr>

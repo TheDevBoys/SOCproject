@@ -6,7 +6,6 @@ type DropDownProps = SelectHTMLAttributes<HTMLSelectElement> & {
   label?: string
   error?: string
   containerClassName?: string
-  fullWidth?: boolean
   loading?: boolean
 }
 
@@ -16,7 +15,6 @@ export default function DropDown({
   className,
   containerClassName,
   error,
-  fullWidth = false,
   loading = false,
   disabled,
   children,
@@ -31,7 +29,7 @@ export default function DropDown({
         {...props}
         id={id}
         disabled={disabled || loading}
-        className={[styles.dropDown, fullWidth && styles.fullWidth, className].filter(Boolean).join(' ')}
+        className={[styles.dropDown, className].filter(Boolean).join(' ')}
         aria-invalid={error ? true : props['aria-invalid']}
         aria-describedby={
           [props['aria-describedby'], errorId]

@@ -16,7 +16,7 @@
   border-radius: 16px;
   background: #e2f5e8;
   color: #286940;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -39,12 +39,6 @@
   & dd {
     margin: 0;
   }
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
 }
 
 .note {
@@ -74,6 +68,6 @@
   border-radius: 20px;
   background: #eef2f7;
   color: #465365;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }

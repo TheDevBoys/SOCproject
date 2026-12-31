@@ -20,7 +20,7 @@
   display: inline-flex;
   padding: 3px 9px;
   border-radius: 20px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -78,7 +78,7 @@
     padding: 10px 8px;
     background: #f7f9fb;
     color: #647184;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -99,6 +99,10 @@
 
   & tbody th {
     border-top: 1px solid #e4e9f0;
+  }
+
+  & select {
+    min-width: 140px;
   }
 }
 

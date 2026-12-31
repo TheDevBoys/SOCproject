@@ -43,7 +43,7 @@
 }
 
 /* Same height as the buttons next to it. */
-.statusSelect {
+select.statusSelect {
   min-height: 40px;
 }
 
@@ -63,7 +63,7 @@
 .slaLabel {
   margin: 0;
   color: #647184;
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -152,14 +152,6 @@
 
 /* ===== Shared card parts ===== */
 
-.sampleBadge {
-  padding: 2px 8px;
-  border-radius: 20px;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 11px;
-}
-
 .count {
   margin-left: auto;
   white-space: nowrap;
@@ -230,6 +222,14 @@
   container-type: inline-size;
 }
 
+.taskCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  margin: 0 -2px;
+}
+
 .taskList {
   margin: 0;
   padding: 0;
@@ -265,7 +265,7 @@
     padding: 10px 16px;
     border-bottom: 1px solid #dce2eb;
     color: #647184;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     text-align: left;
     text-transform: uppercase;
@@ -341,7 +341,7 @@
 .external {
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .internal {
@@ -410,7 +410,7 @@
   border-radius: 20px;
   background: #e0e9ff;
   color: #3353d1;
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -425,7 +425,7 @@
   border-radius: 20px;
   background: #fde8e8;
   color: #b42318;
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -665,5 +665,11 @@ a.fileName {
 @media (max-width: 360px) {
   .tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .tabs {
+    flex-wrap: wrap;
   }
 }

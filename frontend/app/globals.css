@@ -13,6 +13,21 @@ button, input {
   font-family: inherit;
 }
 
+main {
+  overflow-wrap: break-word;
+}
+
+main :is(h1, h2) {
+  overflow-wrap: anywhere;
+}
+
+main :is(a, summary),
+label:has(> input:is([type='checkbox'], [type='radio'])),
+input[type='file'] {
+  min-height: 24px;
+  align-content: center;
+}
+
 @media screen and (max-width: 700px) {
   body :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
     min-height: 44px;

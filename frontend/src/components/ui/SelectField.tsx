@@ -11,7 +11,7 @@ export default function SelectField({ id, label, children, ...props }: SelectFie
   return (
     <div className={styles.field}>
       <label className={styles.label} htmlFor={id}>{label}</label>
-      <DropDown {...props} id={id} fullWidth>
+      <DropDown {...props} id={id}>
         {children}
       </DropDown>
     </div>

@@ -158,3 +158,40 @@ test('The alert filters open on a phone when their options cannot be loaded', as
   await expect(admin.getByRole('button', { name: /^Filters/ })).toHaveAttribute('aria-expanded', 'true')
   await expect(admin.getByRole('main').getByRole('alert').first()).toBeVisible()
 })
+
+test.describe('Small desktop and tablet', () => {
+  test.use({ scenario: 'pending' })
+
+  for (const [path, title] of pages) {
+    test(title + ' has no overlapping or clipped content between 701 and 1440 pixels', async ({ admin, data }) => {
+      for (const width of [701, 768, 1024, 1280, 1440]) {
+        await admin.setViewportSize({ width, height: 900 })
+        await admin.goto(path === 'CASE' ? '/cases/' + data.active : path)
+        await expect(admin.getByRole('heading', { level: 1 })).toBeVisible()
+        await admin.waitForLoadState('networkidle')
+        expect((await field(admin, 'Search alerts, cases and observables').boundingBox())!.width).toBeGreaterThan(230)
+        const problems = await admin.getByRole('main').evaluate(main => {
+          const seen = [...main.querySelectorAll('*')].filter(element => element.checkVisibility() && element.getBoundingClientRect().width > 1)
+          const texts = seen.filter(element => element.matches('input, select, textarea, button') ||
+            (element.closest('table') && [...element.childNodes].some(node => node.nodeType === 3 && node.textContent!.trim())))
+          const boxes = texts.filter(element => !texts.some(other => other !== element && other.contains(element))).map(element => {
+            if (element.matches('input, select, textarea, button')) return element.getBoundingClientRect()
+            const range = document.createRange()
+            range.selectNodeContents(element)
+            return range.getBoundingClientRect()
+          })
+          return {
+            overlapping: boxes.filter((a, index) => boxes.slice(index + 1).some(b =>
+              Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2)).length,
+            clipped: seen.filter(element => element.matches('section') && element.scrollWidth > element.clientWidth + 1).length,
+            smallText: seen.filter(element => element.textContent && parseFloat(getComputedStyle(element).fontSize) < 12).length,
+            lowTargets: seen.filter(element => element.matches('a, button, input, select, summary') && !element.closest('p'))
+              .map(element => element.closest('label') ?? element)
+              .filter(element => element.getBoundingClientRect().height < 24).map(element => element.textContent),
+          }
+        })
+        expect(problems, width + ' pixels').toEqual({ overlapping: 0, clipped: 0, smallText: 0, lowTargets: [] })
+      }
+    })
+  }
+})

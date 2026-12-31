@@ -447,14 +447,16 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                 alerts.map(alert => (
                   <tr role="row" key={alert.id} className={selected.includes(alert.id) ? styles.selectedRow : undefined}>
                     <td role="cell" data-label="Select">
-                      <input
-                        type="checkbox"
-                        className={styles.checkbox}
-                        checked={selected.includes(alert.id)}
-                        disabled={!canTriage || !alert.canModify || bulkBusy}
-                        onChange={() => toggleSelected(alert.id)}
-                        aria-label={`Select ${alert.title}`}
-                      />
+                      <label className={styles.checkboxTarget}>
+                        <input
+                          type="checkbox"
+                          className={styles.checkbox}
+                          checked={selected.includes(alert.id)}
+                          disabled={!canTriage || !alert.canModify || bulkBusy}
+                          onChange={() => toggleSelected(alert.id)}
+                          aria-label={`Select ${alert.title}`}
+                        />
+                      </label>
                     </td>
                     <td role="cell" data-label="Severity">
                       <span className={styles.severityCell}>
