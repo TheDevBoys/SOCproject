@@ -7,7 +7,8 @@ import TextField from '../../../../src/components/ui/TextField'
 import { createTicket, getCustomersForNewTicket } from '../../../../src/services/tickets'
 import type { CustomerSummary } from '../../../../src/types/customer'
 import type { NewTicket, Severity, Ticket } from '../../../../src/types/ticket'
-import UserDialog from '../../users-roles/components/UserDialog'
+import Dialog, { DialogActions, DialogForm } from '../../../../src/components/ui/Dialog'
+import TextArea from '../../../../src/components/ui/TextArea'
 import styles from '../page.module.css'
 
 const levels: Severity[] = ['Critical', 'High', 'Medium', 'Low']
@@ -73,13 +74,13 @@ export default function NewCaseDialog({ onClose, onCreated }: NewCaseDialogProps
   }
 
   return (
-    <UserDialog
+    <Dialog
       title="New case"
       description="Register a report that did not come in as an alert. Both SLA timers start when you create the case."
       busy={saving}
       onClose={onClose}
     >
-      <form className={styles.form} onSubmit={save}>
+      <DialogForm onSubmit={save}>
         <DropDown
           id="new-case-customer"
           label="Customer"
@@ -94,10 +95,7 @@ export default function NewCaseDialog({ onClose, onCreated }: NewCaseDialogProps
           {customers?.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
         </DropDown>
         <TextField id="new-case-title" label="Title" value={title} onChange={event => setTitle(event.target.value)} maxLength={200} disabled={saving} required />
-        <label className={styles.textAreaLabel}>
-          Description
-          <textarea className={styles.textArea} value={description} onChange={event => setDescription(event.target.value)} maxLength={4000} disabled={saving} />
-        </label>
+        <TextArea label="Description" value={description} onChange={event => setDescription(event.target.value)} maxLength={4000} disabled={saving} />
         <div className={styles.formRow}>
           <DropDown id="new-case-severity" label="Severity" value={severity} onChange={event => setSeverity(event.target.value as Severity)} disabled={saving}>
             {levels.map(level => <option key={level} value={level}>{level}</option>)}
@@ -107,12 +105,11 @@ export default function NewCaseDialog({ onClose, onCreated }: NewCaseDialogProps
             {levels.map(level => <option key={level} value={level}>{level}</option>)}
           </DropDown>
         </div>
-        {error && <p role="alert" className={styles.error}>{error}</p>}
-        <div className={styles.formActions}>
+        <DialogActions error={error}>
           <Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button>
           <Button type="submit" loading={saving} disabled={!customers?.length}>Create case</Button>
-        </div>
-      </form>
-    </UserDialog>
+        </DialogActions>
+      </DialogForm>
+    </Dialog>
   )
 }

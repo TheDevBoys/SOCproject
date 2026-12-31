@@ -11,45 +11,12 @@
   gap: 20px;
 }
 
-.details {
-  display: grid;
-  gap: 12px;
-  margin: 0 0 18px;
-  font-size: 13px;
-
-  & div {
-    display: grid;
-    grid-template-columns: minmax(110px, 0.4fr) 1fr;
-    gap: 12px;
-  }
-
-  & dt {
-    color: #647184;
-  }
-
-  & dd {
-    margin: 0;
-  }
-}
-
-.note {
-  margin: 16px 0 0;
-  color: #647184;
-  font-size: 12px;
-  line-height: 1.6;
+p.note {
+  margin-top: 16px;
 }
 
 @media (max-width: 1100px) {
   .grid {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 500px) {
-  .details {
-    & div {
-      grid-template-columns: 1fr;
-      gap: 4px;
-    }
   }
 }

@@ -4,8 +4,8 @@ import { useState, type FormEvent } from 'react'
 import Button from '../../../../src/components/ui/Button'
 import { createIncidentReport, maxReportTextLength } from '../../../../src/services/tickets'
 import type { Ticket } from '../../../../src/types/ticket'
-import UserDialog from '../../users-roles/components/UserDialog'
-import styles from '../page.module.css'
+import Dialog, { DialogActions, DialogForm } from '../../../../src/components/ui/Dialog'
+import TextArea from '../../../../src/components/ui/TextArea'
 
 type IncidentReportDialogProps = {
   ticket: Ticket
@@ -45,51 +45,42 @@ export default function IncidentReportDialog({ ticket, caseReference, onClose, o
   }
 
   return (
-    <UserDialog
+    <Dialog
       title={`Create report for ${caseReference}`}
       description="Write the report in English. The customer can download it. The case details, SLA times and timeline are added automatically. A case gets only one report, so check the text before you save."
       busy={saving}
       onClose={onClose}
     >
-      <form className={styles.form} onSubmit={save} noValidate>
-        <label className={styles.textAreaLabel}>
-          Summary
-          <textarea
-            className={styles.textArea}
-            value={summary}
-            onChange={event => {
-              setSummary(event.target.value)
-              setSummaryError(null)
-            }}
-            maxLength={maxReportTextLength}
-            placeholder="What happened, what the impact was and how it was solved"
-            disabled={saving}
-            required
-            data-autofocus
-            aria-invalid={summaryError ? true : undefined}
-            aria-describedby={summaryError ? 'report-summary-error' : undefined}
-          />
-        </label>
-        {summaryError && <p id="report-summary-error" role="alert" className={styles.fieldError}>{summaryError}</p>}
+      <DialogForm onSubmit={save} noValidate>
+        <TextArea
+          label="Summary"
+          value={summary}
+          onChange={event => {
+            setSummary(event.target.value)
+            setSummaryError(null)
+          }}
+          error={summaryError ?? undefined}
+          maxLength={maxReportTextLength}
+          placeholder="What happened, what the impact was and how it was solved"
+          disabled={saving}
+          required
+          data-autofocus
+        />
 
-        <label className={styles.textAreaLabel}>
-          Recommendations (optional)
-          <textarea
-            className={styles.textArea}
-            value={recommendations}
-            onChange={event => setRecommendations(event.target.value)}
-            maxLength={maxReportTextLength}
-            placeholder="For example: enable MFA for all mailboxes, train the finance team"
-            disabled={saving}
-          />
-        </label>
+        <TextArea
+          label="Recommendations (optional)"
+          value={recommendations}
+          onChange={event => setRecommendations(event.target.value)}
+          maxLength={maxReportTextLength}
+          placeholder="For example: enable MFA for all mailboxes, train the finance team"
+          disabled={saving}
+        />
 
-        {error && <p role="alert" className={styles.error}>{error}</p>}
-        <div className={styles.formActions}>
+        <DialogActions error={error}>
           <Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button>
           <Button type="submit" loading={saving}>Create report</Button>
-        </div>
-      </form>
-    </UserDialog>
+        </DialogActions>
+      </DialogForm>
+    </Dialog>
   )
 }

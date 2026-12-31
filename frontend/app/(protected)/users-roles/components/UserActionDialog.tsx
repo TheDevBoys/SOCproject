@@ -5,8 +5,8 @@ import Button from '../../../../src/components/ui/Button'
 import { deleteUser, setUserStatus, updateUser } from '../../../../src/services/users'
 import type { User } from '../../../../src/types/user'
 
-import UserDialog from './UserDialog'
-import styles from '../page.module.css'
+import Dialog, { DialogActions, DialogForm } from '../../../../src/components/ui/Dialog'
+import TextField from '../../../../src/components/ui/TextField'
 
 export default function UserActionDialog({ user, action, onCancel, onSaved }: {
   user: User
@@ -46,10 +46,10 @@ export default function UserActionDialog({ user, action, onCancel, onSaved }: {
   }
 
   return (
-    <UserDialog title={removing ? `Delete ${user.name}?`
+    <Dialog title={removing ? `Delete ${user.name}?`
       : changingStatus ? `${deactivating ? 'Deactivate' : 'Reactivate'} ${user.name}?`
       : `Edit ${user.name}`} busy={busy} onClose={onCancel}>
-      <form className={styles.inviteForm} onSubmit={submit}>
+      <DialogForm onSubmit={submit}>
         {removing ? (
           <p>This will remove <strong>{user.email}</strong> and end their access to the SOC.</p>
         ) : changingStatus ? (
@@ -60,26 +60,19 @@ export default function UserActionDialog({ user, action, onCancel, onSaved }: {
           </p>
         ) : (
           <>
-            <label className={styles.inviteField}>
-              Name
-              <input className={styles.inviteInput} disabled={busy} required maxLength={100} value={name} onChange={event => setName(event.target.value)} />
-            </label>
-            <label className={styles.inviteField}>
-              Email
-              <input className={styles.inviteInput} disabled={busy} required type="email" value={email} onChange={event => setEmail(event.target.value)} />
-            </label>
+            <TextField label="Name" disabled={busy} required maxLength={100} value={name} onChange={event => setName(event.target.value)} data-autofocus />
+            <TextField label="Email" disabled={busy} required type="email" value={email} onChange={event => setEmail(event.target.value)} />
           </>
         )}
-        <div className={styles.inviteActions}>
-          {error && <p role="alert" className={styles.inviteError}>{error}</p>}
-          <Button variant="secondary" autoFocus={removing || changingStatus} disabled={busy} onClick={onCancel}>Cancel</Button>
-          <Button type="submit" loading={busy} className={removing ? styles.dangerButton : changingStatus && deactivating ? styles.warningButton : undefined}>
+        <DialogActions error={error}>
+          <Button variant="secondary" data-autofocus={removing || changingStatus || undefined} disabled={busy} onClick={onCancel}>Cancel</Button>
+          <Button type="submit" loading={busy} variant={removing ? 'danger' : changingStatus && deactivating ? 'warning' : 'primary'}>
             {removing ? 'Delete user'
               : changingStatus ? (deactivating ? 'Deactivate user' : 'Reactivate user')
               : 'Save changes'}
           </Button>
-        </div>
-      </form>
-    </UserDialog>
+        </DialogActions>
+      </DialogForm>
+    </Dialog>
   )
 }

@@ -1,20 +1,27 @@
 'use client'
 
 import { Suspense, useState, useEffect } from 'react'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTopbarTitle } from '../../../src/components/layout/PageTopbar'
 import Badge, { type BadgeTone } from '../../../src/components/ui/Badge'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
+import CaseLink from '../../../src/components/ui/CaseLink'
+import DetailList from '../../../src/components/ui/DetailList'
+import EmptyText from '../../../src/components/ui/EmptyText'
+import Message from '../../../src/components/ui/Message'
+import Page, { PageHeader } from '../../../src/components/ui/Page'
+import Pagination from '../../../src/components/ui/Pagination'
 import SearchField from '../../../src/components/ui/SearchField'
 import SeverityBadge from '../../../src/components/ui/SeverityBadge'
 import DropDown from '../../../src/components/ui/DropDown'
 import FilterPanel from '../../../src/components/ui/FilterPanel'
+import Table from '../../../src/components/ui/Table'
+import textStyles from '../../../src/components/ui/Text.module.css'
 import TextField from '../../../src/components/ui/TextField'
+import { LinkButton } from '../../../src/components/ui/TextLink'
 import SlaBadge from '../../../src/components/sla/SlaBadge'
 import styles from './page.module.css'
-import cardStyles from '../../../src/components/ui/CardTable.module.css'
 import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlertObservables, getAlerts, getAlertSources, linkAlert, promoteAlert } from '../../../src/services/alerts'
 import { useAuth } from '../../../src/hooks/useAuth'
 import { usePermission } from '../../../src/hooks/usePermission'
@@ -22,7 +29,8 @@ import { getCustomers } from '../../../src/services/customers'
 import type { Alert, AlertFilters, AlertStatus } from '../../../src/types/alert'
 import type { Observable } from '../../../src/types/caseWork'
 import type { CustomerSummary } from '../../../src/types/customer'
-import { formatAge, formatShortDateTime, parseApiDate } from '../../../src/utils/dates'
+import { formatAge, formatShortDateTime, parseApiDate, refreshMs } from '../../../src/utils/dates'
+import { formatNumber } from '../../../src/utils/numbers'
 
 /* =========================
    Types
@@ -56,7 +64,6 @@ const defaultFilters: AlertFilters = {
   page: 1,
 }
 
-const refreshMs = 60_000
 
 const alertCode = (id: number) => `ALR-${id}`
 
@@ -113,13 +120,13 @@ function AlertQueue() {
   }
 
   return (
-    <main className={styles.main}>
+    <Page>
       {openAlert ? (
         <AlertDetailView alert={openAlert} now={now} onBack={closeAlert} onChanged={setOpenAlert} />
       ) : (
         <AlertListView filters={filters} setFilters={setFilters} now={now} onOpen={setOpenAlert} />
       )}
-    </main>
+    </Page>
   )
 }
 
@@ -290,81 +297,79 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
 
   return (
     <>
-      <div className={styles.pageHeader}>
-        <div>
-          <h1>Alert queue</h1>
-          <p>
-            {totalCount.toLocaleString('en-US')} {filters.status === 'open' ? 'open alerts' : 'alerts'}. Sorted by
-            severity, score and arrival time.
-          </p>
-        </div>
+      <PageHeader
+        title="Alert queue"
+        description={`${formatNumber(totalCount)} ${filters.status === 'open' ? 'open alerts' : 'alerts'}. Sorted by severity, score and arrival time.`}
+      >
         <span className={styles.live}>
           <span className={styles.liveDot} aria-hidden="true" />
           {error ? 'Update failed' : loading || !lastUpdate ? 'Loading' : `Live, last update ${lastUpdate}`}
         </span>
-      </div>
+      </PageHeader>
 
-      <section className={styles.filters} aria-label="Filter alerts">
-        <SearchField
-          id="alert-search"
-          label="Search"
-          placeholder="Title, host or alert number"
-          value={filters.search}
-          onChange={event => changeFilter('search', event.target.value)}
-          containerClassName={styles.searchFilter}
-        />
-        <FilterPanel activeCount={activeFilterCount} hasError={Boolean(customersError || sourcesError)}>
-          {canReadCustomers && (
+      <Card label="Filter alerts">
+        <div className={styles.filters}>
+          <SearchField
+            id="alert-search"
+            label="Search"
+            placeholder="Title, host or alert number"
+            value={filters.search}
+            onChange={event => changeFilter('search', event.target.value)}
+            containerClassName={styles.searchFilter}
+          />
+          <FilterPanel activeCount={activeFilterCount} hasError={Boolean(customersError || sourcesError)}>
+            {canReadCustomers && (
+              <DropDown
+                id="alert-customer"
+                label="Customer"
+                value={filters.customerId}
+                disabled={Boolean(customersError)}
+                error={customersError || undefined}
+                onChange={event => changeFilter('customerId', event.target.value)}
+              >
+                <option value="all">All assigned ({customers.length})</option>
+                {customers.map(customer => (
+                  <option key={customer.id} value={customer.id}>{customer.name}</option>
+                ))}
+              </DropDown>
+            )}
+            <DropDown id="alert-severity" label="Severity" value={filters.severity} onChange={event => changeFilter('severity', event.target.value)}>
+              <option value="all">All</option>
+              <option value="Critical">Critical</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </DropDown>
             <DropDown
-              id="alert-customer"
-              label="Customer"
-              value={filters.customerId}
-              disabled={Boolean(customersError)}
-              error={customersError || undefined}
-              onChange={event => changeFilter('customerId', event.target.value)}
+              id="alert-source"
+              label="Source"
+              value={filters.source}
+              disabled={Boolean(sourcesError)}
+              error={sourcesError || undefined}
+              onChange={event => changeFilter('source', event.target.value)}
             >
-              <option value="all">All assigned ({customers.length})</option>
-              {customers.map(customer => (
-                <option key={customer.id} value={customer.id}>{customer.name}</option>
+              <option value="all">All</option>
+              {sources.map(source => (
+                <option key={source} value={source}>{source}</option>
               ))}
             </DropDown>
-          )}
-          <DropDown id="alert-severity" label="Severity" value={filters.severity} onChange={event => changeFilter('severity', event.target.value)}>
-            <option value="all">All</option>
-            <option value="Critical">Critical</option>
-            <option value="High">High</option>
-            <option value="Medium">Medium</option>
-            <option value="Low">Low</option>
-          </DropDown>
-          <DropDown
-            id="alert-source"
-            label="Source"
-            value={filters.source}
-            disabled={Boolean(sourcesError)}
-            error={sourcesError || undefined}
-            onChange={event => changeFilter('source', event.target.value)}
-          >
-            <option value="all">All</option>
-            {sources.map(source => (
-              <option key={source} value={source}>{source}</option>
-            ))}
-          </DropDown>
-          <DropDown id="alert-status" label="Status" value={filters.status} onChange={event => changeFilter('status', event.target.value)}>
-            <option value="open">Open (new + in triage)</option>
-            <option value="New">New</option>
-            <option value="In triage">In triage</option>
-            <option value="Promoted">Promoted to case</option>
-            <option value="Linked">Linked to case</option>
-            <option value="FalsePositive">False positive</option>
-          </DropDown>
-          <TextField id="alert-from" label="Received from" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter('from', event.target.value)} />
-          <TextField id="alert-to" label="Received until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter('to', event.target.value)} />
-          <DropDown id="alert-sort" label="Sort" value={filters.sort} onChange={event => changeFilter('sort', event.target.value)}>
-            <option value="priority">Priority</option>
-            <option value="received">Newest first</option>
-          </DropDown>
-        </FilterPanel>
-      </section>
+            <DropDown id="alert-status" label="Status" value={filters.status} onChange={event => changeFilter('status', event.target.value)}>
+              <option value="open">Open (new + in triage)</option>
+              <option value="New">New</option>
+              <option value="In triage">In triage</option>
+              <option value="Promoted">Promoted to case</option>
+              <option value="Linked">Linked to case</option>
+              <option value="FalsePositive">False positive</option>
+            </DropDown>
+            <TextField id="alert-from" label="Received from" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter('from', event.target.value)} />
+            <TextField id="alert-to" label="Received until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter('to', event.target.value)} />
+            <DropDown id="alert-sort" label="Sort" value={filters.sort} onChange={event => changeFilter('sort', event.target.value)}>
+              <option value="priority">Priority</option>
+              <option value="received">Newest first</option>
+            </DropDown>
+          </FilterPanel>
+        </div>
+      </Card>
 
       {!loading && !error && selected.length > 0 && (
         <section className={styles.bulkBar} aria-label="Bulk actions">
@@ -372,7 +377,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
           {canTriage ? (
             <>
               <Button
-                className={styles.smallButton}
+                size="small"
                 loading={bulkBusy}
                 onClick={() => runBulk(id => promoteAlert(id), `Promote ${selected.length} alerts? Each alert becomes its own case.`)}
               >
@@ -380,7 +385,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
               </Button>
               <Button
                 variant="secondary"
-                className={styles.smallButton}
+                size="small"
                 disabled={bulkBusy || !user}
                 onClick={() => user && runBulk(id => assignAlert(id, user.id))}
               >
@@ -388,7 +393,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
               </Button>
               <Button
                 variant="secondary"
-                className={styles.smallButton}
+                size="small"
                 disabled={bulkBusy}
                 onClick={() => runBulk(id => closeAlertAsFalsePositive(id), `Close ${selected.length} alerts as false positive?`)}
               >
@@ -402,109 +407,92 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
         </section>
       )}
 
-      {bulkError && <p role="alert" className={styles.footnote}>{bulkError}</p>}
+      <Message>{bulkError}</Message>
 
-      <section className={styles.tableCard} aria-label="Open alerts">
-        <div className={styles.tableScroll} role="region" aria-label="Open alerts table" tabIndex={0}>
-          <table className={`${styles.table} ${styles.queueTable} ${cardStyles.cards}`} role="table">
-            <thead>
-              <tr>
-                <th scope="col"><span className={styles.visuallyHidden}>Select</span></th>
-                <th scope="col">Severity · score</th>
-                <th scope="col">Alert</th>
-                <th scope="col">Customer</th>
-                <th scope="col">Received</th>
-                <th scope="col">SLA</th>
-                <th scope="col">Assigned</th>
-                <th scope="col">Status</th>
+      <Card label="Open alerts" flush>
+        <Table label="Open alerts table" minWidth={900} className={styles.queueTable}>
+          <thead>
+            <tr>
+              <th scope="col"><span className={textStyles.visuallyHidden}>Select</span></th>
+              <th scope="col">Severity · score</th>
+              <th scope="col">Alert</th>
+              <th scope="col">Customer</th>
+              <th scope="col">Received</th>
+              <th scope="col">SLA</th>
+              <th scope="col">Assigned</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr role="row">
+                <td role="cell" colSpan={8} className={styles.emptyRow}>
+                  Loading alerts...
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr role="row">
-                  <td role="cell" colSpan={8} className={styles.emptyRow}>
-                    Loading alerts...
+            ) : error ? (
+              <tr role="row">
+                <td colSpan={8} className={styles.emptyRow} role="alert">
+                  {error}
+                </td>
+              </tr>
+            ) : alerts.length === 0 ? (
+              <tr role="row">
+                <td role="cell" colSpan={8} className={styles.emptyRow}>
+                  No alerts match these filters.
+                </td>
+              </tr>
+            ) : (
+              alerts.map(alert => (
+                <tr role="row" key={alert.id} className={selected.includes(alert.id) ? styles.selectedRow : undefined}>
+                  <td role="cell" data-label="Select">
+                    <label className={styles.checkboxTarget}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={selected.includes(alert.id)}
+                        disabled={!canTriage || !alert.canModify || bulkBusy}
+                        onChange={() => toggleSelected(alert.id)}
+                        aria-label={`Select ${alert.title}`}
+                      />
+                    </label>
+                  </td>
+                  <td role="cell" data-label="Severity">
+                    <span className={styles.severityCell}>
+                      <SeverityBadge severity={alert.severity} />
+                      <span className={styles.score}>{alert.score}</span>
+                    </span>
+                  </td>
+                  <td role="cell" data-label="Alert">
+                    <LinkButton onClick={() => onOpen(alert)}>
+                      {alert.title}
+                    </LinkButton>
+                    <span className={styles.subText}>{alertCode(alert.id)} · {alert.source} · {alert.sourceDetail}</span>
+                  </td>
+                  <td role="cell" data-label="Customer">{alert.customerName}</td>
+                  <td role="cell" data-label="Received">
+                    {formatShortDateTime(alert.timestamp, now)}
+                    <span className={styles.subText}>{formatAge(alert.timestamp, now)}</span>
+                  </td>
+                  <td role="cell" data-label="SLA"><SlaBadge sla={alert.sla} now={now} /></td>
+                  <td role="cell" data-label="Assigned" className={alert.assignedUserName ? undefined : textStyles.muted}>{alert.assignedUserName ?? 'Unassigned'}</td>
+                  <td role="cell" data-label="Status">
+                    <Badge tone={statusTones[alert.status]}>{statusLabels[alert.status]}</Badge>
                   </td>
                 </tr>
-              ) : error ? (
-                <tr role="row">
-                  <td colSpan={8} className={styles.emptyRow} role="alert">
-                    {error}
-                  </td>
-                </tr>
-              ) : alerts.length === 0 ? (
-                <tr role="row">
-                  <td role="cell" colSpan={8} className={styles.emptyRow}>
-                    No alerts match these filters.
-                  </td>
-                </tr>
-              ) : (
-                alerts.map(alert => (
-                  <tr role="row" key={alert.id} className={selected.includes(alert.id) ? styles.selectedRow : undefined}>
-                    <td role="cell" data-label="Select">
-                      <label className={styles.checkboxTarget}>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          checked={selected.includes(alert.id)}
-                          disabled={!canTriage || !alert.canModify || bulkBusy}
-                          onChange={() => toggleSelected(alert.id)}
-                          aria-label={`Select ${alert.title}`}
-                        />
-                      </label>
-                    </td>
-                    <td role="cell" data-label="Severity">
-                      <span className={styles.severityCell}>
-                        <SeverityBadge severity={alert.severity} />
-                        <span className={styles.score}>{alert.score}</span>
-                      </span>
-                    </td>
-                    <td role="cell" data-label="Alert">
-                      <button type="button" className={styles.alertLink} onClick={() => onOpen(alert)}>
-                        {alert.title}
-                      </button>
-                      <span className={styles.subText}>{alertCode(alert.id)} · {alert.source} · {alert.sourceDetail}</span>
-                    </td>
-                    <td role="cell" data-label="Customer">{alert.customerName}</td>
-                    <td role="cell" data-label="Received">
-                      {formatShortDateTime(alert.timestamp, now)}
-                      <span className={styles.subText}>{formatAge(alert.timestamp, now)}</span>
-                    </td>
-                    <td role="cell" data-label="SLA"><SlaBadge sla={alert.sla} now={now} /></td>
-                    <td role="cell" data-label="Assigned" className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
-                    <td role="cell" data-label="Status">
-                      <Badge tone={statusTones[alert.status]}>{statusLabels[alert.status]}</Badge>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-        <footer className={styles.tableFooter}>
-          <span>
-            Showing {firstShown}–{lastShown} of {totalCount.toLocaleString('en-US')} alerts
-          </span>
-          <div className={styles.pagination}>
-            <Button
-              variant="secondary"
-              className={styles.smallButton}
-              disabled={loading || filters.page === 1}
-              onClick={() => setFilters({ ...filters, page: filters.page - 1 })}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="secondary"
-              className={styles.smallButton}
-              disabled={loading || !hasNextPage}
-              onClick={() => setFilters({ ...filters, page: filters.page + 1 })}
-            >
-              Next
-            </Button>
-          </div>
-        </footer>
-      </section>
+              ))
+            )}
+          </tbody>
+        </Table>
+        <Pagination
+          hasPrevious={!loading && filters.page > 1}
+          hasNext={!loading && hasNextPage}
+          onPrevious={() => setFilters({ ...filters, page: filters.page - 1 })}
+          onNext={() => setFilters({ ...filters, page: filters.page + 1 })}
+        >
+          Showing {firstShown}–{lastShown} of {formatNumber(totalCount)} alerts
+        </Pagination>
+      </Card>
     </>
   )
 }
@@ -643,21 +631,23 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
 
   return (
     <>
-      <button type="button" className={styles.backLink} onClick={onBack}>
+      <div className={textStyles.note}>
+        <LinkButton onClick={onBack}>
         ← Back to alert queue
-      </button>
+        </LinkButton>
+      </div>
 
       {/* Alert header */}
-      <section className={styles.alertHeader} aria-labelledby="alert-title">
+      <Card label={alert.title} className={styles.alertHeader}>
         <div className={styles.alertHeaderTop}>
           <div className={styles.alertMeta}>
             <SeverityBadge severity={alert.severity} />
             <Badge tone={statusTones[alert.status]}>{statusLabels[alert.status]}</Badge>
-            <span className={styles.mono}>{alertCode(alert.id)}</span>
+            <span className={textStyles.mono}>{alertCode(alert.id)}</span>
             <span>{alert.customerName} · source: {alert.source} · {alert.sourceDetail}</span>
           </div>
         </div>
-        <h1 id="alert-title">{alert.title}</h1>
+        <h1>{alert.title}</h1>
         {/* Triage actions: only for open alerts and users with alert.triage. */}
         {canTriage && open && (
           <div className={styles.actions}>
@@ -667,27 +657,29 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
             <Button variant="secondary" disabled={busy} onClick={toggleAssign}>{assignedToMe ? 'Unassign' : 'Assign to me'}</Button>
           </div>
         )}
-        {actionError && <p role="alert" className={styles.emptyText}>{actionError}</p>}
+        <Message>{actionError}</Message>
         {alert.ticketId && (
-          <p className={styles.emptyText}>
-            This alert is part of <Link href={`/cases/${alert.ticketId}`}>CASE-{String(alert.ticketId).padStart(4, '0')}</Link>.
+          <p className={textStyles.note}>
+            This alert is part of <CaseLink id={alert.ticketId} />.
           </p>
         )}
-      </section>
+      </Card>
 
       <div className={styles.columns}>
         {/* Left column */}
         <div className={styles.column}>
           <Card title="Details" titleId="details-title">
-            <dl className={styles.details}>
-              <div><dt>Title</dt><dd>{alert.title}</dd></div>
-              <div><dt>Time</dt><dd className={styles.mono}>{new Date(parseApiDate(alert.timestamp)).toLocaleString('en-GB')}</dd></div>
-              <div><dt>Severity</dt><dd>{alert.severity}</dd></div>
-              <div><dt>Source</dt><dd>{alert.source}</dd></div>
-              <div><dt>Source detail</dt><dd className={styles.mono}>{alert.sourceDetail}</dd></div>
-              <div><dt>Status</dt><dd>{statusLabels[alert.status]}</dd></div>
-              <div><dt>SLA</dt><dd><SlaBadge sla={alert.sla} now={now} /></dd></div>
-            </dl>
+            <DetailList
+              items={[
+                { label: 'Title', value: alert.title },
+                { label: 'Time', value: <span className={textStyles.mono}>{new Date(parseApiDate(alert.timestamp)).toLocaleString('en-GB')}</span> },
+                { label: 'Severity', value: alert.severity },
+                { label: 'Source', value: alert.source },
+                { label: 'Source detail', value: <span className={textStyles.mono}>{alert.sourceDetail}</span> },
+                { label: 'Status', value: statusLabels[alert.status] },
+                { label: 'SLA', value: <SlaBadge sla={alert.sla} now={now} /> },
+              ]}
+            />
           </Card>
 
           <Card
@@ -697,11 +689,11 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
             flush
           >
             {observablesError ? (
-              <p role="alert" className={styles.emptyText}>{observablesError}</p>
+              <Message layout="inset">{observablesError}</Message>
             ) : observables === null ? (
-              <p className={styles.emptyText}>Loading observables…</p>
+              <EmptyText>Loading observables…</EmptyText>
             ) : observables.length === 0 ? (
-              <p className={styles.emptyText}>No observables for this alert.</p>
+              <EmptyText>No observables for this alert.</EmptyText>
             ) : (
               <ul className={styles.related}>
                 {observables.map(item => (
@@ -718,14 +710,7 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
         {/* Right column */}
         <div className={styles.column}>
           <Card title="Properties" titleId="properties-title">
-            <dl className={styles.details}>
-              {properties.map(item => (
-                <div key={item.label}>
-                  <dt>{item.label}</dt>
-                  <dd>{item.value}</dd>
-                </div>
-              ))}
-            </dl>
+            <DetailList items={properties} />
           </Card>
 
           <Card
@@ -735,18 +720,18 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
             flush
           >
             {relatedLoading ? (
-              <p className={styles.emptyText}>Loading alerts…</p>
+              <EmptyText>Loading alerts…</EmptyText>
             ) : relatedError ? (
-              <p role="alert" className={styles.emptyText}>{relatedError}</p>
+              <Message layout="inset">{relatedError}</Message>
             ) : related.length === 0 ? (
-              <p className={styles.emptyText}>No other alerts for this customer.</p>
+              <EmptyText>No other alerts for this customer.</EmptyText>
             ) : (
               <ul className={styles.related}>
                 {related.map(item => (
                   <li key={item.id}>
-                    <button type="button" className={styles.relatedButton} onClick={() => onChanged(item)}>
+                    <LinkButton onClick={() => onChanged(item)}>
                       {item.title}
-                    </button>
+                    </LinkButton>
                     <span>{alertCode(item.id)} · {item.source} · {formatAge(item.timestamp, now)}</span>
                   </li>
                 ))}

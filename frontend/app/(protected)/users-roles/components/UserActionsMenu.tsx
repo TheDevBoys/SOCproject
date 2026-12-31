@@ -1,6 +1,6 @@
 import Button from '../../../../src/components/ui/Button'
 import type { User } from '../../../../src/types/user'
-import UserDialog from './UserDialog'
+import Dialog from '../../../../src/components/ui/Dialog'
 import styles from '../page.module.css'
 
 export type UserActionMenu = {
@@ -18,13 +18,13 @@ function RemovalActions({ menu, onSelect }: { menu: UserActionMenu; onSelect: (a
   return (
     <>
       {menu.canChangeStatus && (
-        <Button variant="secondary" className={menu.user.status === 'Active' ? styles.warningText : undefined}
+        <Button variant={menu.user.status === 'Active' ? 'warningOutline' : 'secondary'}
           onClick={() => onSelect('status')}>
           {menu.user.status === 'Active' ? 'Deactivate user' : 'Reactivate user'}
         </Button>
       )}
       {menu.canDelete && (
-        <Button variant="secondary" className={styles.dangerText} onClick={() => onSelect('delete')}>Delete user</Button>
+        <Button variant="dangerOutline" onClick={() => onSelect('delete')}>Delete user</Button>
       )}
     </>
   )
@@ -41,7 +41,7 @@ type UserActionsMenuProps = {
 
 export default function UserActionsMenu({ menu, onClose, onAction, onEditAccess, onShowRemoval, onResetMfa }: UserActionsMenuProps) {
   return (
-    <UserDialog title={menu.user.name} description={menu.user.email} onClose={onClose}>
+    <Dialog title={menu.user.name} description={menu.user.email} onClose={onClose}>
       <div className={styles.actionList}>
         {menu.canEdit && (
           <Button variant="secondary" onClick={() => onAction('edit')}>Edit details</Button>
@@ -50,27 +50,27 @@ export default function UserActionsMenu({ menu, onClose, onAction, onEditAccess,
           <Button variant="secondary" onClick={onEditAccess}>Edit role and permissions</Button>
         )}
         {menu.canResetMfa && (
-          <Button variant="secondary" className={styles.warningText} onClick={onResetMfa}>Reset MFA</Button>
+          <Button variant="warningOutline" onClick={onResetMfa}>Reset MFA</Button>
         )}
         {menu.canChangeStatus && menu.canDelete ? (
-          <Button variant="secondary" className={styles.dangerText} onClick={onShowRemoval}>
+          <Button variant="dangerOutline" onClick={onShowRemoval}>
             {menu.user.status === 'Active' ? 'Deactivate or delete' : 'Reactivate or delete'}
           </Button>
         ) : (
           <RemovalActions menu={menu} onSelect={onAction} />
         )}
       </div>
-    </UserDialog>
+    </Dialog>
   )
 }
 
 export function UserRemovalMenu({ menu, onClose, onAction }: Pick<UserActionsMenuProps, 'menu' | 'onClose' | 'onAction'>) {
   return (
-    <UserDialog title={`${menu.user.status === 'Active' ? 'Deactivate' : 'Reactivate'} or delete ${menu.user.name}`}
+    <Dialog title={`${menu.user.status === 'Active' ? 'Deactivate' : 'Reactivate'} or delete ${menu.user.name}`}
       description={menu.user.email} onClose={onClose}>
       <div className={`${styles.actionList} ${styles.actionRow}`}>
         <RemovalActions menu={menu} onSelect={onAction} />
       </div>
-    </UserDialog>
+    </Dialog>
   )
 }

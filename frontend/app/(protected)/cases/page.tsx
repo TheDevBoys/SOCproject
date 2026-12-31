@@ -1,72 +1,43 @@
 'use client'
 
-import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Badge from '../../../src/components/ui/Badge'
 import Button from '../../../src/components/ui/Button'
+import Card from '../../../src/components/ui/Card'
+import CaseLink from '../../../src/components/ui/CaseLink'
+import DownloadLink from '../../../src/components/ui/DownloadLink'
 import DropDown from '../../../src/components/ui/DropDown'
+import EmptyText from '../../../src/components/ui/EmptyText'
+import FilterPanel from '../../../src/components/ui/FilterPanel'
+import Message from '../../../src/components/ui/Message'
+import Page, { PageHeader } from '../../../src/components/ui/Page'
+import Pagination from '../../../src/components/ui/Pagination'
 import SeverityBadge from '../../../src/components/ui/SeverityBadge'
+import Table from '../../../src/components/ui/Table'
+import Tabs from '../../../src/components/ui/Tabs'
+import textStyles from '../../../src/components/ui/Text.module.css'
 import TextField from '../../../src/components/ui/TextField'
+import { LinkButton } from '../../../src/components/ui/TextLink'
 import SlaBadge from '../../../src/components/sla/SlaBadge'
 import { useAuth } from '../../../src/hooks/useAuth'
 import { useNow } from '../../../src/hooks/useNow'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { assignTicket, getTickets, noTicketFilters, ticketsExportUrl, updateTicketStatus } from '../../../src/services/tickets'
-import { formatShortDateTime } from '../../../src/utils/dates'
+import { caseReference, confirmStatusChange, isFinished, ownerLabel, statusOptionLabels } from '../../../src/utils/cases'
+import { formatShortDateTime, refreshMs } from '../../../src/utils/dates'
 import { slaSortKey } from '../../../src/utils/sla'
 import CaseStatusBadge from './components/CaseStatusBadge'
 import NewCaseDialog from './components/NewCaseDialog'
 import styles from './page.module.css'
-import cardStyles from '../../../src/components/ui/CardTable.module.css'
 import type { CaseTab } from '../../../src/types/case'
 import type { Ticket, TicketFilters, TicketStatus } from '../../../src/types/ticket'
 
-// Shorter names in the "Change status" dropdown, so it stays narrow.
-// The value sent to the backend stays the full status.
-const statusOptionLabels: Record<TicketStatus, string> = {
-  New: 'New',
-  Open: 'Open',
-  'Waiting on customer': 'Waiting',
-  Resolved: 'Resolved',
-  Closed: 'Closed',
-}
-
 const pageSize = 8
-const maxWaitingReasonLength = 500
-
-// Business-hours SLA times come from the server, so refresh the list every minute.
-const refreshMs = 60_000
 
 // Tier 1, 2 or 3 from the role key (Tier1, Tier2, Tier3). Other roles have no tier.
 function tierFromRole(role: string | undefined): number | null {
   const match = /^Tier([123])$/.exec(role ?? '')
   return match ? Number(match[1]) : null
-}
-
-function caseReference(ticket: Ticket) {
-  return `CASE-${String(ticket.id).padStart(4, '0')}`
-}
-
-// Resolved and closed cases are no longer open work for the SOC.
-function isFinished(ticket: Ticket) {
-  return ticket.status === 'Resolved' || ticket.status === 'Closed'
-}
-
-function promptWaitingReason(ticket: Ticket): string | null {
-  const basePrompt = `What are you waiting for from the customer on ${caseReference(ticket)}? The resolution time pauses until the customer responds.`
-  let message = basePrompt
-  let value = ''
-
-  while (true) {
-    const answer = window.prompt(message, value)
-    if (answer === null) return null
-    const trimmed = answer.trim()
-    if (trimmed.length >= 1 && trimmed.length <= maxWaitingReasonLength) {
-      return trimmed
-    }
-    value = answer
-    message = `${basePrompt}\n\nEnter a reason of 1–500 characters.`
-  }
 }
 
 export default function CasesPage() {
@@ -177,10 +148,6 @@ export default function CasesPage() {
     void load()
   }
 
-  function ownerLabel(ticket: Ticket) {
-    return ticket.assignedUserName ? `${ticket.assignedUserName} (T${ticket.tier})` : `Tier ${ticket.tier} queue`
-  }
-
   function selectTab(tabId: CaseTab) {
     setTab(tabId)
     setPage(0)
@@ -224,81 +191,66 @@ export default function CasesPage() {
 
   function changeStatus(ticket: Ticket, status: TicketStatus) {
     if (busyIdsRef.current.has(ticket.id)) return
-    let reason: string | undefined
-
-    // The SLA requires a reason when a case waits on the customer.
-    if (status === 'Waiting on customer') {
-      const answer = promptWaitingReason(ticket)
-      if (answer === null) return
-      reason = answer
-    }
-
-    if (status === 'Closed' && !window.confirm(`Close ${caseReference(ticket)}? A closed case cannot be reopened.`)) {
-      return
-    }
+    const { confirmed, reason } = confirmStatusChange(ticket.id, status)
+    if (!confirmed) return
 
     void run(ticket.id, () => updateTicketStatus(ticket.id, status, reason))
   }
 
   return (
-    <main className={styles.main}>
-      <div className={styles.pageHeader}>
-        <div>
-          <h1>Cases</h1>
-          <p>
-            Investigations created from alerts or registered by hand. Every case has two SLA timers: the response time
-            runs until the case is opened, the resolution time until it is resolved. Waiting on the customer pauses the resolution time.
-          </p>
-        </div>
-        <div className={styles.headerActions}>
-          <a className={styles.exportLink} href={ticketsExportUrl(filters)} download>
-            Export (CSV)
-          </a>
-          {canCreate && <Button onClick={() => setCreating(true)}>New case</Button>}
-        </div>
-      </div>
+    <Page>
+      <PageHeader
+        title="Cases"
+        description="Investigations created from alerts or registered by hand. Every case has two SLA timers: the response time runs until the case is opened, the resolution time until it is resolved. Waiting on the customer pauses the resolution time."
+      >
+        <DownloadLink href={ticketsExportUrl(filters)}>Export (CSV)</DownloadLink>
+        {canCreate && <Button onClick={() => setCreating(true)}>New case</Button>}
+      </PageHeader>
 
       {creating && <NewCaseDialog onClose={() => setCreating(false)} onCreated={showCreated} />}
       {createdCase && (
-        <p role="status" className={styles.success}>
-          <Link href={`/cases/${createdCase.id}`} className={styles.caseLink}>{caseReference(createdCase)}</Link>{' '}
-          was created for {createdCase.customerName}.
-        </p>
+        <Message tone="success">
+          <CaseLink id={createdCase.id} /> was created for {createdCase.customerName}.
+        </Message>
       )}
 
-      <section className={styles.filters} aria-label="Filter cases">
-        <DropDown id="case-customer" label="Customer" value={filters.customerId} onChange={event => changeFilter({ customerId: event.target.value })}>
-          <option value="">All customers</option>
-          {Object.entries(customerNames).sort(([, a], [, b]) => a.localeCompare(b)).map(([id, name]) => (
-            <option key={id} value={id}>{name}</option>
-          ))}
-        </DropDown>
-        <DropDown id="case-priority" label="Priority" value={filters.priority} onChange={event => changeFilter({ priority: event.target.value as TicketFilters['priority'] })}>
-          <option value="">All priorities</option>
-          <option value="Critical">Critical</option>
-          <option value="High">High</option>
-          <option value="Medium">Medium</option>
-          <option value="Low">Low</option>
-        </DropDown>
-        <TextField id="case-from" label="Created from" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter({ from: event.target.value })} />
-        <TextField id="case-to" label="Created until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter({ to: event.target.value })} />
-        <Button variant="secondary" disabled={Object.values(filters).every(value => value === '')} onClick={() => changeFilter(noTicketFilters)}>
-          Clear filters
-        </Button>
-      </section>
-
-      {loadError && <p role="alert" className={styles.error}>{loadError}</p>}
-      {actionError && <p role="alert" className={styles.error}>{actionError}</p>}
-
-      <section className={[styles.card, styles.queue].join(' ')} aria-labelledby="queue-heading">
-        <div className={styles.cardHeader}>
-          <div className={styles.cardTitle}>
-            <h2 id="queue-heading">{userTier === null ? 'Escalation queue' : `Tier ${userTier} queue`}</h2>
-            <Badge tone="yellow">{queue.length} escalated, not picked up yet</Badge>
-          </div>
+      <Card label="Filter cases">
+        <div className={styles.filters}>
+          <FilterPanel activeCount={Object.values(filters).filter(value => value !== '').length}>
+            <DropDown id="case-customer" label="Customer" value={filters.customerId} onChange={event => changeFilter({ customerId: event.target.value })}>
+              <option value="">All customers</option>
+              {Object.entries(customerNames).sort(([, a], [, b]) => a.localeCompare(b)).map(([id, name]) => (
+                <option key={id} value={id}>{name}</option>
+              ))}
+            </DropDown>
+            <DropDown id="case-priority" label="Priority" value={filters.priority} onChange={event => changeFilter({ priority: event.target.value as TicketFilters['priority'] })}>
+              <option value="">All priorities</option>
+              <option value="Critical">Critical</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </DropDown>
+            <TextField id="case-from" label="Created from" type="date" value={filters.from} max={filters.to || undefined} onChange={event => changeFilter({ from: event.target.value })} />
+            <TextField id="case-to" label="Created until" type="date" value={filters.to} min={filters.from || undefined} onChange={event => changeFilter({ to: event.target.value })} />
+            <Button variant="secondary" disabled={Object.values(filters).every(value => value === '')} onClick={() => changeFilter(noTicketFilters)}>
+              Clear filters
+            </Button>
+          </FilterPanel>
         </div>
+      </Card>
+
+      <Message>{loadError}</Message>
+      <Message>{actionError}</Message>
+
+      <Card
+        title={userTier === null ? 'Escalation queue' : `Tier ${userTier} queue`}
+        titleId="queue-heading"
+        badge={<Badge tone="yellow">{queue.length} escalated, not picked up yet</Badge>}
+        tone="yellow"
+        flush
+      >
         {queue.length === 0 ? (
-          <p className={styles.empty}>{loading ? 'Loading…' : 'No escalated cases are waiting in this queue.'}</p>
+          <EmptyText>{loading ? 'Loading…' : 'No escalated cases are waiting in this queue.'}</EmptyText>
         ) : (
           <ul className={styles.queueList}>
             {queue.map(item => (
@@ -306,12 +258,10 @@ export default function CasesPage() {
                 <SeverityBadge severity={item.severity} />
                 <div className={styles.queueText}>
                   <p>
-                    <Link href={`/cases/${item.id}`} className={[styles.caseRef, styles.caseLink].join(' ')}>
-                      {caseReference(item)}
-                    </Link>{' '}
+                    <CaseLink id={item.id} />{' '}
                     {item.title}
                   </p>
-                  <p className={styles.muted}>
+                  <p className={textStyles.muted}>
                     {item.customerName} · tier {item.tier} · escalated by {item.escalatedByName} · last update {formatShortDateTime(item.lastUpdated, now)}
                   </p>
                 </div>
@@ -323,117 +273,104 @@ export default function CasesPage() {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
 
-      <nav className={styles.tabs} aria-label="Case lists">
-        {tabs.map(item => (
-          <button
-            key={item.id}
-            type="button"
-            className={item.id === tab ? styles.selectedTab : undefined}
-            aria-pressed={item.id === tab}
-            onClick={() => selectTab(item.id)}
-          >
-            {item.label} {item.id !== 'closed' && casesForTab(item.id).length}
-          </button>
-        ))}
-      </nav>
+      <Tabs
+        label="Case lists"
+        items={tabs.map(item => ({
+          id: item.id,
+          label: item.id === 'closed' ? item.label : `${item.label} ${casesForTab(item.id).length}`,
+        }))}
+        selected={tab}
+        onSelect={selectTab}
+      />
 
-      <section className={styles.card} aria-label="Cases">
-        <div className={styles.tableScroll} role="region" aria-label="Cases table" tabIndex={0}>
-          <table className={`${styles.table} ${cardStyles.cards}`} role="table">
-            <thead>
-              <tr>
-                <th scope="col">Case</th>
-                <th scope="col">Severity</th>
-                <th scope="col">Priority</th>
-                <th scope="col">Customer</th>
-                <th scope="col">Status</th>
-                <th scope="col">Owner</th>
-                <th scope="col">SLA</th>
-                <th scope="col">Alerts</th>
-                <th scope="col">Last update</th>
-                {showActions && <th scope="col">Actions</th>}
+      <Card label="Cases" flush>
+        <Table label="Cases table" className={styles.casesTable}>
+          <thead>
+            <tr>
+              <th scope="col">Case</th>
+              <th scope="col">Severity</th>
+              <th scope="col">Priority</th>
+              <th scope="col">Customer</th>
+              <th scope="col">Status</th>
+              <th scope="col">Owner</th>
+              <th scope="col">SLA</th>
+              <th scope="col">Alerts</th>
+              <th scope="col">Last update</th>
+              {showActions && <th scope="col">Actions</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {visibleCases.map(item => (
+              <tr role="row" key={item.id}>
+                <td role="cell" data-label="Case">
+                  <CaseLink id={item.id} />
+                  <span className={styles.caseTitle}>{item.title}</span>
+                </td>
+                <td role="cell" data-label="Severity">
+                  <SeverityBadge severity={item.severity} />
+                </td>
+                <td role="cell" data-label="Priority">
+                  <SeverityBadge severity={item.priority} />
+                </td>
+                <td role="cell" data-label="Customer">{item.customerName}</td>
+                <td role="cell" data-label="Status">
+                  <CaseStatusBadge status={item.status} />
+                </td>
+                <td role="cell" data-label="Owner">
+                  {/* No owner yet: you can pick the case up right here. */}
+                  <div className={styles.owner}>
+                    <span>{ownerLabel(item)}</span>
+                    {canAssign && canUpdate && item.canModify && item.assignedUserId === null && !isFinished(item) && (
+                      <LinkButton
+                        disabled={busyIds.has(item.id)}
+                        onClick={() => pickUp(item)}
+                      >
+                        Pick up
+                      </LinkButton>
+                    )}
+                  </div>
+                </td>
+                <td role="cell" data-label="SLA">
+                  <SlaBadge sla={item.sla} now={now} />
+                </td>
+                <td role="cell" data-label="Alerts">{item.alertCount}</td>
+                <td role="cell" data-label="Last update" className={[textStyles.mono, textStyles.muted].join(' ')}>{formatShortDateTime(item.lastUpdated, now)}</td>
+                {showActions && (
+                  <td role="cell" data-label="Actions">
+                    {canUpdate && item.canModify && item.nextStatuses.length > 0 && (
+                      <DropDown
+                        aria-label={`Change status of ${caseReference(item.id)}`}
+                        value=""
+                        loading={busyIds.has(item.id)}
+                        onChange={event => changeStatus(item, event.target.value as TicketStatus)}
+                      >
+                        <option value="" disabled>Change status</option>
+                        {item.nextStatuses.map(status => (
+                          <option key={status} value={status}>{statusOptionLabels[status]}</option>
+                        ))}
+                      </DropDown>
+                    )}
+                  </td>
+                )}
               </tr>
-            </thead>
-            <tbody>
-              {visibleCases.map(item => (
-                <tr role="row" key={item.id}>
-                  <td role="cell" data-label="Case">
-                    <Link href={`/cases/${item.id}`} className={[styles.caseRef, styles.caseLink].join(' ')}>
-                      {caseReference(item)}
-                    </Link>
-                    <span className={styles.caseTitle}>{item.title}</span>
-                  </td>
-                  <td role="cell" data-label="Severity">
-                    <SeverityBadge severity={item.severity} />
-                  </td>
-                  <td role="cell" data-label="Priority">
-                    <SeverityBadge severity={item.priority} />
-                  </td>
-                  <td role="cell" data-label="Customer">{item.customerName}</td>
-                  <td role="cell" data-label="Status">
-                    <CaseStatusBadge status={item.status} />
-                  </td>
-                  <td role="cell" data-label="Owner">
-                    {/* No owner yet: you can pick the case up right here. */}
-                    <div className={styles.owner}>
-                      <span>{ownerLabel(item)}</span>
-                      {canAssign && canUpdate && item.canModify && item.assignedUserId === null && !isFinished(item) && (
-                        <button
-                          type="button"
-                          className={styles.pickUp}
-                          disabled={busyIds.has(item.id)}
-                          onClick={() => pickUp(item)}
-                        >
-                          Pick up
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                  <td role="cell" data-label="SLA">
-                    <SlaBadge sla={item.sla} now={now} />
-                  </td>
-                  <td role="cell" data-label="Alerts">{item.alertCount}</td>
-                  <td role="cell" data-label="Last update" className={[styles.mono, styles.muted].join(' ')}>{formatShortDateTime(item.lastUpdated, now)}</td>
-                  {showActions && (
-                    <td role="cell" data-label="Actions">
-                      <div className={styles.rowActions}>
-                        {canUpdate && item.canModify && item.nextStatuses.length > 0 && (
-                          <DropDown
-                            aria-label={`Change status of ${caseReference(item)}`}
-                            value=""
-                            loading={busyIds.has(item.id)}
-                            onChange={event => changeStatus(item, event.target.value as TicketStatus)}
-                          >
-                            <option value="" disabled>Change status</option>
-                            {item.nextStatuses.map(status => (
-                              <option key={status} value={status}>{statusOptionLabels[status]}</option>
-                            ))}
-                          </DropDown>
-                        )}
-                      </div>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className={styles.cardFooter}>
-          <p>
-            {loading
-              ? 'Loading cases…'
-              : tabCases.length === 0
-                ? 'No cases in this list.'
-                : `Showing ${currentPage * pageSize + 1}–${currentPage * pageSize + visibleCases.length} of ${tabCases.length} cases, most urgent SLA first`}
-          </p>
-          <div className={styles.actions}>
-            <Button type="button" variant="secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</Button>
-            <Button type="button" variant="secondary" disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}>Next</Button>
-          </div>
-        </div>
-      </section>
-    </main>
+            ))}
+          </tbody>
+        </Table>
+        <Pagination
+          hasPrevious={currentPage > 0}
+          hasNext={currentPage < lastPage}
+          onPrevious={() => setPage(currentPage - 1)}
+          onNext={() => setPage(currentPage + 1)}
+        >
+          {loading
+            ? 'Loading cases…'
+            : tabCases.length === 0
+              ? 'No cases in this list.'
+              : `Showing ${currentPage * pageSize + 1}–${currentPage * pageSize + visibleCases.length} of ${tabCases.length} cases, most urgent SLA first`}
+        </Pagination>
+      </Card>
+    </Page>
   )
 }

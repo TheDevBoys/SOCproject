@@ -16,18 +16,6 @@
   }
 }
 
-.note,
-.empty {
-  margin: 0;
-  color: #647184;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.empty {
-  padding: 18px 16px;
-}
-
 .state {
   display: grid;
   justify-items: start;
@@ -51,15 +39,6 @@
   }
 }
 
-.skeletonIcon,
-.skeletonLine,
-.skeletonLineShort {
-  border-radius: 6px;
-  background: linear-gradient(90deg, #eef2f7 25%, #f7f9fb 50%, #eef2f7 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.2s ease-in-out infinite;
-}
-
 .skeletonIcon {
   flex-shrink: 0;
   width: 36px;
@@ -81,22 +60,4 @@
 .skeletonLineShort {
   width: 35%;
   height: 10px;
-}
-
-@keyframes shimmer {
-  from {
-    background-position: 100% 0;
-  }
-
-  to {
-    background-position: -100% 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skeletonIcon,
-  .skeletonLine,
-  .skeletonLineShort {
-    animation: none;
-  }
 }

@@ -80,11 +80,3 @@
 .description strong {
   color: #1f2937;
 }
-
-.empty {
-  margin: 0;
-  padding: 24px 0;
-  color: #64748b;
-  font-size: 13px;
-  text-align: center;
-}

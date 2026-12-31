@@ -1,3 +1,4 @@
+import Skeleton from '../../../../src/components/ui/Skeleton'
 import styles from './ReportSkeleton.module.css'
 
 export default function ReportSkeleton() {
@@ -5,14 +6,14 @@ export default function ReportSkeleton() {
     <div className={styles.skeleton} role="status" aria-label="Loading report">
       <div className={styles.metrics}>
         {Array.from({ length: 4 }, (_, index) => (
-          <span key={index} className={[styles.block, styles.metric].join(' ')} />
+          <Skeleton key={index} className={styles.metric} />
         ))}
       </div>
       <div className={styles.overview}>
-        <span className={[styles.block, styles.panel].join(' ')} />
-        <span className={[styles.block, styles.panel].join(' ')} />
+        <Skeleton className={styles.panel} />
+        <Skeleton className={styles.panel} />
       </div>
-      <span className={[styles.block, styles.wide].join(' ')} />
+      <Skeleton className={styles.wide} />
     </div>
   )
 }

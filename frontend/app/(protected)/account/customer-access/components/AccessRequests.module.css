@@ -23,39 +23,15 @@
   line-height: 1.6;
 }
 
-.help {
-  margin: 16px 0;
-  color: #647184;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.success {
-  margin: 12px 0 0;
-  color: #286940;
-  font-size: 12px;
-  line-height: 1.5;
+p.help {
+  margin-block: 16px;
 }
 
 .loadError {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 16px;
-  color: #b42318;
-  font-size: 13px;
-
-  & p {
-    margin: 0;
-  }
-}
-
-.empty {
-  margin: 0;
-  padding: 16px;
-  color: #647184;
-  font-size: 13px;
 }
 
 .list {
@@ -74,13 +50,7 @@
 
   & p {
     margin: 6px 0 0;
-    line-height: 1.5;
     overflow-wrap: anywhere;
-  }
-
-  & .meta {
-    color: #647184;
-    font-size: 12px;
   }
 }
 

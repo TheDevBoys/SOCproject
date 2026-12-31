@@ -1,33 +1,11 @@
-.tableWrapper {
-  width: 100%;
-  overflow-x: auto;
-}
+.reportTable {
+  & td {
+    white-space: nowrap;
+  }
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.table th:nth-child(4) {
-  width: 40%;
-}
-
-.table th {
-  background-color: #f8fafc;
-  color: #64748b;
-  text-align: left;
-  text-transform: uppercase;
-  font-size: 12px;
-  letter-spacing: 0.5px;
-  padding: 12px;
-  white-space: nowrap;
-}
-
-.table td {
-  padding: 12px;
-  border-top: 1px solid #e5e7eb;
-  white-space: nowrap;
+  & th:nth-child(4) {
+    width: 40%;
+  }
 }
 
 .customerName {
@@ -43,29 +21,13 @@
 
 .progress {
   flex: 1;
-  height: 9px;
-  background-color: #e5e7eb;
-  border-radius: 20px;
-  overflow: hidden;
-}
-
-.progressFill {
-  height: 100%;
-  background-color: #15803d;
-  border-radius: inherit;
-}
-
-.warning {
-  background-color: #eab308;
 }
 
 .footer {
-  margin: 0;
-  padding: 18px 16px;
-  border-top: 1px solid #e5e7eb;
-  color: #64748b;
-  font-size: 12px;
+  padding: 16px;
+  border-top: 1px solid #e4e9f0;
 }
+
 .unavailable {
   padding: 18px 16px;
   color: #647184;

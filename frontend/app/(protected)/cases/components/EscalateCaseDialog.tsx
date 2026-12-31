@@ -4,8 +4,8 @@ import { useState, type FormEvent } from 'react'
 import Button from '../../../../src/components/ui/Button'
 import { escalateTicket, maxEscalationReasonLength } from '../../../../src/services/tickets'
 import type { Ticket } from '../../../../src/types/ticket'
-import UserDialog from '../../users-roles/components/UserDialog'
-import styles from '../page.module.css'
+import Dialog, { DialogActions, DialogForm } from '../../../../src/components/ui/Dialog'
+import TextArea from '../../../../src/components/ui/TextArea'
 
 type EscalateCaseDialogProps = {
   ticket: Pick<Ticket, 'id' | 'tier'>
@@ -42,36 +42,29 @@ export default function EscalateCaseDialog({ ticket, caseReference, onClose, onE
   }
 
   return (
-    <UserDialog
+    <Dialog
       title={`Escalate ${caseReference} to Tier ${nextTier}`}
       description={`The case moves to the Tier ${nextTier} queue without an owner. Tier ${ticket.tier} can still view it, but can no longer change it.`}
       busy={saving}
       onClose={onClose}
     >
-      <form className={styles.form} onSubmit={save}>
-        <label className={styles.textAreaLabel}>
-          Reason
-          <textarea
-            className={styles.textArea}
-            value={reason}
-            onChange={event => setReason(event.target.value)}
-            maxLength={maxEscalationReasonLength}
-            placeholder="For example: signs of lateral movement, needs Tier 2 analysis"
-            disabled={saving}
-            required
-            data-autofocus
-            aria-describedby="escalate-reason-help"
-          />
-        </label>
-        <p id="escalate-reason-help" className={styles.fieldHint}>
-          Saved in the timeline with your name and the time. {reason.length}/{maxEscalationReasonLength} characters.
-        </p>
-        {error && <p role="alert" className={styles.error}>{error}</p>}
-        <div className={styles.formActions}>
+      <DialogForm onSubmit={save}>
+        <TextArea
+          label="Reason"
+          hint={`Saved in the timeline with your name and the time. ${reason.length}/${maxEscalationReasonLength} characters.`}
+          value={reason}
+          onChange={event => setReason(event.target.value)}
+          maxLength={maxEscalationReasonLength}
+          placeholder="For example: signs of lateral movement, needs Tier 2 analysis"
+          disabled={saving}
+          required
+          data-autofocus
+        />
+        <DialogActions error={error}>
           <Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button>
           <Button type="submit" loading={saving}>Escalate to Tier {nextTier}</Button>
-        </div>
-      </form>
-    </UserDialog>
+        </DialogActions>
+      </DialogForm>
+    </Dialog>
   )
 }

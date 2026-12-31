@@ -5,7 +5,9 @@ import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import DropDown from '../ui/DropDown'
-import SelectField from '../ui/SelectField'
+import Message from '../ui/Message'
+import Table from '../ui/Table'
+import textStyles from '../ui/Text.module.css'
 import TextField from '../ui/TextField'
 import { usePermission } from '../../hooks/usePermission'
 import type { Customer } from '../../types/customer'
@@ -13,7 +15,6 @@ import { getCustomerSla, updateCustomerSla } from '../../services/sla'
 import type { CustomerSlaSettings as Settings, DayOfWeek, Priority, SlaClock, SlaTarget } from '../../types/sla'
 import { slaClockLabels } from '../../utils/sla'
 import styles from './CustomerSlaSettings.module.css'
-import cardStyles from '../ui/CardTable.module.css'
 
 const weekDays: { day: DayOfWeek; label: string }[] = [
   { day: 'Monday', label: 'Mon' },
@@ -278,7 +279,7 @@ export default function CustomerSlaSettings({
   return (
     <Card title="SLA settings" titleId="customer-sla-title" badge={badge}>
       <div className={styles.content}>
-        <p className={styles.intro}>
+        <p className={textStyles.note}>
           Response and resolution times per priority for one customer. A customer without its own settings uses the
           standard SLA.
           {!hasManagePermission
@@ -288,7 +289,7 @@ export default function CustomerSlaSettings({
 
         {customers.length > 0 && (
           <div className={styles.customerPicker}>
-            <SelectField
+            <DropDown
               id="sla-customer"
               label="Customer"
               value={customerId ?? ''}
@@ -298,92 +299,90 @@ export default function CustomerSlaSettings({
               {customers.map(customer => (
                 <option key={customer.id} value={customer.id}>{customer.name}</option>
               ))}
-            </SelectField>
+            </DropDown>
           </div>
         )}
 
-        {displayError && <p role="alert" className={styles.error}>{displayError}</p>}
-        {message && <p role="status" className={styles.success}>{message}</p>}
+        <Message>{displayError}</Message>
+        <Message tone="success">{message}</Message>
 
         {!isLoading && customers.length === 0 && !displayError && (
-          <p className={styles.muted}>There are no customers yet.</p>
+          <p className={textStyles.note}>There are no customers yet.</p>
         )}
 
-        {isLoading && <p className={styles.muted}>Loading…</p>}
+        {isLoading && <p className={textStyles.note}>Loading…</p>}
 
         {!isLoading && activeSettings && (
           <form onSubmit={save} noValidate>
             <fieldset className={styles.fieldset} disabled={!canManage || saving}>
-              <div className={styles.tableScroll}>
-                <table className={`${styles.table} ${cardStyles.cards}`} role="table">
-                  <caption className={styles.caption}>Terms per priority</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Priority</th>
-                      <th scope="col">Response time (min)</th>
-                      <th scope="col">Resolution time (min)</th>
-                      <th scope="col">Clock</th>
-                      <th scope="col">Target within SLA (%)</th>
+              <Table minWidth={640} className={styles.table}>
+                <caption className={styles.caption}>Terms per priority</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Priority</th>
+                    <th scope="col">Response time (min)</th>
+                    <th scope="col">Resolution time (min)</th>
+                    <th scope="col">Clock</th>
+                    <th scope="col">Target within SLA (%)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeSettings.targets.map(target => (
+                    <tr role="row" key={target.priority}>
+                      <th role="rowheader" data-label="Priority" scope="row">{target.priority}</th>
+                      <td role="cell" data-label="Response time (min)">
+                        <TextField
+                          type="number"
+                          min={1}
+                          max={525600}
+                          step={1}
+                          containerClassName={styles.number}
+                          hint={formatMinutes(target.responseMinutes)}
+                          aria-label={`${target.priority} response time in minutes`}
+                          value={target.responseMinutes}
+                          onChange={event => updateTarget(target.priority, { responseMinutes: Number(event.target.value) })}
+                        />
+                      </td>
+                      <td role="cell" data-label="Resolution time (min)">
+                        <TextField
+                          type="number"
+                          min={1}
+                          max={525600}
+                          step={1}
+                          containerClassName={styles.number}
+                          hint={formatMinutes(target.resolutionMinutes)}
+                          aria-label={`${target.priority} resolution time in minutes`}
+                          value={target.resolutionMinutes}
+                          onChange={event => updateTarget(target.priority, { resolutionMinutes: Number(event.target.value) })}
+                        />
+                      </td>
+                      <td role="cell" data-label="Clock">
+                        <DropDown
+                          aria-label={`${target.priority} clock`}
+                          value={target.clock}
+                          onChange={event => updateTarget(target.priority, { clock: event.target.value as SlaClock })}
+                        >
+                          {Object.entries(slaClockLabels).map(([value, label]) => (
+                            <option key={value} value={value}>{label}</option>
+                          ))}
+                        </DropDown>
+                      </td>
+                      <td role="cell" data-label="Target within SLA (%)">
+                        <TextField
+                          type="number"
+                          min={1}
+                          max={100}
+                          step={1}
+                          containerClassName={styles.number}
+                          aria-label={`${target.priority} target percentage within SLA`}
+                          value={target.normPercent}
+                          onChange={event => updateTarget(target.priority, { normPercent: Number(event.target.value) })}
+                        />
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {activeSettings.targets.map(target => (
-                      <tr role="row" key={target.priority}>
-                        <th role="rowheader" data-label="Priority" scope="row">{target.priority}</th>
-                        <td role="cell" data-label="Response time (min)">
-                          <input
-                            type="number"
-                            min={1}
-                            max={525600}
-                            step={1}
-                            className={styles.number}
-                            aria-label={`${target.priority} response time in minutes`}
-                            value={target.responseMinutes}
-                            onChange={event => updateTarget(target.priority, { responseMinutes: Number(event.target.value) })}
-                          />
-                          <span className={styles.hint}>{formatMinutes(target.responseMinutes)}</span>
-                        </td>
-                        <td role="cell" data-label="Resolution time (min)">
-                          <input
-                            type="number"
-                            min={1}
-                            max={525600}
-                            step={1}
-                            className={styles.number}
-                            aria-label={`${target.priority} resolution time in minutes`}
-                            value={target.resolutionMinutes}
-                            onChange={event => updateTarget(target.priority, { resolutionMinutes: Number(event.target.value) })}
-                          />
-                          <span className={styles.hint}>{formatMinutes(target.resolutionMinutes)}</span>
-                        </td>
-                        <td role="cell" data-label="Clock">
-                          <DropDown
-                            aria-label={`${target.priority} clock`}
-                            value={target.clock}
-                            onChange={event => updateTarget(target.priority, { clock: event.target.value as SlaClock })}
-                          >
-                            {Object.entries(slaClockLabels).map(([value, label]) => (
-                              <option key={value} value={value}>{label}</option>
-                            ))}
-                          </DropDown>
-                        </td>
-                        <td role="cell" data-label="Target within SLA (%)">
-                          <input
-                            type="number"
-                            min={1}
-                            max={100}
-                            step={1}
-                            className={styles.number}
-                            aria-label={`${target.priority} target percentage within SLA`}
-                            value={target.normPercent}
-                            onChange={event => updateTarget(target.priority, { normPercent: Number(event.target.value) })}
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </Table>
 
               <div className={styles.grid}>
                 <fieldset className={styles.days}>
@@ -425,7 +424,7 @@ export default function CustomerSlaSettings({
                 />
               </div>
 
-              <p className={styles.muted}>
+              <p className={textStyles.note}>
                 Business hours are in Dutch time. The business-hours clock does not run on Dutch national holidays.
               </p>
 

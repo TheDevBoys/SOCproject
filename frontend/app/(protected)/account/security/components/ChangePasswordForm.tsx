@@ -3,9 +3,11 @@
 import { useState, type SubmitEvent } from 'react'
 import Button from '../../../../../src/components/ui/Button'
 import Card from '../../../../../src/components/ui/Card'
+import Message from '../../../../../src/components/ui/Message'
 import TextField from '../../../../../src/components/ui/TextField'
 import { changePassword } from '../../../../../src/services/auth'
-import FormError from '../../../../../src/components/auth/FormError'
+import NewPasswordFields from '../../../../../src/components/auth/NewPasswordFields'
+import { newPasswordError } from '../../../../../src/utils/passwords'
 import styles from './ChangePasswordForm.module.css'
 
 export default function ChangePasswordForm() {
@@ -20,12 +22,9 @@ export default function ChangePasswordForm() {
     event.preventDefault()
     setError('')
     setSuccess('')
-    if (newPassword.length < 12) {
-      setError('Your new password must be at least 12 characters long.')
-      return
-    }
-    if (newPassword !== repeatPassword) {
-      setError('Passwords do not match.')
+    const passwordError = newPasswordError(newPassword, repeatPassword)
+    if (passwordError) {
+      setError(passwordError)
       return
     }
     if (newPassword === currentPassword) {
@@ -59,11 +58,17 @@ export default function ChangePasswordForm() {
       <form onSubmit={handleSubmit}>
         <div className={styles.passwordFields}>
           <TextField id="current-password" label="Current password" type="password" autoComplete="current-password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
-          <TextField id="new-password" label="New password" type="password" autoComplete="new-password" required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-          <TextField id="repeat-password" label="Repeat new password" type="password" autoComplete="new-password" required value={repeatPassword} onChange={(e) => setRepeatPassword(e.target.value)} />
+          <NewPasswordFields
+            id="new-password"
+            confirmationLabel="Repeat new password"
+            password={newPassword}
+            confirmation={repeatPassword}
+            onPasswordChange={setNewPassword}
+            onConfirmationChange={setRepeatPassword}
+          />
         </div>
-        <FormError message={error} />
-        {success && <p className={styles.success} role="status">{success}</p>}
+        <Message layout="text">{error}</Message>
+        <Message tone="success" layout="text">{success}</Message>
         <Button variant="primary" type="submit" className={styles.save} loading={loading}>
           {loading ? 'Saving…' : 'Save password'}
         </Button>

@@ -4,8 +4,15 @@ import { useState, useEffect, useRef } from 'react'
 import Badge, { type BadgeTone } from '../../../src/components/ui/Badge'
 import Button from '../../../src/components/ui/Button'
 import DropDown from '../../../src/components/ui/DropDown'
+import Card from '../../../src/components/ui/Card'
+import EmptyText from '../../../src/components/ui/EmptyText'
+import Message from '../../../src/components/ui/Message'
+import Page, { PageHeader } from '../../../src/components/ui/Page'
+import SearchField from '../../../src/components/ui/SearchField'
+import Table from '../../../src/components/ui/Table'
+import textStyles from '../../../src/components/ui/Text.module.css'
+import { LinkButton } from '../../../src/components/ui/TextLink'
 import styles from './page.module.css'
-import cardStyles from '../../../src/components/ui/CardTable.module.css'
 import { getUsers } from '../../../src/services/users'
 import { getCustomers } from '../../../src/services/customers'
 import { getCustomerAccess, grantAccess, revokeAccess } from '../../../src/services/customerAccess'
@@ -214,33 +221,33 @@ export default function CustomerAccessPage() {
   }
 
   return (
-    <main className={styles.main}>
-      <div className={styles.pageHeader}>
-        <h1>Customer access</h1>
-        <p>Decide which customers a user can see. Access is requested and granted here instead of by email.</p>
-      </div>
+    <Page>
+      <PageHeader
+        title="Customer access"
+        description="Decide which customers a user can see. Access is requested and granted here instead of by email."
+      />
 
-      {pageError && <p className={styles.empty} role="alert">{pageError}</p>}
+      <Message>{pageError}</Message>
 
-      <section className={[styles.card, styles.requests].join(' ')} aria-labelledby="requests-heading">
-        <div className={styles.cardHeader}>
-          <div className={styles.cardTitle}>
-            <h2 id="requests-heading">Open access requests</h2>
-            <Badge count tone="yellow">{requests.length}</Badge>
-          </div>
-        </div>
-        {requestError && <p className={styles.empty} role="alert">{requestError}</p>}
+      <Card
+        title="Open access requests"
+        titleId="requests-heading"
+        badge={<Badge count tone="yellow">{requests.length}</Badge>}
+        tone="yellow"
+        flush
+      >
+        <Message layout="inset">{requestError}</Message>
         {loadingPage ? (
-          <p className={styles.empty}>Loading open access requests…</p>
+          <EmptyText>Loading open access requests…</EmptyText>
         ) : pageError ? null : requests.length === 0 ? (
-          <p className={styles.empty}>No open access requests.</p>
+          <EmptyText>No open access requests.</EmptyText>
         ) : (
           <ul className={styles.requestList}>
             {requests.map(request => (
               <li key={request.id} className={styles.request}>
                 <div>
                   <p>
-                    <strong>{request.userName}</strong> <span className={styles.muted}>({roleLabel(request.userRole)})</span> requests access to <strong>{request.customerName}</strong>
+                    <strong>{request.userName}</strong> <span className={textStyles.muted}>({roleLabel(request.userRole)})</span> requests access to <strong>{request.customerName}</strong>
                   </p>
                   <p className={styles.reason}>Reason: {request.reason} · Duration: {durationText(request)}</p>
                 </div>
@@ -262,19 +269,12 @@ export default function CustomerAccessPage() {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
 
       <div className={styles.layout}>
-        <section className={styles.card} aria-labelledby="users-heading">
-          <div className={styles.cardHeader}>
-            <div className={styles.cardTitle}>
-              <h2 id="users-heading">User</h2>
-            </div>
-          </div>
+        <Card title="User" titleId="users-heading" flush>
           <div className={styles.userSearch}>
-            <input
-              type="search"
-              className={styles.search}
+            <SearchField
               placeholder="Search users"
               aria-label="Search users"
               value={search}
@@ -283,9 +283,9 @@ export default function CustomerAccessPage() {
             />
           </div>
           {loadingPage ? (
-            <p className={styles.empty}>Loading users…</p>
+            <EmptyText>Loading users…</EmptyText>
           ) : pageError ? null : visibleUsers.length === 0 ? (
-            <p className={styles.empty}>No users found.</p>
+            <EmptyText>No users found.</EmptyText>
           ) : (
             <ul className={styles.userList}>
               {visibleUsers.map(user => (
@@ -304,96 +304,87 @@ export default function CustomerAccessPage() {
               ))}
             </ul>
           )}
-        </section>
+        </Card>
 
-        <section className={styles.card} aria-labelledby="access-heading">
-          <div className={styles.cardHeader}>
-            <div className={styles.cardTitle}>
-              <h2 id="access-heading">{selectedUser ? `Access for ${selectedUser.name}` : 'Customer access'}</h2>
-              {selectedUser && (
-                <span className={styles.subtitle}>
-                  {selectedIsSuperuser ? `${selectedUser.roleName} · All customers — granted by role` : selectedUser.roleName}
-                </span>
-              )}
-            </div>
-          </div>
-          {accessLoadError && <p className={styles.empty} role="alert">{accessLoadError}</p>}
-          {accessActionError && <p className={styles.empty} role="alert">{accessActionError}</p>}
+        <Card
+          title={selectedUser ? `Access for ${selectedUser.name}` : 'Customer access'}
+          titleId="access-heading"
+          subtitle={selectedUser && (selectedIsSuperuser ? `${selectedUser.roleName} · All customers - granted by role` : selectedUser.roleName)}
+          flush
+        >
+          <Message layout="inset">{accessLoadError}</Message>
+          <Message layout="inset">{accessActionError}</Message>
           {loadingPage || loadingAccess ? (
-            <p className={styles.empty}>Loading customer access…</p>
+            <EmptyText>Loading customer access…</EmptyText>
           ) : pageError || accessLoadError ? null : !selectedUser ? (
-            <p className={styles.empty}>Select a user to manage customer access.</p>
+            <EmptyText>Select a user to manage customer access.</EmptyText>
           ) : (
-            <div className={styles.tableWrapper}>
-              <table className={`${styles.table} ${cardStyles.cards}`} role="table">
-                <thead>
-                  <tr>
-                    <th>Customer</th>
-                    <th>Access</th>
-                    <th>Expires</th>
-                    <th>Granted by</th>
-                    <th><span className={styles.visuallyHidden}>Actions</span></th>
+            <Table minWidth={460}>
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Access</th>
+                  <th>Expires</th>
+                  <th>Granted by</th>
+                  <th><span className={textStyles.visuallyHidden}>Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {customers.length === 0 ? (
+                  <tr role="row">
+                    <td role="cell" colSpan={5} className={textStyles.muted}>No customers available.</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {customers.length === 0 ? (
-                    <tr role="row">
-                      <td role="cell" colSpan={5} className={styles.muted}>No customers available.</td>
-                    </tr>
-                  ) : (
-                    customers.map(customer => {
-                      const grant = selectedIsSuperuser ? undefined : accessList.find(item => item.id === customer.id)
-                      const level: AccessLevel = selectedIsSuperuser ? 'FullAccess' : grant?.accessLevel ?? 'NoAccess'
+                ) : (
+                  customers.map(customer => {
+                    const grant = selectedIsSuperuser ? undefined : accessList.find(item => item.id === customer.id)
+                    const level: AccessLevel = selectedIsSuperuser ? 'FullAccess' : grant?.accessLevel ?? 'NoAccess'
 
-                      return (
-                        <tr role="row" key={customer.id}>
-                          <td role="cell" data-label="Customer" className={styles.customerName}>{customer.name}</td>
-                          <td role="cell" data-label="Access">
-                            {editingCustomer === customer.id ? (
-                              <DropDown
-                                aria-label={`Access to ${customer.name}`}
-                                value={editingLevel}
-                                loading={savingAccess}
-                                disabled={busyRequestId !== null}
-                                onChange={event => setEditingLevel(event.target.value as AccessLevel)}
-                              >
-                                {grant && <option value="NoAccess">{accessLabels.NoAccess}</option>}
-                                <option value="ReadOnly">{accessLabels.ReadOnly}</option>
-                                <option value="FullAccess">{accessLabels.FullAccess}</option>
-                              </DropDown>
-                            ) : (
-                              <Badge tone={accessTones[level]}>{accessLabels[level]}</Badge>
-                            )}
-                          </td>
-                          <td role="cell" data-label="Expires" className={styles.muted}>{grant?.expiresAt ? new Date(parseApiDate(grant.expiresAt)).toLocaleString('en-GB') : 'No expiry'}</td>
-                          <td role="cell" data-label="Granted by" className={styles.muted}>{selectedIsSuperuser ? 'Superuser role' : grant?.grantedByName ?? 'Unknown'}</td>
-                          <td role="cell" data-label="Actions" className={styles.editCell}>
-                            {!selectedUser || selectedIsSuperuser ? null : editingCustomer === customer.id ? (
-                              <>
-                                <Button type="button" loading={savingAccess} disabled={busyRequestId !== null} onClick={() => changeAccess(customer.id, editingLevel)}>Save</Button>
-                                <button type="button" className={styles.linkButton} disabled={savingAccess} onClick={() => setEditingCustomer(null)}>Cancel</button>
-                              </>
-                            ) : (
-                              <button type="button" className={styles.linkButton} disabled={savingAccess || loadingAccess || busyRequestId !== null} onClick={() => { setEditingCustomer(customer.id); setEditingLevel(grant?.accessLevel ?? 'ReadOnly') }} aria-label={`Edit access to ${customer.name}`}>Edit</button>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    return (
+                      <tr role="row" key={customer.id}>
+                        <td role="cell" data-label="Customer" className={styles.customerName}>{customer.name}</td>
+                        <td role="cell" data-label="Access">
+                          {editingCustomer === customer.id ? (
+                            <DropDown
+                              aria-label={`Access to ${customer.name}`}
+                              value={editingLevel}
+                              loading={savingAccess}
+                              disabled={busyRequestId !== null}
+                              onChange={event => setEditingLevel(event.target.value as AccessLevel)}
+                            >
+                              {grant && <option value="NoAccess">{accessLabels.NoAccess}</option>}
+                              <option value="ReadOnly">{accessLabels.ReadOnly}</option>
+                              <option value="FullAccess">{accessLabels.FullAccess}</option>
+                            </DropDown>
+                          ) : (
+                            <Badge tone={accessTones[level]}>{accessLabels[level]}</Badge>
+                          )}
+                        </td>
+                        <td role="cell" data-label="Expires" className={textStyles.muted}>{grant?.expiresAt ? new Date(parseApiDate(grant.expiresAt)).toLocaleString('en-GB') : 'No expiry'}</td>
+                        <td role="cell" data-label="Granted by" className={textStyles.muted}>{selectedIsSuperuser ? 'Superuser role' : grant?.grantedByName ?? 'Unknown'}</td>
+                        <td role="cell" data-label="Actions" className={styles.editCell}>
+                          {!selectedUser || selectedIsSuperuser ? null : editingCustomer === customer.id ? (
+                            <>
+                              <Button type="button" loading={savingAccess} disabled={busyRequestId !== null} onClick={() => changeAccess(customer.id, editingLevel)}>Save</Button>
+                              <LinkButton disabled={savingAccess} onClick={() => setEditingCustomer(null)}>Cancel</LinkButton>
+                            </>
+                          ) : (
+                            <LinkButton disabled={savingAccess || loadingAccess || busyRequestId !== null} onClick={() => { setEditingCustomer(customer.id); setEditingLevel(grant?.accessLevel ?? 'ReadOnly') }} aria-label={`Edit access to ${customer.name}`}>Edit</LinkButton>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
+            </Table>
           )}
-          <div className={styles.cardFooter}>
-            <p>
+          <p className={[textStyles.note, styles.cardNote].join(' ')}>
               {selectedIsSuperuser
                 ? 'Superusers have access to all customers. Their access comes from the role and cannot be changed per customer.'
                 : 'Without access a user sees nothing of a customer: no alerts, cases, attachments or chat messages. Every change is logged in the audit log.'}
-            </p>
-          </div>
-        </section>
+          </p>
+        </Card>
       </div>
-    </main>
+    </Page>
   )
 }

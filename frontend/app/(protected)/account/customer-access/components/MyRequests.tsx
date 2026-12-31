@@ -1,5 +1,7 @@
 import Badge, { type BadgeTone } from '../../../../../src/components/ui/Badge'
 import Card from '../../../../../src/components/ui/Card'
+import EmptyText from '../../../../../src/components/ui/EmptyText'
+import textStyles from '../../../../../src/components/ui/Text.module.css'
 import type { OpenAccessRequest } from '../../../../../src/types/customerAccess'
 import { durationText } from '../../../../../src/utils/accessRequests'
 import { formatShortDateTime } from '../../../../../src/utils/dates'
@@ -15,7 +17,7 @@ export default function MyRequests({ requests }: { requests: OpenAccessRequest[]
   return (
     <Card title="My requests" titleId="my-requests-title" flush>
       {requests.length === 0 ? (
-        <p className={styles.empty}>You have not requested access yet.</p>
+        <EmptyText>You have not requested access yet.</EmptyText>
       ) : (
         <ul className={styles.list}>
           {requests.map(request => (
@@ -25,7 +27,7 @@ export default function MyRequests({ requests }: { requests: OpenAccessRequest[]
                 <Badge tone={statusTones[request.status]}>{request.status}</Badge>
               </div>
               <p>{request.reason}</p>
-              <p className={styles.meta}>
+              <p className={textStyles.note}>
                 Duration: {durationText(request)} · Requested {formatShortDateTime(request.requestedAt)}
                 {request.decidedAt && ` · ${request.status} ${formatShortDateTime(request.decidedAt)}`}
               </p>

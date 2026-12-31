@@ -1,64 +1,8 @@
-/* =========================
-   Page content
-========================= */
-
-.main {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  min-width: 0;
-  padding: 24px 24px 48px;
-}
-
-.mono {
-  font-family: Consolas, 'Courier New', monospace;
-}
-
-.visuallyHidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-button.smallButton {
-  min-height: 32px;
-  padding: 6px 12px;
-  font-size: 12px;
-}
-
-/* =========================
-   Screen 1: list header
-========================= */
-
-.pageHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-
-  & h1 {
-    margin: 4px 0 6px;
-    color: #202731;
-    font-size: 22px;
-  }
-
-  & p {
-    margin: 0;
-    color: #647184;
-    font-size: 13px;
-    line-height: 1.5;
-  }
-}
-
 .live {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-  padding-top: 8px;
   color: #647184;
   font-size: 12px;
 }
@@ -79,14 +23,6 @@ button.smallButton {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: end;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid #d7dee8;
-  border-radius: 8px;
-  background: #fff;
-}
-
-.searchFilter {
-  min-width: 0;
 }
 
 /* =========================
@@ -120,56 +56,7 @@ button.smallButton {
    Queue table
 ========================= */
 
-.tableCard {
-  overflow: hidden;
-  border: 1px solid #d7dee8;
-  border-radius: 8px;
-  background: #fff;
-}
-
-.tableScroll {
-  position: relative;
-  overflow-x: auto;
-
-  &:focus-visible {
-    outline: 2px solid #4264e8;
-    outline-offset: 2px;
-  }
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 13px;
-
-  & thead th {
-    padding: 12px;
-    background: #f7f9fb;
-    color: #647184;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  & td {
-    padding: 13px 12px;
-    border-top: 1px solid #e4e9f0;
-    color: #202731;
-    line-height: 1.4;
-    vertical-align: middle;
-  }
-
-  & tbody tr:hover {
-    background: #f8fafc;
-  }
-}
-
 .queueTable {
-  min-width: 900px;
-
   & th:first-child,
   & td:first-child {
     width: 40px;
@@ -177,8 +64,8 @@ button.smallButton {
   }
 }
 
-.selectedRow,
-.table tbody tr.selectedRow:hover {
+tr.selectedRow,
+tr.selectedRow:hover {
   background: #f3f6fe;
 }
 
@@ -209,29 +96,6 @@ button.smallButton {
   font-size: 12px;
 }
 
-.alertLink {
-  display: block;
-  max-width: 280px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #4264e8;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: left;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    outline: 2px solid #4264e8;
-    outline-offset: 2px;
-  }
-}
-
 .subText {
   display: block;
   margin-top: 2px;
@@ -239,68 +103,17 @@ button.smallButton {
   font-size: 12px;
 }
 
-.unassigned {
-  color: #647184;
-}
-
-.emptyRow {
+.queueTable .emptyRow {
   padding: 32px 12px;
   color: #647184;
   text-align: center;
-}
-
-.tableFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 12px 16px;
-  border-top: 1px solid #e4e9f0;
-  color: #647184;
-  font-size: 12px;
-}
-
-.pagination {
-  display: flex;
-  gap: 8px;
-}
-
-.footnote {
-  margin: 0;
-  color: #647184;
-  font-size: 12px;
-  line-height: 1.5;
 }
 
 /* =========================
    Screen 2: alert header
 ========================= */
 
-.backLink {
-  align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #4264e8;
-  font-size: 13px;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    outline: 2px solid #4264e8;
-    outline-offset: 2px;
-  }
-}
-
 .alertHeader {
-  padding: 20px;
-  border: 1px solid #d7dee8;
-  border-radius: 8px;
-  background: #fff;
 
   & h1 {
     margin: 4px 0 20px;
@@ -350,46 +163,6 @@ button.smallButton {
   min-width: 0;
 }
 
-/* Button in a card header, pushed to the right */
-
-.emptyText {
-  margin: 0;
-  color: #647184;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-/* =========================
-   Detail lists (Summary, Properties)
-========================= */
-
-.details {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  font-size: 13px;
-
-  & div {
-    display: grid;
-    grid-template-columns: 110px minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  & dt {
-    color: #647184;
-  }
-
-  & dd {
-    margin: 0;
-    color: #202731;
-    overflow-wrap: anywhere;
-  }
-}
-
-/* =========================
-   Raw payload
-========================= */
-
 /* =========================
    Related alerts
 ========================= */
@@ -416,40 +189,14 @@ button.smallButton {
     border-top: 1px solid #e4e9f0;
   }
 
-  & a {
-    color: #4264e8;
-    font-size: 13px;
-    font-weight: 600;
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
-
-    &:focus-visible {
-      outline: 2px solid #4264e8;
-      outline-offset: 2px;
-    }
-  }
-
   & span {
     color: #647184;
   }
 }
 
 /* =========================
-   Activity
-========================= */
-
-/* =========================
    Responsive
 ========================= */
-
-.alertLink,
-.backLink,
-.relatedButton {
-  min-height: 24px;
-}
 
 @media (max-width: 1200px) {
   .filters {
@@ -468,15 +215,6 @@ button.smallButton {
 }
 
 @media (max-width: 700px) {
-  .main {
-    padding: 20px 16px 40px;
-  }
-
-  .pageHeader,
-  .alertHeaderTop {
-    flex-direction: column;
-  }
-
   .alertHeaderTop {
     flex-direction: column-reverse;
   }
@@ -488,45 +226,10 @@ button.smallButton {
   .bulkNote {
     margin-left: 0;
   }
-
-  .details div {
-    grid-template-columns: 1fr;
-    gap: 2px;
-  }
 }
 
 @media (max-width: 500px) {
   .filters {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* A related alert opens in this same screen, so it is a button that looks like a link. */
-.relatedButton {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #4264e8;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    outline: 2px solid #4264e8;
-    outline-offset: 2px;
-  }
-}
-
-@media (max-width: 700px) {
-  .alertLink,
-  .backLink,
-  .relatedButton {
-    min-height: 44px;
   }
 }

@@ -21,7 +21,8 @@ import RolePermissionsDialog from './components/RolePermissionsDialog'
 import RoleActionsMenu from './components/RoleActionsMenu'
 import DeleteRoleDialog from './components/DeleteRoleDialog'
 import RoleEditor from './components/RoleEditor'
-import styles from './page.module.css'
+import Message from '../../../src/components/ui/Message'
+import Page, { PageHeader } from '../../../src/components/ui/Page'
 
 export default function UsersRolesPage() {
   const { user: currentUser, refresh: refreshCurrentUser } = useAuth()
@@ -129,20 +130,16 @@ export default function UsersRolesPage() {
   }
 
   if (!canReadUsers) {
-    return <main className={styles.main}><p role="alert">You do not have access to Users & Roles.</p></main>
+    return <Page><Message>You do not have access to Users & Roles.</Message></Page>
   }
 
   return (
     <>
-      <main className={styles.main}>
-        <div className={styles.pageHeader}>
-          <h1>Users & roles</h1>
-
-          <p>
-            Who can do what. Roles set the permissions;
-            the link to customers decides which data someone sees.
-          </p>
-        </div>
+      <Page>
+        <PageHeader
+          title="Users & roles"
+          description="Who can do what. Roles set the permissions; the link to customers decides which data someone sees."
+        />
 
         {/* USERS */}
 
@@ -252,7 +249,7 @@ export default function UsersRolesPage() {
             onOpenActions={setRoleMenu}
           />
         )}
-      </main>
+      </Page>
 
       {/* INVITE USER MODAL */}
 

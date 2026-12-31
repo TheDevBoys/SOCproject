@@ -4,8 +4,9 @@ import { useState, type FormEvent } from 'react'
 import Button from '../../../../src/components/ui/Button'
 import { resetUserMfa } from '../../../../src/services/users'
 import type { User } from '../../../../src/types/user'
-import UserDialog from './UserDialog'
-import styles from '../page.module.css'
+import Dialog, { DialogActions, DialogBody, DialogForm } from '../../../../src/components/ui/Dialog'
+import TextArea from '../../../../src/components/ui/TextArea'
+import TextField from '../../../../src/components/ui/TextField'
 
 const minimumReasonLength = 10
 
@@ -52,56 +53,49 @@ export default function ResetMfaDialog({ user, onClose }: { user: User; onClose:
 
   if (result) {
     return (
-      <UserDialog title="MFA reset" description={user.email} onClose={onClose}>
-        <div className={styles.inviteForm}>
+      <Dialog title="MFA reset" description={user.email} onClose={onClose}>
+        <DialogBody>
           <p>{result}</p>
           <p>{user.name} has been signed out everywhere and received an email about this change.</p>
-          <div className={styles.inviteActions}>
-            <Button autoFocus onClick={onClose}>Close</Button>
-          </div>
-        </div>
-      </UserDialog>
+          <DialogActions>
+            <Button data-autofocus onClick={onClose}>Close</Button>
+          </DialogActions>
+        </DialogBody>
+      </Dialog>
     )
   }
 
   return (
-    <UserDialog title={`Reset MFA for ${user.name}?`} description={user.email} busy={busy} onClose={onClose}>
-      <form className={styles.inviteForm} onSubmit={review}>
+    <Dialog title={`Reset MFA for ${user.name}?`} description={user.email} busy={busy} onClose={onClose}>
+      <DialogForm onSubmit={review}>
         <p>
           The authenticator app of <strong>{user.email}</strong> stops working immediately. All their sessions are signed out,
           open password reset links are cancelled, and they must link a new authenticator app at their next sign-in.
         </p>
-        <label className={styles.inviteField}>
-          Reason
-          <textarea className={styles.inviteInput} disabled={busy || confirming} required minLength={minimumReasonLength}
-            maxLength={500} rows={3} value={reason} onChange={event => { setReason(event.target.value); setError('') }} />
-        </label>
+        <TextArea label="Reason" disabled={busy || confirming} required minLength={minimumReasonLength} maxLength={500} rows={3}
+          value={reason} onChange={event => { setReason(event.target.value); setError('') }} data-autofocus />
         <label>
           <input type="checkbox" disabled={busy || confirming} checked={identityVerified}
             onChange={event => { setIdentityVerified(event.target.checked); setError('') }} />{' '}
           I have verified the identity of this user through a trusted channel.
         </label>
-        <label className={styles.inviteField}>
-          Your authenticator code
-          <input className={styles.inviteInput} disabled={busy || confirming} required inputMode="numeric"
-            autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code}
-            onChange={event => { setCode(event.target.value.replace(/\D/g, '')); setError('') }} />
-        </label>
+        <TextField label="Your authenticator code" disabled={busy || confirming} required inputMode="numeric"
+          autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code}
+          onChange={event => { setCode(event.target.value.replace(/\D/g, '')); setError('') }} />
         {confirming && (
           <p role="alert"><strong>Are you sure?</strong> This cannot be undone.</p>
         )}
-        <div className={styles.inviteActions}>
-          {error && <p role="alert" className={styles.inviteError}>{error}</p>}
+        <DialogActions error={error}>
           <Button variant="secondary" disabled={busy} onClick={confirming ? () => setConfirming(false) : onClose}>
             {confirming ? 'Back' : 'Cancel'}
           </Button>
           {confirming ? (
-            <Button type="button" loading={busy} className={styles.dangerButton} onClick={confirm}>Reset MFA</Button>
+            <Button type="button" loading={busy} variant="danger" onClick={confirm}>Reset MFA</Button>
           ) : (
             <Button type="submit">Continue</Button>
           )}
-        </div>
-      </form>
-    </UserDialog>
+        </DialogActions>
+      </DialogForm>
+    </Dialog>
   )
 }

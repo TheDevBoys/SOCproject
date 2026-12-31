@@ -1,13 +1,6 @@
+import MetricCards, { type Metric } from '../../../../src/components/ui/MetricCards'
 import type { Report } from '../../../../src/types/reports'
 import { formatMinutes, formatNumber, formatPercentage, unavailableLabel } from '../format'
-import styles from '../page.module.css'
-
-type Metric = {
-  label: string
-  value: string
-  detail: string
-  unavailable?: boolean
-}
 
 export default function ReportMetrics({ report }: { report: Report }) {
   const { alerts, cases, sla } = report
@@ -25,7 +18,7 @@ export default function ReportMetrics({ report }: { report: Report }) {
       detail: alerts.total === 0
         ? 'no alerts received in this period'
         : `${formatNumber(alerts.currentFalsePositives)} of ${formatNumber(alerts.total)} alerts received`,
-      unavailable: alerts.currentFalsePositivePercentage === null,
+      tone: alerts.currentFalsePositivePercentage === null ? 'muted' : 'default',
     },
     {
       label: 'Cases created',
@@ -40,7 +33,7 @@ export default function ReportMetrics({ report }: { report: Report }) {
         : sla.available
           ? 'no case has completed its SLA timers yet'
           : sla.unavailableReason ?? 'no SLA data',
-      unavailable: !slaAvailable,
+      tone: !slaAvailable ? 'muted' : 'default',
     },
   ]
 
@@ -50,25 +43,25 @@ export default function ReportMetrics({ report }: { report: Report }) {
         label: 'Response SLA compliance',
         value: sla.responseCompliancePercentage === null ? unavailableLabel : formatPercentage(sla.responseCompliancePercentage),
         detail: `${formatNumber(sla.responseMeasured)} cases with a first response or a breached target`,
-        unavailable: sla.responseCompliancePercentage === null,
+        tone: sla.responseCompliancePercentage === null ? 'muted' : 'default',
       },
       {
         label: 'Resolution SLA compliance',
         value: sla.resolutionCompliancePercentage === null ? unavailableLabel : formatPercentage(sla.resolutionCompliancePercentage),
         detail: `${formatNumber(sla.resolutionMeasured)} cases resolved or past their target`,
-        unavailable: sla.resolutionCompliancePercentage === null,
+        tone: sla.resolutionCompliancePercentage === null ? 'muted' : 'default',
       },
       {
         label: 'Avg. first response time',
         value: formatMinutes(sla.averageFirstResponseMinutes),
         detail: 'business time, pauses excluded',
-        unavailable: sla.averageFirstResponseMinutes === null,
+        tone: sla.averageFirstResponseMinutes === null ? 'muted' : 'default',
       },
       {
         label: 'Avg. resolution time',
         value: formatMinutes(sla.averageResolutionMinutes),
         detail: 'business time, pauses excluded',
-        unavailable: sla.averageResolutionMinutes === null,
+        tone: sla.averageResolutionMinutes === null ? 'muted' : 'default',
       },
       {
         label: 'SLA breaches',
@@ -83,17 +76,5 @@ export default function ReportMetrics({ report }: { report: Report }) {
     )
   }
 
-  return (
-    <dl className={styles.cardContainer}>
-      {metrics.map(metric => (
-        <div key={metric.label} className={styles.metric}>
-          <dt>{metric.label}</dt>
-          <dd>
-            <strong className={metric.unavailable ? styles.unavailable : undefined}>{metric.value}</strong>
-            <span>{metric.detail}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
-  )
+  return <MetricCards metrics={metrics} />
 }

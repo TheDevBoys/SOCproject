@@ -6,7 +6,10 @@ import Badge from '../../../../src/components/ui/Badge'
 import Button from '../../../../src/components/ui/Button'
 import { roleRequest } from '../../../../src/services/roles'
 import type { RoleAccess, RoleCatalog } from '../../../../src/types/role'
-import UserDialog from './UserDialog'
+import Dialog, { DialogActions, DialogForm } from '../../../../src/components/ui/Dialog'
+import DropDown from '../../../../src/components/ui/DropDown'
+import TextField from '../../../../src/components/ui/TextField'
+import textStyles from '../../../../src/components/ui/Text.module.css'
 import styles from '../page.module.css'
 
 type Props = {
@@ -65,33 +68,27 @@ export default function RoleEditor({ mode, initial, catalog, customers = [], tar
     : mode === 'create' ? 'New role' : `Edit ${roleLabel(initial.name, initial.displayName)} permissions`
 
   return (
-    <UserDialog title={title} busy={saving} onClose={onCancel}>
-      <form className={styles.inviteForm} onSubmit={save}>
+    <Dialog title={title} busy={saving} onClose={onCancel}>
+      <DialogForm onSubmit={save}>
         <fieldset className={styles.roleFields} disabled={saving}>
           {mode !== 'user' && (
-            <label className={styles.inviteField}>Role name
-              <input className={styles.inviteInput} required maxLength={100} value={displayName} onChange={event => setDisplayName(event.target.value)} />
-            </label>
+            <TextField label="Role name" required maxLength={100} value={displayName} onChange={event => setDisplayName(event.target.value)} data-autofocus />
           )}
           {mode === 'user' && (
-            <label className={styles.inviteField}>Role
-              <select className={styles.inviteInput} value={name} onChange={event => setName(event.target.value)}>
-                {catalog.roles.filter(role => role.name !== 'Superuser').map(role => (
-                  <option key={role.name} value={role.name}>{roleLabel(role.name, role.displayName)}</option>
-                ))}
-              </select>
-            </label>
+            <DropDown label="Role" value={name} onChange={event => setName(event.target.value)} data-autofocus>
+              {catalog.roles.filter(role => role.name !== 'Superuser').map(role => (
+                <option key={role.name} value={role.name}>{roleLabel(role.name, role.displayName)}</option>
+              ))}
+            </DropDown>
           )}
           {mode === 'user' && name === 'Customer' && (
-            <label className={styles.inviteField}>Customer
-              <select className={styles.inviteInput} required value={customerId} onChange={event => setCustomerId(event.target.value)}>
-                <option value="">Select a customer</option>
-                {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-              </select>
-            </label>
+            <DropDown label="Customer" required value={customerId} onChange={event => setCustomerId(event.target.value)}>
+              <option value="">Select a customer</option>
+              {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+            </DropDown>
           )}
           <fieldset className={styles.permissionGroup}>
-            <legend className={styles.inviteLabel}>{mode === 'user' ? 'Direct permissions' : 'Role permissions'}</legend>
+            <legend>{mode === 'user' ? 'Direct permissions' : 'Role permissions'}</legend>
             {catalog.permissions.map(permission => (
               <label className={styles.permissionOption} key={permission.key}>
                 <input type="checkbox" disabled={!permission.isAssignable}
@@ -108,7 +105,7 @@ export default function RoleEditor({ mode, initial, catalog, customers = [], tar
                   <code className={styles.permissionKey}>{permission.key}</code>
                   <span>{permission.description}</span>
                   {inherited.includes(permission.key) && (
-                    <small className={styles.inviteHint}>Via {roleLabel(name, catalog.roles.find(role => role.name === name)?.displayName)}</small>
+                    <small className={textStyles.note}>Via {roleLabel(name, catalog.roles.find(role => role.name === name)?.displayName)}</small>
                   )}
                 </span>
               </label>
@@ -121,12 +118,11 @@ export default function RoleEditor({ mode, initial, catalog, customers = [], tar
             {removed.length > 0 && <p>Loses {removed.map(permission => permission.name).join(', ')}</p>}
           </div>
         )}
-        <div className={styles.inviteActions}>
-          {error && <p className={styles.inviteError} role="alert">{error}</p>}
+        <DialogActions error={error}>
           <Button variant="secondary" disabled={saving} onClick={onCancel}>Cancel</Button>
           <Button type="submit" loading={saving}>{saving ? 'Saving…' : 'Save changes'}</Button>
-        </div>
-      </form>
-    </UserDialog>
+        </DialogActions>
+      </DialogForm>
+    </Dialog>
   )
 }

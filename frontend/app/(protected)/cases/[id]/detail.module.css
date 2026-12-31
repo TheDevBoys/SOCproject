@@ -7,10 +7,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 20px;
-  padding: 20px;
-  border: 1px solid #d7dee8;
-  border-radius: 8px;
-  background: #fff;
 
   & h1 {
     margin: 14px 0;
@@ -47,10 +43,8 @@ select.statusSelect {
   min-height: 40px;
 }
 
-.hint {
-  margin: 12px 0 0;
-  color: #647184;
-  font-size: 12px;
+p.hint {
+  margin-top: 12px;
 }
 
 /* ===== SLA countdown ===== */
@@ -84,51 +78,8 @@ select.statusSelect {
   }
 }
 
-.slaBar {
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: #eef2f7;
-
-  & div {
-    height: 100%;
-    background: #1d6b3d;
-  }
-}
-
-/* Colour of the countdown and the bar per SLA status. */
 .slaTime.AtRisk { color: #c2410c; }
 .slaTime.Breached { color: #a52a2a; }
-.slaBar .AtRisk { background: #ea7a2e; }
-.slaBar .Breached { background: #a52a2a; }
-.slaBar .Paused { background: #94a3b8; }
-
-/* ===== Tabs ===== */
-
-.tabs {
-  display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  border-bottom: 1px solid #d7dee8;
-  scrollbar-width: thin;
-
-  & button {
-    padding: 10px 12px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: none;
-    color: #334155;
-    font-size: 13px;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-}
-
-.selectedTab {
-  border-bottom-color: #4264e8 !important;
-  color: #4264e8 !important;
-  font-weight: 600;
-}
 
 /* ===== Layout: wide left column, narrow right column ===== */
 
@@ -180,38 +131,10 @@ select.statusSelect {
   }
 }
 
-/* ===== Properties ===== */
-
-.properties {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 10px 20px;
-  margin: 0;
-  font-size: 13px;
-
-  & dt {
-    color: #647184;
-  }
-
-  & dd {
-    margin: 0;
-    color: #202731;
-  }
-}
-
 /* ===== Tasks ===== */
 
 .progress {
-  height: 6px;
   margin: 12px 16px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: #eef2f7;
-
-  & div {
-    height: 100%;
-    background: #1d6b3d;
-  }
 }
 
 /* The rows below look at the width of their card (container query),
@@ -250,48 +173,7 @@ select.statusSelect {
   color: #647184;
 }
 
-/* ===== Observables table ===== */
-
-.tableScroll {
-  overflow-x: auto;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-
-  & th {
-    padding: 10px 16px;
-    border-bottom: 1px solid #dce2eb;
-    color: #647184;
-    font-size: 12px;
-    font-weight: 600;
-    text-align: left;
-    text-transform: uppercase;
-  }
-
-  & td {
-    padding: 12px 16px;
-    border-bottom: 1px solid #eef2f7;
-  }
-}
-
 /* ===== Linked alerts ===== */
-
-.alertPager {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 16px;
-  color: #647184;
-  font-size: 12px;
-
-  & span {
-    margin-right: auto;
-  }
-}
 
 .alertList {
   margin: 0;
@@ -337,39 +219,12 @@ select.statusSelect {
   }
 }
 
-.internal,
-.external {
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 12px;
-}
-
-.internal {
-  background: #eef2f7;
-  color: #334155;
-}
-
-.external {
-  background: #e0e9ff;
-  color: #3353d1;
-}
-
 .chatForm {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
   padding: 16px;
-
-  & textarea {
-    width: 100%;
-    min-height: 60px;
-    padding: 8px;
-    border: 1px solid #d7dee8;
-    border-radius: 6px;
-    font: inherit;
-    font-size: 13px;
-  }
 }
 
 .chatOptions {
@@ -474,12 +329,8 @@ select.statusSelect {
 
 /* Phone: less padding, full-width actions and stacked rows. */
 @media (max-width: 640px) {
-  .header {
-    padding: 16px;
-
-    & h1 {
-      font-size: 18px;
-    }
+  .header h1 {
+    font-size: 18px;
   }
 
   .actions > * {
@@ -527,33 +378,12 @@ select.statusSelect {
 
 /* ===== Forms inside the cards (add task, add observable, chat, upload) ===== */
 
-.input {
-  min-height: 34px;
-  padding: 6px 10px;
-  border: 1px solid #bdc9d8;
-  border-radius: 6px;
-  background-color: #fff;
-  color: #202731;
-  font: inherit;
-  font-size: 13px;
-
-  &:focus-visible {
-    outline: 2px solid #4264e8;
-    outline-offset: 1px;
-  }
-}
-
 /* One row: text field that fills the space, button on the right. */
 .inlineForm {
   display: flex;
   gap: 8px;
   padding: 12px 16px;
   border-top: 1px solid #eef2f7;
-
-  & .input {
-    flex: 1;
-    min-width: 0;
-  }
 
   & button {
     white-space: nowrap;
@@ -579,6 +409,11 @@ select.statusSelect {
       justify-self: start;
     }
   }
+}
+
+.formField {
+  flex: 1;
+  width: 100%;
 }
 
 .uploadForm {
@@ -617,10 +452,6 @@ a.fileName {
 }
 
 @media (max-width: 700px) {
-  .tabs button {
-    min-height: 44px;
-  }
-
   .taskList input {
     width: 24px;
     height: 24px;
@@ -628,30 +459,5 @@ a.fileName {
 
   a.fileName {
     display: inline-block;
-  }
-}
-
-@media (max-width: 640px) {
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    overflow-x: visible;
-
-    & button {
-      padding: 8px 4px;
-      white-space: normal;
-    }
-  }
-}
-
-@media (max-width: 360px) {
-  .tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 800px) {
-  .tabs {
-    flex-wrap: wrap;
   }
 }
