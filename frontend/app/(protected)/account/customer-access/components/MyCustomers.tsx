@@ -1,3 +1,4 @@
+import Badge, { type BadgeTone } from '../../../../../src/components/ui/Badge'
 import Card from '../../../../../src/components/ui/Card'
 import type { GrantedAccessLevel, MyCustomerAccess } from '../../../../../src/types/customerAccess'
 import { formatShortDateTime } from '../../../../../src/utils/dates'
@@ -8,9 +9,9 @@ const levelLabels: Record<GrantedAccessLevel, string> = {
   FullAccess: 'Full access',
 }
 
-const levelBadges: Record<GrantedAccessLevel, string> = {
-  ReadOnly: styles.readOnly,
-  FullAccess: styles.approved,
+const levelTones: Record<GrantedAccessLevel, BadgeTone> = {
+  ReadOnly: 'blue',
+  FullAccess: 'green',
 }
 
 export default function MyCustomers({ customers }: { customers: MyCustomerAccess[] }) {
@@ -24,7 +25,7 @@ export default function MyCustomers({ customers }: { customers: MyCustomerAccess
             <li key={customer.customerId}>
               <div className={styles.requestHeader}>
                 <strong>{customer.customerName}</strong>
-                <span className={[styles.badge, levelBadges[customer.accessLevel]].join(' ')}>{levelLabels[customer.accessLevel]}</span>
+                <Badge tone={levelTones[customer.accessLevel]}>{levelLabels[customer.accessLevel]}</Badge>
               </div>
               <p className={styles.meta}>
                 {customer.expiresAt ? `Access until ${formatShortDateTime(customer.expiresAt)}` : 'No end date'}

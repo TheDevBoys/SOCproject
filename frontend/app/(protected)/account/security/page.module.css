@@ -11,15 +11,6 @@
   gap: 20px;
 }
 
-.badge {
-  padding: 4px 9px;
-  border-radius: 16px;
-  background: #e2f5e8;
-  color: #286940;
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .details {
   display: grid;
   gap: 12px;
@@ -61,13 +52,4 @@
       gap: 4px;
     }
   }
-}
-
-.inactiveBadge {
-  padding: 2px 8px;
-  border-radius: 20px;
-  background: #eef2f7;
-  color: #465365;
-  font-size: 12px;
-  font-weight: 600;
 }

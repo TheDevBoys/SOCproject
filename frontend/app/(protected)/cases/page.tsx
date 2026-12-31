@@ -2,8 +2,10 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Badge from '../../../src/components/ui/Badge'
 import Button from '../../../src/components/ui/Button'
 import DropDown from '../../../src/components/ui/DropDown'
+import SeverityBadge from '../../../src/components/ui/SeverityBadge'
 import TextField from '../../../src/components/ui/TextField'
 import SlaBadge from '../../../src/components/sla/SlaBadge'
 import { useAuth } from '../../../src/hooks/useAuth'
@@ -12,26 +14,12 @@ import { usePermission } from '../../../src/hooks/usePermission'
 import { assignTicket, getTickets, noTicketFilters, ticketsExportUrl, updateTicketStatus } from '../../../src/services/tickets'
 import { formatShortDateTime } from '../../../src/utils/dates'
 import { slaSortKey } from '../../../src/utils/sla'
+import CaseStatusBadge from './components/CaseStatusBadge'
 import NewCaseDialog from './components/NewCaseDialog'
 import styles from './page.module.css'
 import cardStyles from '../../../src/components/ui/CardTable.module.css'
 import type { CaseTab } from '../../../src/types/case'
-import type { Severity, Ticket, TicketFilters, TicketStatus } from '../../../src/types/ticket'
-
-const severityBadges: Record<Severity, string> = {
-  Critical: styles.critical,
-  High: styles.high,
-  Medium: styles.medium,
-  Low: styles.low,
-}
-
-const statusBadges: Record<TicketStatus, string> = {
-  New: styles.new,
-  Open: styles.investigating,
-  'Waiting on customer': styles.waiting,
-  Resolved: styles.resolved,
-  Closed: styles.closed,
-}
+import type { Ticket, TicketFilters, TicketStatus } from '../../../src/types/ticket'
 
 // Shorter names in the "Change status" dropdown, so it stays narrow.
 // The value sent to the backend stays the full status.
@@ -306,7 +294,7 @@ export default function CasesPage() {
         <div className={styles.cardHeader}>
           <div className={styles.cardTitle}>
             <h2 id="queue-heading">{userTier === null ? 'Escalation queue' : `Tier ${userTier} queue`}</h2>
-            <span className={styles.queueCount}>{queue.length} escalated, not picked up yet</span>
+            <Badge tone="yellow">{queue.length} escalated, not picked up yet</Badge>
           </div>
         </div>
         {queue.length === 0 ? (
@@ -315,7 +303,7 @@ export default function CasesPage() {
           <ul className={styles.queueList}>
             {queue.map(item => (
               <li key={item.id} className={styles.queueItem}>
-                <span className={[styles.pill, severityBadges[item.severity]].join(' ')}>{item.severity}</span>
+                <SeverityBadge severity={item.severity} />
                 <div className={styles.queueText}>
                   <p>
                     <Link href={`/cases/${item.id}`} className={[styles.caseRef, styles.caseLink].join(' ')}>
@@ -378,14 +366,14 @@ export default function CasesPage() {
                     <span className={styles.caseTitle}>{item.title}</span>
                   </td>
                   <td role="cell" data-label="Severity">
-                    <span className={[styles.pill, severityBadges[item.severity]].join(' ')}>{item.severity}</span>
+                    <SeverityBadge severity={item.severity} />
                   </td>
                   <td role="cell" data-label="Priority">
-                    <span className={[styles.pill, severityBadges[item.priority]].join(' ')}>{item.priority}</span>
+                    <SeverityBadge severity={item.priority} />
                   </td>
                   <td role="cell" data-label="Customer">{item.customerName}</td>
                   <td role="cell" data-label="Status">
-                    <span className={[styles.pill, statusBadges[item.status]].join(' ')}>{item.status}</span>
+                    <CaseStatusBadge status={item.status} />
                   </td>
                   <td role="cell" data-label="Owner">
                     {/* No owner yet: you can pick the case up right here. */}

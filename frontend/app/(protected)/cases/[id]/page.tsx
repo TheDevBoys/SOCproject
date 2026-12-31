@@ -4,9 +4,11 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTopbarTitle } from '../../../../src/components/layout/PageTopbar'
+import Badge, { type BadgeTone } from '../../../../src/components/ui/Badge'
 import Button from '../../../../src/components/ui/Button'
 import Card from '../../../../src/components/ui/Card'
 import DropDown from '../../../../src/components/ui/DropDown'
+import SeverityBadge from '../../../../src/components/ui/SeverityBadge'
 import { useAuth } from '../../../../src/hooks/useAuth'
 import { useNow } from '../../../../src/hooks/useNow'
 import { usePermission } from '../../../../src/hooks/usePermission'
@@ -35,6 +37,7 @@ import {
 } from '../../../../src/services/tickets'
 import { formatShortDateTime, parseApiDate } from '../../../../src/utils/dates'
 import { activeTimer, formatRemaining, liveTimer, slaStatusLabels } from '../../../../src/utils/sla'
+import CaseStatusBadge from '../components/CaseStatusBadge'
 import EscalateCaseDialog from '../components/EscalateCaseDialog'
 import HandoverCaseDialog from '../components/HandoverCaseDialog'
 import IncidentReportDialog from '../components/IncidentReportDialog'
@@ -52,7 +55,7 @@ import {
   type ObservableType,
   type ObservableVerdict,
 } from '../../../../src/types/caseWork'
-import type { Severity, Ticket, TicketAssignee, TicketHistoryItem, TicketStatus } from '../../../../src/types/ticket'
+import type { Ticket, TicketAssignee, TicketHistoryItem, TicketStatus } from '../../../../src/types/ticket'
 
 /* =========================
    Types
@@ -64,28 +67,12 @@ type Tab = 'overview' | 'tasks' | 'observables' | 'alerts' | 'evidence' | 'timel
    Labels and colours
 ========================= */
 
-// The same colours as in the case list, so a case looks the same on both pages.
-const severityBadges: Record<Severity, string> = {
-  Critical: listStyles.critical,
-  High: listStyles.high,
-  Medium: listStyles.medium,
-  Low: listStyles.low,
-}
-
-const statusBadges: Record<TicketStatus, string> = {
-  New: listStyles.new,
-  Open: listStyles.investigating,
-  'Waiting on customer': listStyles.waiting,
-  Resolved: listStyles.resolved,
-  Closed: listStyles.closed,
-}
-
-const verdictBadges: Record<Observable['verdict'], string> = {
-  Malicious: listStyles.critical,
-  Suspicious: listStyles.medium,
-  Affected: listStyles.low,
-  Clean: listStyles.resolved,
-  Unknown: listStyles.new,
+const verdictTones: Record<Observable['verdict'], BadgeTone> = {
+  Malicious: 'red',
+  Suspicious: 'yellow',
+  Affected: 'gray',
+  Clean: 'green',
+  Unknown: 'outline',
 }
 
 // Shorter names in the "Change status" dropdown, so it stays narrow.
@@ -415,9 +402,9 @@ export default function CaseDetailPage() {
       <section className={styles.header}>
         <div className={styles.headerMain}>
           <div className={styles.badges}>
-            <span className={[listStyles.pill, severityBadges[ticket.severity]].join(' ')}>Severity: {ticket.severity}</span>
-            <span className={[listStyles.pill, severityBadges[ticket.priority]].join(' ')}>Priority: {ticket.priority}</span>
-            <span className={[listStyles.pill, statusBadges[ticket.status]].join(' ')}>{ticket.status}</span>
+            <SeverityBadge label="Severity" severity={ticket.severity} />
+            <SeverityBadge label="Priority" severity={ticket.priority} />
+            <CaseStatusBadge status={ticket.status} />
             <span className={listStyles.mono}>{caseReference(ticket.id)}</span>
             <span className={listStyles.muted}>{ticket.customerName}</span>
           </div>
@@ -809,7 +796,7 @@ function ObservablesCard({ observables, canEdit, busy, onAdd }: ObservablesCardP
                 <tr role="row" key={item.id}>
                   <td role="cell" data-label="Type">{item.type}</td>
                   <td role="cell" data-label="Value" className={listStyles.mono}>{item.value}</td>
-                  <td role="cell" data-label="Verdict"><span className={[listStyles.pill, verdictBadges[item.verdict]].join(' ')}>{item.verdict}</span></td>
+                  <td role="cell" data-label="Verdict"><Badge tone={verdictTones[item.verdict]}>{item.verdict}</Badge></td>
                   <td role="cell" data-label="In this case">{item.context}</td>
                 </tr>
               ))}
@@ -884,7 +871,7 @@ function AlertsCard({ alerts, canRead, now, onPageChange }: {
                   <p className={styles.alertTitle}>{alert.title}</p>
                   <p className={listStyles.muted}>{alert.source} · {alert.sourceDetail} · {formatShortDateTime(alert.timestamp, now)}</p>
                 </div>
-                <span className={[listStyles.pill, severityBadges[alert.severity]].join(' ')}>{alert.severity}</span>
+                <SeverityBadge severity={alert.severity} />
               </li>
             ))}
           </ul>
@@ -1034,8 +1021,8 @@ function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUplo
                 </p>
               </div>
               <div className={styles.evidenceLabels}>
-                {item.isSensitive && <span className={styles.sensitive}>Sensitive</span>}
-                <span className={styles.retention}>{item.retentionDays} days</span>
+                {item.isSensitive && <Badge tone="red">Sensitive</Badge>}
+                <Badge tone="blue">{item.retentionDays} days</Badge>
               </div>
             </li>
           ))}

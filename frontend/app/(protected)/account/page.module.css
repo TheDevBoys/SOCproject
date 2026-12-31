@@ -65,6 +65,11 @@
     font-size: 13px;
     overflow-wrap: anywhere;
   }
+
+  & .role {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .avatar {
@@ -78,15 +83,6 @@
   background: #1c2b4b;
   color: #fff;
   font-size: 36px;
-  font-weight: 600;
-}
-
-.role {
-  padding: 4px 9px;
-  border-radius: 16px;
-  background: #e8e2fa;
-  color: #473580;
-  font-size: 12px;
   font-weight: 600;
 }
 

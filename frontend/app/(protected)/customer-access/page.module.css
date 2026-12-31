@@ -70,20 +70,6 @@
   }
 }
 
-.requestCount {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 20px;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .requestList {
   margin: 0;
   padding: 0;
@@ -273,34 +259,6 @@
     outline: 2px solid #4264e8;
     outline-offset: 2px;
   }
-}
-
-.activeBadge,
-.readOnlyBadge,
-.noAccessBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 9px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.activeBadge {
-  background: #dcfce7;
-  color: #15803d;
-}
-
-.readOnlyBadge {
-  background: #e0e9ff;
-  color: #3353d1;
-}
-
-.noAccessBadge {
-  background: #eef2f7;
-  color: #465365;
 }
 
 .cardFooter {

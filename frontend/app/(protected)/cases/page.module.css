@@ -123,17 +123,6 @@
   }
 }
 
-.queueCount {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 9px;
-  border-radius: 20px;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .queueList {
   margin: 0;
   padding: 0;
@@ -269,58 +258,6 @@
   white-space: normal;
   color: #647184;
   font-size: 12px;
-}
-
-.pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 9px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.critical {
-  background: #fde4e4;
-  color: #a52a2a;
-}
-
-.high {
-  background: #ffedd5;
-  color: #9a3412;
-}
-
-.medium {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.low,
-.closed {
-  background: #eef2f7;
-  color: #465365;
-}
-
-.new {
-  background: #fff;
-  box-shadow: inset 0 0 0 1px #bdc9d8;
-  color: #334155;
-}
-
-.investigating {
-  background: #ece8fb;
-  color: #4b3a99;
-}
-
-.waiting {
-  background: #e0e9ff;
-  color: #3353d1;
-}
-
-.resolved {
-  background: #e3f4ea;
-  color: #1d6b3d;
 }
 
 .caseRef {

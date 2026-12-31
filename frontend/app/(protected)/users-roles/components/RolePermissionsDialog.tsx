@@ -1,3 +1,4 @@
+import Badge from '../../../../src/components/ui/Badge'
 import { roleLabel } from '../../../../src/types/roleLabels'
 import type { PermissionInfo, RoleAccess } from '../../../../src/types/role'
 import UserDialog from './UserDialog'
@@ -18,7 +19,7 @@ export default function RolePermissionsDialog({ role, permissions, onClose }: Ro
             <dt>
               {permission.name}
               {!permission.isAssignable && (
-                <span className={styles.permissionBadge}>Not assignable</span>
+                <Badge>Not assignable</Badge>
               )}
             </dt>
             <dd><code className={styles.permissionKey}>{permission.key}</code></dd>

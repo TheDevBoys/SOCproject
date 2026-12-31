@@ -1,4 +1,4 @@
-/* Case detail page. Colours of the pills come from ../page.module.css. */
+/* Case detail page. */
 
 /* ===== Header ===== */
 
@@ -405,28 +405,10 @@ select.statusSelect {
   font-family: Consolas, 'Courier New', monospace;
 }
 
-.retention {
-  padding: 2px 8px;
-  border-radius: 20px;
-  background: #e0e9ff;
-  color: #3353d1;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
 .evidenceLabels {
   display: flex;
   flex-shrink: 0;
   gap: 6px;
-}
-
-.sensitive {
-  padding: 2px 8px;
-  border-radius: 20px;
-  background: #fde8e8;
-  color: #b42318;
-  font-size: 12px;
-  white-space: nowrap;
 }
 
 .sensitiveOption {

@@ -56,20 +56,6 @@
   }
 }
 
-.countBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 20px;
-  background: #eef2f7;
-  color: #465365;
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .tableWrapper {
   width: 100%;
   overflow-x: auto;
@@ -111,28 +97,6 @@
 
 .muted {
   color: #647184 !important;
-}
-
-.activeBadge,
-.warningBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 9px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.activeBadge {
-  background: #dcfce7;
-  color: #15803d;
-}
-
-.warningBadge {
-  background: #fef3c7;
-  color: #92400e;
 }
 
 .table,
@@ -570,15 +534,6 @@
   flex-wrap: wrap;
   gap: 8px;
   font-weight: 700;
-}
-
-.permissionDetails .permissionBadge {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: #eef2ff;
-  color: #3730a3;
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .permissionList > div + div {

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import DropDown from '../ui/DropDown'
@@ -269,9 +270,9 @@ export default function CustomerSlaSettings({
   }
 
   const badge = activeSettings && (
-    <span className={activeSettings.isDefault ? styles.defaultBadge : styles.customBadge}>
+    <Badge tone={activeSettings.isDefault ? 'gray' : 'blue'}>
       {activeSettings.isDefault ? 'Standard SLA' : 'Custom SLA'}
-    </span>
+    </Badge>
   )
 
   return (

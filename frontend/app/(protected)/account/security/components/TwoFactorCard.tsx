@@ -1,5 +1,6 @@
 'use client'
 
+import Badge from '../../../../../src/components/ui/Badge'
 import Card from '../../../../../src/components/ui/Card'
 import { useAuth } from '../../../../../src/hooks/useAuth'
 import styles from '../page.module.css'
@@ -14,7 +15,7 @@ export default function TwoFactorCard() {
     <Card
       title="Two-factor authentication"
       titleId="two-factor-title"
-      badge={<span className={user.mfaEnabled ? styles.badge : styles.inactiveBadge}>{user.mfaEnabled ? 'Active' : 'Not set up'}</span>}
+      badge={<Badge tone={user.mfaEnabled ? 'green' : 'yellow'}>{user.mfaEnabled ? 'Active' : 'Not set up'}</Badge>}
     >
       <dl className={styles.details}>
         <div><dt>Method</dt><dd>{user.mfaEnabled ? 'Authenticator app' : 'None'}</dd></div>

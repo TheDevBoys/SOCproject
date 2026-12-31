@@ -1,3 +1,4 @@
+import Badge from '../../../../../src/components/ui/Badge'
 import Icon, { type IconName } from '../../../../../src/components/ui/Icon'
 import type { UserSession } from '../../../../../src/types/session'
 import { countryName } from '../../../../../src/utils/countries'
@@ -51,7 +52,7 @@ export default function SessionItem({ session, now, disabled, revoking, onRevoke
       <div className={styles.details}>
         <p className={styles.device}>
           {label}
-          {session.isCurrent && <span className={styles.current}>This session</span>}
+          {session.isCurrent && <Badge tone="green">This session</Badge>}
         </p>
         <p className={styles.meta}>
           {countryName(session.country)} · {lastActive(session, now)}

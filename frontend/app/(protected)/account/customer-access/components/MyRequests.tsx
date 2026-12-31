@@ -1,13 +1,14 @@
+import Badge, { type BadgeTone } from '../../../../../src/components/ui/Badge'
 import Card from '../../../../../src/components/ui/Card'
 import type { OpenAccessRequest } from '../../../../../src/types/customerAccess'
 import { durationText } from '../../../../../src/utils/accessRequests'
 import { formatShortDateTime } from '../../../../../src/utils/dates'
 import styles from './AccessRequests.module.css'
 
-const statusBadges: Record<OpenAccessRequest['status'], string> = {
-  Pending: styles.pending,
-  Approved: styles.approved,
-  Rejected: styles.rejected,
+const statusTones: Record<OpenAccessRequest['status'], BadgeTone> = {
+  Pending: 'yellow',
+  Approved: 'green',
+  Rejected: 'red',
 }
 
 export default function MyRequests({ requests }: { requests: OpenAccessRequest[] }) {
@@ -21,7 +22,7 @@ export default function MyRequests({ requests }: { requests: OpenAccessRequest[]
             <li key={request.id}>
               <div className={styles.requestHeader}>
                 <strong>{request.customerName}</strong>
-                <span className={[styles.badge, statusBadges[request.status]].join(' ')}>{request.status}</span>
+                <Badge tone={statusTones[request.status]}>{request.status}</Badge>
               </div>
               <p>{request.reason}</p>
               <p className={styles.meta}>

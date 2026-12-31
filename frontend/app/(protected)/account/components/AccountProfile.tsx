@@ -1,6 +1,7 @@
 'use client'
 
 import { useAuth } from '../../../../src/hooks/useAuth'
+import Badge from '../../../../src/components/ui/Badge'
 import TextField from '../../../../src/components/ui/TextField'
 import { roleLabel } from '../../../../src/types/roleLabels'
 import { canRequestAccess } from '../../../../src/utils/accessRequests'
@@ -23,7 +24,7 @@ export default function AccountProfile() {
         <div>
           <h2 id="profile-name">{user.name}</h2>
           <p>{user.email}</p>
-          <span className={styles.role}>{role}</span>
+          <Badge tone="purple" className={styles.role}>{role}</Badge>
         </div>
       </section>
       <section className={styles.card} aria-labelledby="general-title">

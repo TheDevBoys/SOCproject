@@ -15,25 +15,6 @@
   max-width: 320px;
 }
 
-.defaultBadge,
-.customBadge {
-  display: inline-flex;
-  padding: 3px 9px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.defaultBadge {
-  background: #eef2f7;
-  color: #465365;
-}
-
-.customBadge {
-  background: #e0e9ff;
-  color: #3353d1;
-}
-
 .error,
 .success {
   margin: 0;

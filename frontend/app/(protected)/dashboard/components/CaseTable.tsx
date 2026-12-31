@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import Card from '../../../../src/components/ui/Card'
+import SeverityBadge from '../../../../src/components/ui/SeverityBadge'
 import { activeTimer, formatRemaining, liveTimer } from '../../../../src/utils/sla'
 import styles from './CaseTable.module.css'
 import cardStyles from '../../../../src/components/ui/CardTable.module.css'
@@ -58,9 +59,7 @@ export default function CaseTable({ cases, now, loading }: CaseTableProps) {
                 </td>
                 <td role="cell" data-label="Customer">{item.customerName}</td>
                 <td role="cell" data-label="Severity">
-                  <span className={[styles.pill, item.severity === 'Critical' ? styles.critical : styles.high].join(' ')}>
-                    {item.severity}
-                  </span>
+                  <SeverityBadge severity={item.severity} />
                 </td>
                 <td role="cell" data-label="Remaining">
                   <span className={styles.remaining}>{remaining(item, now)}</span>

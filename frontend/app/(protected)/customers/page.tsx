@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import Badge, { type BadgeTone } from '../../../src/components/ui/Badge'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import DropDown from '../../../src/components/ui/DropDown'
@@ -28,10 +29,10 @@ const emptyCustomer: Customer = {
 
 const sectors = ['Bank', 'Healthcare', 'Government', 'Logistics', 'Retail', 'Energy', 'Education', 'Insurance']
 
-const statusBadges: Record<CustomerStatus, string> = {
-  Active: styles.activeBadge,
-  Onboarding: styles.warningBadge,
-  Inactive: styles.inactiveBadge,
+const statusTones: Record<CustomerStatus, BadgeTone> = {
+  Active: 'green',
+  Onboarding: 'yellow',
+  Inactive: 'gray',
 }
 
 type FormErrors = {
@@ -258,7 +259,7 @@ export default function CustomersPage() {
                       </button>
                     </td>
                     <td role="cell" data-label="Sector">{customer.sector}</td>
-                    <td role="cell" data-label="Status"><span className={statusBadges[customer.status]}>{customer.status}</span></td>
+                    <td role="cell" data-label="Status"><Badge tone={statusTones[customer.status]}>{customer.status}</Badge></td>
                   </tr>
                 ))}
               </tbody>

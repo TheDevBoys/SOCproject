@@ -387,63 +387,6 @@ button.smallButton {
 }
 
 /* =========================
-   Pills
-========================= */
-
-.pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 9px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.critical {
-  background: #fde4e4;
-  color: #a52a2a;
-}
-
-.high {
-  background: #fde9dc;
-  color: #a1440f;
-}
-
-.medium {
-  background: #fdf1d6;
-  color: #8a5a00;
-}
-
-.low {
-  background: #e3ebff;
-  color: #2f4fc4;
-}
-
-.triage {
-  background: #ece8fb;
-  color: #4b3a99;
-}
-
-.new {
-  background: #eef2f7;
-  color: #202731;
-}
-
-.count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 11px;
-  background: #eef2f7;
-  color: #202731;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-/* =========================
    Raw payload
 ========================= */
 

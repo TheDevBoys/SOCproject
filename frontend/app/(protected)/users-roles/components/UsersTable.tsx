@@ -1,3 +1,4 @@
+import Badge from '../../../../src/components/ui/Badge'
 import Button from '../../../../src/components/ui/Button'
 import { roleLabel } from '../../../../src/types/roleLabels'
 import type { User } from '../../../../src/types/user'
@@ -53,9 +54,9 @@ export default function UsersTable({
         <div className={styles.cardTitle}>
           <h2 id="users-heading">Users</h2>
 
-          <span className={styles.countBadge} aria-hidden={loading || Boolean(error) || undefined}>
+          <Badge count aria-hidden={loading || Boolean(error) || undefined}>
             {!loading && !error && users.length}
-          </span>
+          </Badge>
         </div>
 
         {canInviteUsers && (
@@ -134,17 +135,11 @@ export default function UsersTable({
                     </td>
 
                     <td role="cell" data-label="2FA">
-                      <span
-                        className={
-                          user.twoFactor
-                            ? styles.activeBadge
-                            : styles.warningBadge
-                        }
-                      >
+                      <Badge tone={user.twoFactor ? 'green' : 'yellow'}>
                         {user.twoFactor
                           ? 'Active'
                           : 'Not set up'}
-                      </span>
+                      </Badge>
                     </td>
 
                     <td role="cell" data-label="Last sign-in" className={styles.muted}>

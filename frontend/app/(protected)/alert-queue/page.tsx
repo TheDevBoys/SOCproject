@@ -4,9 +4,11 @@ import { Suspense, useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTopbarTitle } from '../../../src/components/layout/PageTopbar'
+import Badge, { type BadgeTone } from '../../../src/components/ui/Badge'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import SearchField from '../../../src/components/ui/SearchField'
+import SeverityBadge from '../../../src/components/ui/SeverityBadge'
 import DropDown from '../../../src/components/ui/DropDown'
 import FilterPanel from '../../../src/components/ui/FilterPanel'
 import TextField from '../../../src/components/ui/TextField'
@@ -17,7 +19,7 @@ import { assignAlert, closeAlertAsFalsePositive, getAlert, getAlertObservables, 
 import { useAuth } from '../../../src/hooks/useAuth'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { getCustomers } from '../../../src/services/customers'
-import type { Alert, AlertFilters, AlertSeverity, AlertStatus } from '../../../src/types/alert'
+import type { Alert, AlertFilters, AlertStatus } from '../../../src/types/alert'
 import type { Observable } from '../../../src/types/caseWork'
 import type { CustomerSummary } from '../../../src/types/customer'
 import { formatAge, formatShortDateTime, parseApiDate } from '../../../src/utils/dates'
@@ -26,19 +28,12 @@ import { formatAge, formatShortDateTime, parseApiDate } from '../../../src/utils
    Types
 ========================= */
 
-const severityClass: Record<AlertSeverity, string> = {
-  Critical: styles.critical,
-  High: styles.high,
-  Medium: styles.medium,
-  Low: styles.low,
-}
-
-const statusClass: Record<AlertStatus, string> = {
-  New: styles.new,
-  'In triage': styles.triage,
-  Promoted: styles.low,
-  Linked: styles.low,
-  FalsePositive: styles.new,
+const statusTones: Record<AlertStatus, BadgeTone> = {
+  New: 'outline',
+  'In triage': 'purple',
+  Promoted: 'blue',
+  Linked: 'blue',
+  FalsePositive: 'gray',
 }
 
 const statusLabels: Record<AlertStatus, string> = {
@@ -460,7 +455,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                     </td>
                     <td role="cell" data-label="Severity">
                       <span className={styles.severityCell}>
-                        <span className={`${styles.pill} ${severityClass[alert.severity]}`}>{alert.severity}</span>
+                        <SeverityBadge severity={alert.severity} />
                         <span className={styles.score}>{alert.score}</span>
                       </span>
                     </td>
@@ -478,7 +473,7 @@ function AlertListView({ filters, setFilters, now, onOpen }: AlertListViewProps)
                     <td role="cell" data-label="SLA"><SlaBadge sla={alert.sla} now={now} /></td>
                     <td role="cell" data-label="Assigned" className={alert.assignedUserName ? undefined : styles.unassigned}>{alert.assignedUserName ?? 'Unassigned'}</td>
                     <td role="cell" data-label="Status">
-                      <span className={`${styles.pill} ${statusClass[alert.status]}`}>{statusLabels[alert.status]}</span>
+                      <Badge tone={statusTones[alert.status]}>{statusLabels[alert.status]}</Badge>
                     </td>
                   </tr>
                 ))
@@ -656,8 +651,8 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
       <section className={styles.alertHeader} aria-labelledby="alert-title">
         <div className={styles.alertHeaderTop}>
           <div className={styles.alertMeta}>
-            <span className={`${styles.pill} ${severityClass[alert.severity]}`}>{alert.severity}</span>
-            <span className={`${styles.pill} ${statusClass[alert.status]}`}>{statusLabels[alert.status]}</span>
+            <SeverityBadge severity={alert.severity} />
+            <Badge tone={statusTones[alert.status]}>{statusLabels[alert.status]}</Badge>
             <span className={styles.mono}>{alertCode(alert.id)}</span>
             <span>{alert.customerName} · source: {alert.source} · {alert.sourceDetail}</span>
           </div>
@@ -698,7 +693,7 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
           <Card
             title="Observables"
             titleId="observables-title"
-            badge={observables ? <span className={styles.count}>{observables.length}</span> : undefined}
+            badge={observables ? <Badge count>{observables.length}</Badge> : undefined}
             flush
           >
             {observablesError ? (
@@ -736,7 +731,7 @@ function AlertDetailView({ alert, now, onBack, onChanged }: AlertDetailViewProps
           <Card
             title="Other alerts of this customer"
             titleId="related-title"
-            badge={!relatedLoading && !relatedError ? <span className={styles.count}>{related.length}</span> : undefined}
+            badge={!relatedLoading && !relatedError ? <Badge count>{related.length}</Badge> : undefined}
             flush
           >
             {relatedLoading ? (

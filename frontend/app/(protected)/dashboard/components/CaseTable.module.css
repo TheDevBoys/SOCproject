@@ -60,27 +60,6 @@
   line-height: 1.25;
 }
 
-.pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 58px;
-  height: 30px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.critical {
-  background: #fbeaea;
-  color: #b52b2b;
-}
-
-.high {
-  background: #fff0da;
-  color: #b44a15;
-}
-
 .remaining {
   display: inline-flex;
   align-items: center;

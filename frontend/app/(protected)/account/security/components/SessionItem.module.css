@@ -37,15 +37,6 @@
   overflow-wrap: anywhere;
 }
 
-.current {
-  padding: 2px 8px;
-  border-radius: 16px;
-  background: #e2f5e8;
-  color: #286940;
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .meta {
   margin: 0;
   color: #647184;

@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import Badge, { type BadgeTone } from '../../../src/components/ui/Badge'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import { usePermission } from '../../../src/hooks/usePermission'
@@ -19,8 +20,6 @@ import styles from './page.module.css'
 import cardStyles from '../../../src/components/ui/CardTable.module.css'
 import type { Customer } from '../../../src/types/customer'
 import type { ExpiryAction, LegalHold, RetentionDryRun, RetentionPolicy, RetentionStatus } from '../../../src/types/retention'
-
-type RetentionTone = 'short' | 'long' | 'mixed' | 'neutral'
 
 // The default retention period of a customer. Other values are shown as an override.
 const defaultCustomerDays = 90
@@ -48,11 +47,11 @@ function retentionText(policy: RetentionPolicy) {
 }
 
 // Colour of the retention pill: short (30 days), long (90 days), mixed (a choice) or neutral.
-function retentionTone(policy: RetentionPolicy): RetentionTone {
+function retentionTone(policy: RetentionPolicy): BadgeTone {
   if (policy.retentionPeriodInDays !== null) {
-    return policy.retentionPeriodInDays <= 30 ? 'short' : 'long'
+    return policy.retentionPeriodInDays <= 30 ? 'blue' : 'purple'
   }
-  return policy.retentionNote?.includes(' or ') ? 'mixed' : 'neutral'
+  return policy.retentionNote?.includes(' or ') ? 'outline' : 'gray'
 }
 
 function caseReference(id: number) {
@@ -203,7 +202,7 @@ export default function RetentionPolicyPage() {
               {policies.map(policy => (
                 <tr role="row" key={policy.id}>
                   <th role="rowheader" data-label="Data type" scope="row">{policy.dataType}</th>
-                  <td role="cell" data-label="Retention"><span className={[styles.pill, styles[retentionTone(policy)]].join(' ')}>{retentionText(policy)}</span></td>
+                  <td role="cell" data-label="Retention"><Badge tone={retentionTone(policy)}>{retentionText(policy)}</Badge></td>
                   <td role="cell" data-label="Counted from">{policy.countedFrom}</td>
                   <td role="cell" data-label="Per-customer override">{policy.canOverride ? 'Yes' : 'No'}</td>
                   <td role="cell" data-label="When expired">{expiryLabels[policy.whenExpired]}</td>
@@ -219,7 +218,7 @@ export default function RetentionPolicyPage() {
         <Card
           title="Deletion run"
           titleId="deletion-run-title"
-          badge={dryRun ? <span className={styles.successBadge}>Dry run {formatDateTime(dryRun.checkedAt)}</span> : undefined}
+          badge={dryRun ? <Badge tone="green">Dry run {formatDateTime(dryRun.checkedAt)}</Badge> : undefined}
         >
           {dryRun ? (
             <>
@@ -304,7 +303,7 @@ export default function RetentionPolicyPage() {
         <Card
           title="Legal hold"
           titleId="legal-hold-title"
-          badge={<span className={styles.warningBadge}>{holds.length} {holds.length === 1 ? 'case' : 'cases'}</span>}
+          badge={<Badge tone="yellow">{holds.length} {holds.length === 1 ? 'case' : 'cases'}</Badge>}
           flush
         >
           {holds.length === 0 ? (

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { roleLabel } from '../../../../src/types/roleLabels'
+import Badge from '../../../../src/components/ui/Badge'
 import Button from '../../../../src/components/ui/Button'
 import { roleRequest } from '../../../../src/services/roles'
 import type { RoleAccess, RoleCatalog } from '../../../../src/types/role'
@@ -102,7 +103,7 @@ export default function RoleEditor({ mode, initial, catalog, customers = [], tar
                 <span className={styles.permissionDetails}>
                   <strong className={styles.permissionTitle}>
                     {permission.name}
-                    {!permission.isAssignable && <span className={styles.permissionBadge}>Not assignable</span>}
+                    {!permission.isAssignable && <Badge>Not assignable</Badge>}
                   </strong>
                   <code className={styles.permissionKey}>{permission.key}</code>
                   <span>{permission.description}</span>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Badge, { type BadgeTone } from '../../../src/components/ui/Badge'
 import Button from '../../../src/components/ui/Button'
 import DropDown from '../../../src/components/ui/DropDown'
 import styles from './page.module.css'
@@ -22,10 +23,10 @@ const accessLabels: Record<AccessLevel, string> = {
   FullAccess: 'Full access',
 }
 
-const accessBadges: Record<AccessLevel, string> = {
-  NoAccess: styles.noAccessBadge,
-  ReadOnly: styles.readOnlyBadge,
-  FullAccess: styles.activeBadge,
+const accessTones: Record<AccessLevel, BadgeTone> = {
+  NoAccess: 'gray',
+  ReadOnly: 'blue',
+  FullAccess: 'green',
 }
 
 export default function CustomerAccessPage() {
@@ -225,7 +226,7 @@ export default function CustomerAccessPage() {
         <div className={styles.cardHeader}>
           <div className={styles.cardTitle}>
             <h2 id="requests-heading">Open access requests</h2>
-            <span className={styles.requestCount}>{requests.length}</span>
+            <Badge count tone="yellow">{requests.length}</Badge>
           </div>
         </div>
         {requestError && <p className={styles.empty} role="alert">{requestError}</p>}
@@ -361,7 +362,7 @@ export default function CustomerAccessPage() {
                                 <option value="FullAccess">{accessLabels.FullAccess}</option>
                               </DropDown>
                             ) : (
-                              <span className={accessBadges[level]}>{accessLabels[level]}</span>
+                              <Badge tone={accessTones[level]}>{accessLabels[level]}</Badge>
                             )}
                           </td>
                           <td role="cell" data-label="Expires" className={styles.muted}>{grant?.expiresAt ? new Date(parseApiDate(grant.expiresAt)).toLocaleString('en-GB') : 'No expiry'}</td>
