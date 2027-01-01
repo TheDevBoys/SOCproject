@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Button from '../../../../../src/components/ui/Button'
 import Card from '../../../../../src/components/ui/Card'
-import FormError from '../../../../../src/components/auth/FormError'
+import EmptyText from '../../../../../src/components/ui/EmptyText'
+import Message from '../../../../../src/components/ui/Message'
+import Skeleton from '../../../../../src/components/ui/Skeleton'
+import textStyles from '../../../../../src/components/ui/Text.module.css'
 import { ApiError } from '../../../../../src/services/api'
 import { getSessions, revokeOtherSessions, revokeSession } from '../../../../../src/services/sessions'
 import type { UserSession } from '../../../../../src/types/session'
@@ -92,10 +95,10 @@ export default function ActiveSessions() {
         <ul className={styles.list} aria-busy="true" aria-label="Loading sessions">
           {[0, 1, 2].map(row => (
             <li key={row} className={styles.skeletonRow}>
-              <span className={styles.skeletonIcon} />
+              <Skeleton className={styles.skeletonIcon} />
               <span className={styles.skeletonLines}>
-                <span className={styles.skeletonLine} />
-                <span className={styles.skeletonLineShort} />
+                <Skeleton className={styles.skeletonLine} />
+                <Skeleton className={styles.skeletonLineShort} />
               </span>
             </li>
           ))}
@@ -104,7 +107,7 @@ export default function ActiveSessions() {
 
       {loadError && (
         <div className={styles.state}>
-          <FormError message={loadError} />
+          <Message>{loadError}</Message>
           <Button variant="secondary" onClick={() => {
             setLoadError('')
             setSessions(null)
@@ -116,7 +119,7 @@ export default function ActiveSessions() {
       {sessions !== null && !loadError && (
         <>
           {sessions.length === 0 ? (
-            <p className={styles.empty}>No active sessions found.</p>
+            <EmptyText>No active sessions found.</EmptyText>
           ) : (
             <ul className={styles.list} aria-labelledby="sessions-title">
               {sessions.map(session => (
@@ -127,13 +130,13 @@ export default function ActiveSessions() {
           )}
 
           <div className={styles.footer}>
-            {actionError && <FormError message={actionError} />}
+            <Message>{actionError}</Message>
             {otherCount > 0 ? (
               <Button variant="secondary" disabled={busy} onClick={() => setConfirmOpen(true)}>
                 Sign out all other sessions
               </Button>
             ) : (
-              <p className={styles.note}>You are not signed in anywhere else.</p>
+              <p className={textStyles.note}>You are not signed in anywhere else.</p>
             )}
           </div>
         </>

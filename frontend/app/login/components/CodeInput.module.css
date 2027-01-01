@@ -4,20 +4,20 @@
   gap: 12px;
 }
 
-.digit {
+.digits .digit {
   width: 100%;
   min-width: 0;
   height: 56px;
   padding: 4px;
-  border: 1px solid #bdc9d8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 6px;
-  background: #fff;
-  color: #202731;
+  background: var(--color-white);
+  color: var(--color-text);
   font-size: 24px;
   text-align: center;
 
   &:focus-visible {
-    outline: 2px solid #4264e8;
+    outline: 2px solid var(--color-primary);
     outline-offset: 3px;
   }
 }
@@ -27,7 +27,7 @@
     gap: 8px;
   }
 
-  .digit {
+  .digits .digit {
     height: 48px;
   }
 }

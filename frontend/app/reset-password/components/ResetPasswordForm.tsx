@@ -1,15 +1,14 @@
 'use client'
 
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
-import Link from 'next/link'
-import TextField from '../../../src/components/ui/TextField'
 import Button from '../../../src/components/ui/Button'
 import AuthCard from '../../../src/components/auth/AuthCard'
-import FormError from '../../../src/components/auth/FormError'
-import styles from '../../invite/accept/components/AcceptInvitationForm.module.css'
+import AuthLink from '../../../src/components/auth/AuthLink'
+import NewPasswordFields from '../../../src/components/auth/NewPasswordFields'
+import Message from '../../../src/components/ui/Message'
+import styles from '../../../src/components/auth/AuthForm.module.css'
 import { resetPassword, validateResetToken } from '../../../src/services/auth'
-
-const MIN_PASSWORD_LENGTH = 12
+import { minPasswordLength, newPasswordError } from '../../../src/utils/passwords'
 
 type State =
   | { status: 'checking' }
@@ -59,13 +58,9 @@ export default function ResetPasswordForm() {
     event.preventDefault()
     if (state.status !== 'ready') return
 
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Your password must be at least ${MIN_PASSWORD_LENGTH} characters long.`)
-      return
-    }
-
-    if (password !== confirmPassword) {
-      setError('The passwords do not match.')
+    const passwordError = newPasswordError(password, confirmPassword)
+    if (passwordError) {
+      setError(passwordError)
       return
     }
 
@@ -99,13 +94,13 @@ export default function ResetPasswordForm() {
   if (state.status === 'invalid' || state.status === 'expired') {
     return (
       <AuthCard title={state.status === 'expired' ? 'Reset link expired' : 'Reset link not valid'} titleId="reset-title" size="compact">
-        <FormError
-          message={state.status === 'expired'
+        <Message layout="text">
+          {state.status === 'expired'
             ? 'This reset link has expired. Request a new one.'
             : 'This reset link is invalid or has already been used.'}
-        />
-        <Link href="/forgot-password" className={styles.link}>Request a new link</Link>
-        <p className={styles.text}><Link href="/login" className={styles.link}>Back to sign in</Link></p>
+        </Message>
+        <AuthLink href="/forgot-password">Request a new link</AuthLink>
+        <p className={styles.text}><AuthLink href="/login">Back to sign in</AuthLink></p>
       </AuthCard>
     )
   }
@@ -114,7 +109,7 @@ export default function ResetPasswordForm() {
     return (
       <AuthCard title="Password changed" titleId="reset-title" size="compact">
         <p className={styles.text}>{state.message}</p>
-        <Link href="/login" className={styles.link}>Go to sign in</Link>
+        <AuthLink href="/login">Go to sign in</AuthLink>
       </AuthCard>
     )
   }
@@ -128,30 +123,16 @@ export default function ResetPasswordForm() {
     >
       <form onSubmit={handleSubmit}>
         <div className={styles.fields}>
-          <TextField
+          <NewPasswordFields
             id="reset-password"
-            label="New password"
-            type="password"
-            autoComplete="new-password"
-            placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-            required
-            minLength={MIN_PASSWORD_LENGTH}
-            maxLength={256}
-            value={password}
-            onChange={e => { setPassword(e.target.value); setError('') }}
-          />
-          <TextField
-            id="reset-password-confirm"
-            label="Confirm new password"
-            type="password"
-            autoComplete="new-password"
-            required
-            maxLength={256}
-            value={confirmPassword}
-            onChange={e => { setConfirmPassword(e.target.value); setError('') }}
+            minLength={minPasswordLength}
+            password={password}
+            confirmation={confirmPassword}
+            onPasswordChange={value => { setPassword(value); setError('') }}
+            onConfirmationChange={value => { setConfirmPassword(value); setError('') }}
           />
         </div>
-        <FormError message={error} />
+        <Message layout="text">{error}</Message>
         <Button variant="primary" type="submit" className={styles.submit} loading={loading}>
           {loading ? 'Saving…' : 'Reset password'}
         </Button>

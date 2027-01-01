@@ -18,44 +18,20 @@
 
 .text {
   margin: 0;
-  color: #536071;
+  color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 1.6;
 }
 
-.help {
-  margin: 16px 0;
-  color: #647184;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.success {
-  margin: 12px 0 0;
-  color: #286940;
-  font-size: 12px;
-  line-height: 1.5;
+p.help {
+  margin-block: 16px;
 }
 
 .loadError {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 16px;
-  color: #b42318;
-  font-size: 13px;
-
-  & p {
-    margin: 0;
-  }
-}
-
-.empty {
-  margin: 0;
-  padding: 16px;
-  color: #647184;
-  font-size: 13px;
 }
 
 .list {
@@ -69,18 +45,12 @@
   }
 
   & li + li {
-    border-top: 1px solid #e4e9f0;
+    border-top: 1px solid var(--color-border-light);
   }
 
   & p {
     margin: 6px 0 0;
-    line-height: 1.5;
     overflow-wrap: anywhere;
-  }
-
-  & .meta {
-    color: #647184;
-    font-size: 12px;
   }
 }
 
@@ -89,33 +59,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-
-.badge {
-  padding: 4px 9px;
-  border-radius: 16px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.pending {
-  background: #fdf0d5;
-  color: #7a4b00;
-}
-
-.approved {
-  background: #e2f5e8;
-  color: #286940;
-}
-
-.readOnly {
-  background: #eef2f7;
-  color: #536071;
-}
-
-.rejected {
-  background: #fde7e5;
-  color: #b42318;
 }
 
 @media (max-width: 1100px) {

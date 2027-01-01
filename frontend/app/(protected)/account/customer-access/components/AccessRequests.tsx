@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Button from '../../../../../src/components/ui/Button'
 import Card from '../../../../../src/components/ui/Card'
+import Message from '../../../../../src/components/ui/Message'
 import { useAuth } from '../../../../../src/hooks/useAuth'
 import { getMyAccessRequests, getMyCustomers, getRequestableCustomers } from '../../../../../src/services/accessRequests'
 import type { MyCustomerAccess, OpenAccessRequest } from '../../../../../src/types/customerAccess'
@@ -70,10 +71,12 @@ function EmployeeRequests() {
   return (
     <>
       {error && (
-        <div className={styles.loadError} role="alert">
-          <p>{error}</p>
-          <Button variant="secondary" onClick={() => void load()}>Try again</Button>
-        </div>
+        <Message>
+          <div className={styles.loadError}>
+            {error}
+            <Button variant="secondary" onClick={() => void load()}>Try again</Button>
+          </div>
+        </Message>
       )}
       <div className={styles.grid}>
         <RequestAccessForm customers={customers} onSubmitted={load} />

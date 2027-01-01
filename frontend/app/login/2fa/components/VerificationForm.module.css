@@ -1,46 +1,8 @@
-/* Only what is specific to the verification form. The card, the code boxes and
-   the error text come from AuthCard, CodeInput and FormError. */
-
-.status {
-  margin: 0;
-  color: #647184;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.verify {
-  width: 100%;
-  margin-top: 18px;
-}
-
 .actions {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 20px;
-
-  & a:focus-visible {
-    outline: 2px solid #4264e8;
-    outline-offset: 3px;
-  }
-
-  & a {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: #4264e8;
-    font-size: 12px;
-    line-height: 1.5;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    cursor: pointer;
-  }
-}
-
-.help {
-  margin: 0;
-  color: #647184;
-  font-size: 12px;
-  line-height: 1.5;
+  gap: 0 12px;
+  margin-top: 8px;
 }

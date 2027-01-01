@@ -1,51 +1,39 @@
-import type { SelectHTMLAttributes } from 'react'
+import { useId, type SelectHTMLAttributes } from 'react'
+import Field, { describedBy, type FieldProps } from './Field'
+import fieldStyles from './Field.module.css'
 import styles from './DropDown.module.css'
 
-type DropDownProps = SelectHTMLAttributes<HTMLSelectElement> & {
-  id?: string
-  label?: string
-  error?: string
-  containerClassName?: string
-  fullWidth?: boolean
+type DropDownProps = SelectHTMLAttributes<HTMLSelectElement> & FieldProps & {
   loading?: boolean
 }
 
 export default function DropDown({
   id,
   label,
-  className,
-  containerClassName,
+  hint,
   error,
-  fullWidth = false,
+  containerClassName,
+  className,
   loading = false,
   disabled,
   children,
   ...props
 }: DropDownProps) {
-  const errorId = error && id ? `${id}-error` : undefined
+  const generatedId = useId()
+  const fieldId = id ?? generatedId
 
   return (
-    <div className={[styles.field, containerClassName].filter(Boolean).join(' ')}>
-      {label && (<label className={styles.label} htmlFor={id}>{label}</label>)}
+    <Field id={fieldId} label={label} hint={hint} error={error} containerClassName={containerClassName}>
       <select
         {...props}
-        id={id}
+        id={fieldId}
         disabled={disabled || loading}
-        className={[styles.dropDown, fullWidth && styles.fullWidth, className].filter(Boolean).join(' ')}
+        className={[fieldStyles.control, styles.dropDown, className].filter(Boolean).join(' ')}
         aria-invalid={error ? true : props['aria-invalid']}
-        aria-describedby={
-          [props['aria-describedby'], errorId]
-            .filter(Boolean)
-            .join(' ') || undefined
-        }
+        aria-describedby={describedBy(fieldId, { hint, error }, props['aria-describedby'])}
       >
         {children}
       </select>
-      {error && (
-        <span id={errorId} className={styles.error} role="alert">
-          {error}
-        </span>
-      )}
-    </div>
+    </Field>
   )
 }

@@ -19,46 +19,36 @@
 }
 
 .clock {
-  font-size: 10px;
-  opacity: 0.8;
+  font-size: 12px;
 }
 
 /* Colours follow the SLA document: orange = at risk, red = breached. */
 .OnTrack {
-  background: #e3f4ea;
-  color: #1d6b3d;
+  background: var(--color-success-surface);
+  color: var(--color-success);
 }
 
 .AtRisk {
-  background: #ffedd5;
-  color: #9a3412;
+  background: var(--color-orange-surface);
+  color: var(--color-orange);
 }
 
 .Breached {
-  background: #fde4e4;
-  color: #a52a2a;
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
 }
 
 .Paused {
-  background: #e0e9ff;
-  color: #3353d1;
+  background: var(--color-primary-surface);
+  color: var(--color-primary-dark);
 }
 
 .Met {
-  background: #eef2f7;
-  color: #465365;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
 }
 
 .none {
-  background: #eef2f7;
-  color: #647184;
-}
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
 }

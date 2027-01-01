@@ -14,7 +14,7 @@ export default function Page() {
       description={
         <ul className={styles.benefits}>
           <li>Strictly separated customer environments</li>
-          <li>All data stored in the Netherlands</li>
+          <li>All data stored in Denmark</li>
           <li>Two-factor authentication on every account</li>
         </ul>
       }

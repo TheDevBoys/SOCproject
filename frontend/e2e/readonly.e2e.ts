@@ -34,6 +34,8 @@ for (const [section, controls] of [
     await expect(page.getByText('Investigate unusual activity')).toBeVisible()
     await expect(page.getByRole('main').getByLabel(controls)).toHaveCount(0)
     await expect(button(page, controls)).toHaveCount(0)
+    await expect(button(page, /^More actions/)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Export (PDF)' })).toBeVisible()
   })
 }
 

@@ -1,4 +1,5 @@
 import Card from '../../../../src/components/ui/Card'
+import textStyles from '../../../../src/components/ui/Text.module.css'
 import type { ReportDailyCount, ReportPeriod } from '../../../../src/types/reports'
 import { formatCompact, formatDay, formatNumber } from '../format'
 import styles from './AlertsChart.module.css'
@@ -28,7 +29,7 @@ export default function AlertsChart({ perDay, period }: AlertsChartProps) {
     <Card title="Alerts per day" titleId="alerts-per-day" subtitle={`UTC, last ${period} days`} flush>
       <div className={styles.content}>
         {!peak || peak.count === 0 ? (
-          <p className={styles.empty}>No alerts were received in this period.</p>
+          <p className={textStyles.note}>No alerts were received in this period.</p>
         ) : (
           <>
             <div className={styles.chart}>

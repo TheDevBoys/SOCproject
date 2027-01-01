@@ -6,8 +6,9 @@ import { inviteUser } from '../../../../src/services/invitation'
 import { roleLabel } from '../../../../src/types/roleLabels'
 import type { RoleAccess } from '../../../../src/types/role'
 import type { UserRole } from '../../../../src/types/user'
-import UserDialog from './UserDialog'
-import styles from '../page.module.css'
+import Dialog, { DialogActions, DialogForm } from '../../../../src/components/ui/Dialog'
+import DropDown from '../../../../src/components/ui/DropDown'
+import TextField from '../../../../src/components/ui/TextField'
 
 type InviteUserDialogProps = {
   roles?: RoleAccess[]
@@ -65,118 +66,57 @@ export default function InviteUserDialog({ roles, customers, onClose, onInvited 
   }
 
   return (
-    <UserDialog title="Invite a new user"
+    <Dialog title="Invite a new user"
       description="Send an invitation to create an account in the SOC management system."
       busy={inviting} onClose={closeInviteForm}>
-      <form
-        onSubmit={handleInvite}
-        className={styles.inviteForm}
-      >
-        {/* FULL NAME */}
-
-        <div className={styles.inviteField}>
-          <label
-            htmlFor="invite-name"
-            className={styles.inviteLabel}
-          >
-            Full name
-          </label>
-
-          <input
-            id="invite-name"
-            className={styles.inviteInput}
-            type="text"
-            value={inviteName}
-            onChange={event =>
-              setInviteName(event.target.value)
-            }
-            required
-            maxLength={100}
-            autoComplete="name"
-            disabled={inviting}
-            placeholder="Enter full name"
-            autoFocus
-          />
-        </div>
-
-        {/* EMAIL */}
-
-        <div className={styles.inviteField}>
-          <label
-            htmlFor="invite-email"
-            className={styles.inviteLabel}
-          >
-            Email address
-          </label>
-
-          <input
-            id="invite-email"
-            className={styles.inviteInput}
-            type="email"
-            value={inviteEmail}
-            onChange={event =>
-              setInviteEmail(event.target.value)
-            }
-            required
-            autoComplete="email"
-            disabled={inviting}
-            placeholder="name@company.com"
-          />
-
-          <p className={styles.inviteHint}>
-            An invitation link will be sent to this address.
-          </p>
-        </div>
-
-        {/* ROLE */}
-
-        <div className={styles.inviteField}>
-          <label
-            htmlFor="invite-role"
-            className={styles.inviteLabel}
-          >
-            User role
-          </label>
-
-          <select
-            id="invite-role"
-            className={styles.inviteInput}
-            value={inviteRole}
-            onChange={event =>
-              setInviteRole(event.target.value as UserRole)
-            }
-            required
-            disabled={inviting}
-          >
-            {availableRoles.map(role => (
-              <option key={role} value={role}>
-                {roleLabel(role, roles?.find(item => item.name === role)?.displayName)}
-              </option>
-            ))}
-          </select>
-
-          <p className={styles.inviteHint}>
-            This role determines the user's permissions.
-          </p>
-        </div>
-
-        {/* ERROR MESSAGE */}
-
+      <DialogForm onSubmit={handleInvite}>
+        <TextField
+          id="invite-name"
+          label="Full name"
+          value={inviteName}
+          onChange={event => setInviteName(event.target.value)}
+          required
+          maxLength={100}
+          autoComplete="name"
+          disabled={inviting}
+          placeholder="Enter full name"
+          data-autofocus
+        />
+        <TextField
+          id="invite-email"
+          label="Email address"
+          hint="An invitation link will be sent to this address."
+          type="email"
+          value={inviteEmail}
+          onChange={event => setInviteEmail(event.target.value)}
+          required
+          autoComplete="email"
+          disabled={inviting}
+          placeholder="name@company.com"
+        />
+        <DropDown
+          id="invite-role"
+          label="User role"
+          hint="This role determines the user's permissions."
+          value={inviteRole}
+          onChange={event => setInviteRole(event.target.value as UserRole)}
+          required
+          disabled={inviting}
+        >
+          {availableRoles.map(role => (
+            <option key={role} value={role}>
+              {roleLabel(role, roles?.find(item => item.name === role)?.displayName)}
+            </option>
+          ))}
+        </DropDown>
         {inviteRole === 'Customer' && (
-          <label className={styles.inviteField}>
-            Customer
-            <select className={styles.inviteInput} required disabled={inviting}
-              value={inviteCustomer} onChange={event => setInviteCustomer(event.target.value)}>
-              <option value="">Select a customer</option>
-              {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-            </select>
-          </label>
+          <DropDown label="Customer" required disabled={inviting}
+            value={inviteCustomer} onChange={event => setInviteCustomer(event.target.value)}>
+            <option value="">Select a customer</option>
+            {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+          </DropDown>
         )}
-
-        {/* ACTION BUTTONS */}
-
-        <div className={styles.inviteActions}>
-          {inviteError && <p role="alert" className={styles.inviteError}>{inviteError}</p>}
+        <DialogActions error={inviteError}>
           <Button variant="secondary"
             type="button"
             disabled={inviting}
@@ -193,8 +133,8 @@ export default function InviteUserDialog({ roles, customers, onClose, onInvited 
               ? 'Sending invitation...'
               : 'Send invitation'}
           </Button>
-        </div>
-      </form>
-    </UserDialog>
+        </DialogActions>
+      </DialogForm>
+    </Dialog>
   )
 }

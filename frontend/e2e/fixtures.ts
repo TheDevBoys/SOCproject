@@ -40,6 +40,7 @@ export const test = base.extend<Fixtures>({
 
 export { expect }
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
+export const openMenu = (page: Page) => button(page, /^More actions for CASE-/).click()
 export const row = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text })
 export const field = (page: Page, name: string) => page.getByLabel(name, { exact: true })
 export const caseReference = (id: number) => 'CASE-' + String(id).padStart(4, '0')

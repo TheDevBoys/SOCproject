@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import styles from './page.module.css'
+import Card from '../../../src/components/ui/Card'
 import DropDown from '../../../src/components/ui/DropDown'
+import EmptyText from '../../../src/components/ui/EmptyText'
+import Message from '../../../src/components/ui/Message'
+import Page, { PageHeader } from '../../../src/components/ui/Page'
 import Button from '../../../src/components/ui/Button'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { getReport, recordReportExport } from '../../../src/services/reports'
@@ -63,12 +67,8 @@ export default function ReportsPage() {
   const selectedCustomer = customers.find(customer => customer.id === report?.customerId)
 
   return (
-    <main className={styles.main}>
-      <div className={styles.reportsHeader}>
-        <div>
-          <h1>SOC reports</h1>
-          <p>How the SOC performs over a longer period. The dashboard shows what is happening now; this page shows the trend.</p>
-        </div>
+    <Page className={styles.page}>
+      <PageHeader title="SOC reports" description="How the SOC performs over a longer period. The dashboard shows what is happening now; this page shows the trend.">
         {canReadReports && (
           <DropDown
             aria-label="Reporting period"
@@ -81,10 +81,10 @@ export default function ReportsPage() {
             ))}
           </DropDown>
         )}
-      </div>
+      </PageHeader>
 
       {!canReadReports ? (
-        <p className={styles.message} role="alert">You do not have permission to view reports.</p>
+        <Message>You do not have permission to view reports.</Message>
       ) : (
         <>
           <ReportFilters
@@ -101,12 +101,14 @@ export default function ReportsPage() {
           {loading ? (
             <ReportSkeleton />
           ) : error || !report ? (
-            <div className={styles.message} role="alert">
-              <p>{error ?? 'Could not load the report. Try again in a moment.'}</p>
-              <Button variant="secondary" type="button" onClick={() => setAttempt(value => value + 1)}>Try again</Button>
-            </div>
+            <Message>
+              <div className={styles.loadError}>
+                {error ?? 'Could not load the report. Try again in a moment.'}
+                <Button variant="secondary" type="button" onClick={() => setAttempt(value => value + 1)}>Try again</Button>
+              </div>
+            </Message>
           ) : report.customers.length === 0 ? (
-            <p className={styles.message}>You do not have access to any customers yet, so there is no report data to show.</p>
+            <Card label="Report"><EmptyText>You do not have access to any customers yet, so there is no report data to show.</EmptyText></Card>
           ) : (
             <>
               <p className={styles.periodSummary}>
@@ -154,22 +156,18 @@ export default function ReportsPage() {
               </div>
 
               {report.customerId === null && (
-                <div className={styles.reportsTable}>
-                  <CustomerActivityTable
-                    customers={report.customers}
-                    alertsPerCustomer={report.alerts.perCustomer}
-                    casesPerCustomer={report.cases.perCustomer}
-                  />
-                </div>
+                <CustomerActivityTable
+                  customers={report.customers}
+                  alertsPerCustomer={report.alerts.perCustomer}
+                  casesPerCustomer={report.cases.perCustomer}
+                />
               )}
 
-              <div className={styles.reportsTable}>
-                <SLAComplianceTable sla={report.sla} />
-              </div>
+              <SLAComplianceTable sla={report.sla} />
             </>
           )}
         </>
       )}
-    </main>
+    </Page>
   )
 }

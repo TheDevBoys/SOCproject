@@ -1,5 +1,3 @@
-/* Case detail page. Colours of the pills come from ../page.module.css. */
-
 /* ===== Header ===== */
 
 .header {
@@ -7,14 +5,10 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 20px;
-  padding: 20px;
-  border: 1px solid #d7dee8;
-  border-radius: 8px;
-  background: #fff;
 
   & h1 {
     margin: 14px 0;
-    color: #202731;
+    color: var(--color-text);
     font-size: 20px;
   }
 }
@@ -43,14 +37,12 @@
 }
 
 /* Same height as the buttons next to it. */
-.statusSelect {
+select.statusSelect {
   min-height: 40px;
 }
 
-.hint {
-  margin: 12px 0 0;
-  color: #647184;
-  font-size: 12px;
+p.hint {
+  margin-top: 12px;
 }
 
 /* ===== SLA countdown ===== */
@@ -62,15 +54,15 @@
 
 .slaLabel {
   margin: 0;
-  color: #647184;
-  font-size: 11px;
+  color: var(--color-text-muted);
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .slaTime {
   margin: 4px 0 8px;
-  color: #202731;
+  color: var(--color-text);
   font-family: Consolas, 'Courier New', monospace;
   font-size: 24px;
   font-weight: 700;
@@ -78,57 +70,14 @@
   & span {
     display: inline-block;
     margin-left: 8px;
-    color: #647184;
+    color: var(--color-text-muted);
     font-size: 12px;
     font-weight: 400;
   }
 }
 
-.slaBar {
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: #eef2f7;
-
-  & div {
-    height: 100%;
-    background: #1d6b3d;
-  }
-}
-
-/* Colour of the countdown and the bar per SLA status. */
 .slaTime.AtRisk { color: #c2410c; }
-.slaTime.Breached { color: #a52a2a; }
-.slaBar .AtRisk { background: #ea7a2e; }
-.slaBar .Breached { background: #a52a2a; }
-.slaBar .Paused { background: #94a3b8; }
-
-/* ===== Tabs ===== */
-
-.tabs {
-  display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  border-bottom: 1px solid #d7dee8;
-  scrollbar-width: thin;
-
-  & button {
-    padding: 10px 12px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: none;
-    color: #334155;
-    font-size: 13px;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-}
-
-.selectedTab {
-  border-bottom-color: #4264e8 !important;
-  color: #4264e8 !important;
-  font-weight: 600;
-}
+.slaTime.Breached { color: var(--color-danger); }
 
 /* ===== Layout: wide left column, narrow right column ===== */
 
@@ -137,10 +86,6 @@
   grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
   gap: 20px;
   align-items: start;
-
-  @media (max-width: 1000px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .column {
@@ -152,14 +97,6 @@
 
 /* ===== Shared card parts ===== */
 
-.sampleBadge {
-  padding: 2px 8px;
-  border-radius: 20px;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 11px;
-}
-
 .count {
   margin-left: auto;
   white-space: nowrap;
@@ -169,7 +106,7 @@
 
 .text {
   margin: 0;
-  color: #334155;
+  color: var(--color-text-soft);
   font-size: 13px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -188,37 +125,35 @@
   }
 }
 
-/* ===== Properties ===== */
+/* ===== Lists inside the cards ===== */
 
-.properties {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 10px 20px;
+.taskList,
+.alertList,
+.chat,
+.evidence,
+.timeline {
   margin: 0;
-  font-size: 13px;
+  padding: 0;
+  list-style: none;
 
-  & dt {
-    color: #647184;
-  }
-
-  & dd {
-    margin: 0;
-    color: #202731;
+  & li {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--color-border-light);
   }
 }
 
-/* ===== Tasks ===== */
+.taskList,
+.alertList,
+.chat,
+.timeline {
+  font-size: 13px;
+}
 
-.progress {
-  height: 6px;
-  margin: 12px 16px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: #eef2f7;
-
-  & div {
-    height: 100%;
-    background: #1d6b3d;
+.alertList,
+.evidence {
+  & p {
+    margin: 0;
+    font-size: 12px;
   }
 }
 
@@ -230,106 +165,79 @@
   container-type: inline-size;
 }
 
-.taskList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* ===== Forms inside the cards (add task, add observable, chat, upload) ===== */
 
-  & li {
-    display: grid;
-    grid-template-columns: 20px minmax(0, 1fr) 160px 110px;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 16px;
-    border-bottom: 1px solid #eef2f7;
-    font-size: 13px;
+.inlineForm,
+.observableForm {
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border-light);
+
+  & button {
+    white-space: nowrap;
   }
+}
+
+/* One row: text field that fills the space, button on the right. */
+.inlineForm {
+  display: flex;
+}
+
+/* Type, value, verdict, context, button. Wraps on narrow cards. */
+.observableForm {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1.4fr) 120px minmax(0, 1fr) auto;
+}
+
+.formField {
+  flex: 1;
+  width: 100%;
+}
+
+/* ===== Tasks ===== */
+
+.progress {
+  margin: 12px 16px;
+}
+
+.taskList li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 160px 110px;
+  align-items: center;
+  gap: 12px;
+}
+
+.taskCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  margin: 0 -2px;
 }
 
 .taskDone span:nth-of-type(1) {
-  color: #647184;
-}
-
-/* ===== Observables table ===== */
-
-.tableScroll {
-  overflow-x: auto;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-
-  & th {
-    padding: 10px 16px;
-    border-bottom: 1px solid #dce2eb;
-    color: #647184;
-    font-size: 11px;
-    font-weight: 600;
-    text-align: left;
-    text-transform: uppercase;
-  }
-
-  & td {
-    padding: 12px 16px;
-    border-bottom: 1px solid #eef2f7;
-  }
+  color: var(--color-text-muted);
 }
 
 /* ===== Linked alerts ===== */
 
-.alertPager {
-  display: flex;
+.alertList li {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) auto;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 16px;
-  color: #647184;
-  font-size: 12px;
-
-  & span {
-    margin-right: auto;
-  }
-}
-
-.alertList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  & li {
-    display: grid;
-    grid-template-columns: 90px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 16px;
-    border-bottom: 1px solid #eef2f7;
-    font-size: 13px;
-  }
-
-  & p {
-    margin: 0;
-    font-size: 12px;
-  }
+  gap: 12px;
 }
 
 .alertTitle {
-  color: #4264e8;
+  color: var(--color-primary);
   font-weight: 600;
 }
 
 /* ===== Case chat ===== */
 
 .chat {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
   & li {
     padding: 12px 16px;
-    border-bottom: 1px solid #eef2f7;
-    font-size: 13px;
   }
 
   & p {
@@ -337,21 +245,10 @@
   }
 }
 
-.internal,
-.external {
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 11px;
-}
-
-.internal {
-  background: #eef2f7;
-  color: #334155;
-}
-
-.external {
-  background: #e0e9ff;
-  color: #3353d1;
+/* Keep line breaks the writer typed. */
+.messageText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .chatForm {
@@ -360,16 +257,6 @@
   align-items: flex-start;
   gap: 10px;
   padding: 16px;
-
-  & textarea {
-    width: 100%;
-    min-height: 60px;
-    padding: 8px;
-    border: 1px solid #d7dee8;
-    border-radius: 6px;
-    font: inherit;
-    font-size: 13px;
-  }
 }
 
 .chatOptions {
@@ -380,38 +267,25 @@
 
 /* ===== Evidence ===== */
 
-.evidence {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  & li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 16px;
-    border-bottom: 1px solid #eef2f7;
-  }
-
-  & p {
-    margin: 0;
-    font-size: 12px;
-  }
+.evidence li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .fileName {
-  color: #4264e8;
+  color: var(--color-primary);
   font-family: Consolas, 'Courier New', monospace;
 }
 
-.retention {
-  padding: 2px 8px;
-  border-radius: 20px;
-  background: #e0e9ff;
-  color: #3353d1;
-  font-size: 11px;
-  white-space: nowrap;
+a.fileName {
+  font-size: 12px;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 .evidenceLabels {
@@ -420,13 +294,17 @@
   gap: 6px;
 }
 
-.sensitive {
-  padding: 2px 8px;
-  border-radius: 20px;
-  background: #fde8e8;
-  color: #b42318;
-  font-size: 11px;
-  white-space: nowrap;
+.uploadForm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+
+  & input[type='file'] {
+    max-width: 100%;
+    font-size: 12px;
+  }
 }
 
 .sensitiveOption {
@@ -437,19 +315,10 @@
 
 /* ===== Timeline ===== */
 
-.timeline {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  & li {
-    display: grid;
-    grid-template-columns: 170px minmax(0, 1fr) auto;
-    gap: 12px;
-    padding: 10px 16px;
-    border-bottom: 1px solid #eef2f7;
-    font-size: 13px;
-  }
+.timeline li {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) auto;
+  gap: 12px;
 }
 
 /* Explanation and attention points under a "Handed over to ..." line. Line breaks are kept. */
@@ -458,12 +327,12 @@
   gap: 2px;
   margin: 6px 0 0;
   padding: 8px 10px;
-  border-left: 3px solid #c7d2fe;
+  border-left: 3px solid var(--color-border-selected);
   border-radius: 4px;
-  background-color: #f8fafc;
+  background-color: var(--color-surface-subtle);
 
   & dt {
-    color: #647184;
+    color: var(--color-text-muted);
     font-size: 12px;
     font-weight: 600;
   }
@@ -474,7 +343,18 @@
     overflow-wrap: anywhere;
   }
 }
+
 /* ===== Smaller screens ===== */
+
+@media (max-width: 1200px) {
+  .observableForm {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+    & button {
+      justify-self: start;
+    }
+  }
+}
 
 /* Tablet: the SLA box moves under the title and actions. */
 @media (max-width: 1100px) {
@@ -485,26 +365,38 @@
   .sla {
     min-width: 0;
     padding-top: 16px;
-    border-top: 1px solid #eef2f7;
+    border-top: 1px solid var(--color-border-light);
     text-align: left;
   }
 }
 
-/* Phone: less padding, full-width actions and stacked rows. */
-@media (max-width: 640px) {
-  .header {
-    padding: 16px;
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
-    & h1 {
-      font-size: 18px;
-    }
+@media (max-width: 700px) {
+  .uploadForm {
+    width: 100%;
+    min-width: 0;
   }
 
-  .actions > * {
+  a.fileName {
+    display: inline-block;
+  }
+}
+
+@media (max-width: 640px) {
+  .header h1 {
+    font-size: 18px;
+  }
+
+  .actions > :not(:has([popover])) {
     flex: 1 1 140px;
   }
 
-  .actions button,
+  .actions > button,
   .statusSelect {
     width: 100%;
   }
@@ -524,7 +416,7 @@
     & span:nth-of-type(2),
     & span:nth-of-type(3) {
       grid-column: 2;
-      color: #647184;
+      color: var(--color-text-muted);
       font-size: 12px;
     }
   }
@@ -540,89 +432,5 @@
   .timeline li {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
-  }
-}
-
-/* ===== Forms inside the cards (add task, add observable, chat, upload) ===== */
-
-.input {
-  min-height: 34px;
-  padding: 6px 10px;
-  border: 1px solid #bdc9d8;
-  border-radius: 6px;
-  background-color: #fff;
-  color: #202731;
-  font: inherit;
-  font-size: 13px;
-
-  &:focus-visible {
-    outline: 2px solid #4264e8;
-    outline-offset: 1px;
-  }
-}
-
-/* One row: text field that fills the space, button on the right. */
-.inlineForm {
-  display: flex;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid #eef2f7;
-
-  & .input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  & button {
-    white-space: nowrap;
-  }
-}
-
-/* Type, value, verdict, context, button. Wraps on narrow cards. */
-.observableForm {
-  display: grid;
-  grid-template-columns: 130px minmax(0, 1.4fr) 120px minmax(0, 1fr) auto;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid #eef2f7;
-
-  & button {
-    white-space: nowrap;
-  }
-
-  @media (max-width: 1200px) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-
-    & button {
-      justify-self: start;
-    }
-  }
-}
-
-.uploadForm {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 12px;
-
-  & input[type='file'] {
-    max-width: 100%;
-    font-size: 12px;
-  }
-}
-
-/* Keep line breaks the writer typed. */
-.messageText {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-a.fileName {
-  font-size: 12px;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
   }
 }

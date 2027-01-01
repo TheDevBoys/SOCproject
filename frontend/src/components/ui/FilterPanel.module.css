@@ -1,0 +1,36 @@
+.toggle.toggle {
+  display: none;
+}
+
+.panel {
+  display: contents;
+}
+
+@media screen and (max-width: 700px) {
+  .toggle.toggle {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+
+    &::after {
+      content: '';
+      width: 7px;
+      height: 7px;
+      margin: 0 4px 4px 0;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(45deg);
+    }
+
+    &[aria-expanded='true']::after {
+      margin-bottom: -4px;
+      transform: rotate(225deg);
+    }
+  }
+
+  .panel:not(.open) {
+    display: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { test, expect, button, field, row } from './fixtures'
+import { test, expect, button, field, openMenu, row } from './fixtures'
 
 test('Create a case for the selected customer', async ({ admin }) => {
   await admin.goto('/cases')
@@ -55,6 +55,7 @@ test('Escalation moves the case to Tier 2 and records the reason', async ({ admi
 test('Owner hands over a case to a colleague', async ({ page, login, data }) => {
   await login('Boran')
   await page.goto('/cases/' + data.active)
+  await openMenu(page)
   await button(page, 'Hand over').click()
   await field(page, 'Hand over to').selectOption({ label: data.accounts.Erim.name + ' (Superuser)' })
   await field(page, 'Explanation').fill('Continue on next shift')
@@ -127,6 +128,7 @@ test('An escalated case waits in the queue until an analyst picks it up', async 
 test('Handover requires a colleague and an explanation', async ({ page, login, data }) => {
   await login('Boran')
   await page.goto('/cases/' + data.active)
+  await openMenu(page)
   await button(page, 'Hand over').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Hand over' }).click()
@@ -143,6 +145,7 @@ test('A case closed in another window can no longer be escalated', async ({ admi
   const other = await admin.context().newPage()
   await other.goto('/cases/' + data.active)
   other.once('dialog', dialog => dialog.accept())
+  await openMenu(other)
   await button(other, 'Close case').click()
   await expect(button(other, 'Create report')).toBeVisible()
   const dialog = admin.getByRole('dialog')
@@ -187,6 +190,7 @@ test('Assigning a case makes the colleague its owner', async ({ admin, data }) =
 test('Unassigning returns the case to the queue of its tier', async ({ page, login, data }) => {
   await login('Boran')
   await page.goto('/cases/' + data.active)
+  await openMenu(page)
   await button(page, 'Unassign').click()
   await expect(button(page, 'Assign to me')).toBeVisible()
   await page.goto('/cases')

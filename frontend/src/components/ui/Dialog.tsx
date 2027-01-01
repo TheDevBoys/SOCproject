@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react'
-import styles from '../page.module.css'
+import { useEffect, useId, useRef, type FormHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
+import Message from './Message'
+import styles from './Dialog.module.css'
 
 // The backdrop belongs to the dialog element, so compare the position with the visible box.
 function isOutside(event: MouseEvent<HTMLDialogElement>) {
@@ -11,13 +12,15 @@ function isOutside(event: MouseEvent<HTMLDialogElement>) {
   return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom
 }
 
-export default function UserDialog({ title, description, busy = false, onClose, children }: {
+type DialogProps = {
   title: string
   description?: string
   busy?: boolean
   onClose: () => void
   children: ReactNode
-}) {
+}
+
+export default function Dialog({ title, description, busy = false, onClose, children }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const pressedOutside = useRef(false)
   const heading = useId()
@@ -47,15 +50,32 @@ export default function UserDialog({ title, description, busy = false, onClose, 
         // releasing the mouse outside also gives a click on the dialog element.
         if (!busy && pressedOutside.current && isOutside(event)) onClose()
       }}>
-      <div className={styles.dialogHeader}>
+      <div className={styles.header}>
         <div>
-          <h2 id={heading} className={styles.dialogTitle}>{title}</h2>
-          {description && <p id={descriptionId} className={styles.dialogDescription}>{description}</p>}
+          <h2 id={heading} className={styles.title}>{title}</h2>
+          {description && <p id={descriptionId} className={styles.description}>{description}</p>}
         </div>
-        <button type="button" className={styles.dialogClose} aria-label="Close dialog"
+        <button type="button" className={styles.close} aria-label="Close dialog"
           disabled={busy} onClick={onClose}>×</button>
       </div>
       {children}
     </dialog>
+  )
+}
+
+export function DialogForm(props: FormHTMLAttributes<HTMLFormElement>) {
+  return <form {...props} className={styles.body} />
+}
+
+export function DialogBody({ children }: { children: ReactNode }) {
+  return <div className={styles.body}>{children}</div>
+}
+
+export function DialogActions({ error, children }: { error?: string | null; children: ReactNode }) {
+  return (
+    <div className={styles.actions}>
+      {error && <div className={styles.error}><Message>{error}</Message></div>}
+      {children}
+    </div>
   )
 }

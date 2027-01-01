@@ -40,7 +40,7 @@ export default function DailyAlertsChart({ perHour }: DailyAlertsChartProps) {
           <span>-6 h</span>
           <span>now</span>
         </div>
-        <p>
+        <p className={styles.description}>
           Peak: <strong>{peak} alerts/hour</strong> · average {average.toFixed(1)}/hour · {total} in total
         </p>
       </div>

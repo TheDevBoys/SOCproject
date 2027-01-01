@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, button, caseReference, day, field, row } from './fixtures'
+import { test, expect, button, caseReference, day, field, openMenu, row } from './fixtures'
 
 test.beforeEach(async ({ admin }) => {
   await admin.goto('/audit-log')
@@ -53,15 +53,18 @@ test('Case actions are logged with actor and case number', async ({ admin, data 
   await field(admin, 'Reason').fill('Needs deeper analysis')
   await admin.getByRole('dialog').getByRole('button', { name: 'Escalate to Tier 2' }).click()
   await button(admin, 'Assign to me').click()
+  await openMenu(admin)
   await expect(button(admin, 'Unassign')).toBeVisible()
   const download = admin.waitForEvent('download')
   await admin.getByRole('link', { name: 'Export (PDF)' }).click()
   await (await download).path()
   admin.once('dialog', dialog => dialog.accept())
+  await openMenu(admin)
   await button(admin, 'Close case').click()
   await button(admin, 'Create report').click()
   await admin.getByRole('textbox', { name: 'Summary' }).fill('Incident contained and verified.')
   await admin.getByRole('dialog').getByRole('button', { name: 'Create report' }).click()
+  await openMenu(admin)
   await expect(admin.getByRole('link', { name: 'Report (PDF)' })).toBeVisible()
   await admin.goto('/audit-log')
   await field(admin, 'Action Type').selectOption({ label: 'Cases' })

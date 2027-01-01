@@ -1,19 +1,17 @@
 'use client'
 
 import { useEffect, useState, type SubmitEvent } from 'react'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import TextField from '../../../../src/components/ui/TextField'
 import Button from '../../../../src/components/ui/Button'
 import AuthCard from '../../../../src/components/auth/AuthCard'
-import FormError from '../../../../src/components/auth/FormError'
-import styles from './AcceptInvitationForm.module.css'
+import AuthLink from '../../../../src/components/auth/AuthLink'
+import NewPasswordFields from '../../../../src/components/auth/NewPasswordFields'
+import Message from '../../../../src/components/ui/Message'
+import styles from '../../../../src/components/auth/AuthForm.module.css'
 import { ApiError } from '../../../../src/services/api'
 import { acceptInvitation, validateInvitation } from '../../../../src/services/invitation'
+import { minPasswordLength, newPasswordError } from '../../../../src/utils/passwords'
 import type { ValidateInvitationResponse } from '../../../../src/types/invitation'
-
-const MIN_PASSWORD_LENGTH = 12
-const MAX_PASSWORD_LENGTH = 256
 
 type State =
   | { status: 'checking' }
@@ -68,17 +66,9 @@ export default function AcceptInvitationForm() {
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (
-      password.length < MIN_PASSWORD_LENGTH ||
-      password.length > MAX_PASSWORD_LENGTH ||
-      password.trim().length === 0
-    ) {
-      setError('Password must be between 12 and 256 characters and cannot contain only whitespace.')
-      return
-    }
-
-    if (password !== confirmPassword) {
-      setError('The passwords do not match.')
+    const passwordError = newPasswordError(password, confirmPassword)
+    if (passwordError) {
+      setError(passwordError)
       return
     }
 
@@ -106,9 +96,9 @@ export default function AcceptInvitationForm() {
   if (state.status === 'invalid') {
     return (
       <AuthCard title="Invitation not valid" titleId="invite-title">
-        <FormError message={state.message} />
+        <Message layout="text">{state.message}</Message>
         <p className={styles.text}>Ask an administrator to send you a new invitation.</p>
-        <Link href="/login" className={styles.link}>Back to sign in</Link>
+        <AuthLink href="/login">Back to sign in</AuthLink>
       </AuthCard>
     )
   }
@@ -116,7 +106,7 @@ export default function AcceptInvitationForm() {
   if (state.status === 'error') {
     return (
       <AuthCard title="Activate your account" titleId="invite-title">
-        <FormError message={state.message} />
+        <Message layout="text">{state.message}</Message>
         <Button
           variant="primary"
           type="button"
@@ -125,7 +115,7 @@ export default function AcceptInvitationForm() {
         >
           Try again
         </Button>
-        <Link href="/login" className={styles.link}>Back to sign in</Link>
+        <AuthLink href="/login">Back to sign in</AuthLink>
       </AuthCard>
     )
   }
@@ -141,30 +131,18 @@ export default function AcceptInvitationForm() {
     >
       <form onSubmit={handleSubmit}>
         <div className={styles.fields}>
-          <TextField
+          <NewPasswordFields
             id="invite-password"
             label="Password"
-            type="password"
-            autoComplete="new-password"
-            placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-            required
-            minLength={MIN_PASSWORD_LENGTH}
-            maxLength={MAX_PASSWORD_LENGTH}
-            value={password}
-            onChange={e => { setPassword(e.target.value); setError('') }}
-          />
-          <TextField
-            id="invite-password-confirm"
-            label="Confirm password"
-            type="password"
-            autoComplete="new-password"
-            required
-            maxLength={MAX_PASSWORD_LENGTH}
-            value={confirmPassword}
-            onChange={e => { setConfirmPassword(e.target.value); setError('') }}
+            confirmationLabel="Confirm password"
+            minLength={minPasswordLength}
+            password={password}
+            confirmation={confirmPassword}
+            onPasswordChange={value => { setPassword(value); setError('') }}
+            onConfirmationChange={value => { setConfirmPassword(value); setError('') }}
           />
         </div>
-        <FormError message={error} />
+        <Message layout="text">{error}</Message>
         <Button variant="primary" type="submit" className={styles.submit} loading={loading}>
           {loading ? 'Activating…' : 'Activate account'}
         </Button>

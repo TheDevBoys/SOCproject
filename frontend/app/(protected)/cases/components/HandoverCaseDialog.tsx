@@ -5,8 +5,8 @@ import Button from '../../../../src/components/ui/Button'
 import DropDown from '../../../../src/components/ui/DropDown'
 import { handoverTicket, maxHandoverTextLength } from '../../../../src/services/tickets'
 import type { Ticket, TicketAssignee } from '../../../../src/types/ticket'
-import UserDialog from '../../users-roles/components/UserDialog'
-import styles from '../page.module.css'
+import Dialog, { DialogActions, DialogForm } from '../../../../src/components/ui/Dialog'
+import TextArea from '../../../../src/components/ui/TextArea'
 
 type HandoverCaseDialogProps = {
   ticketId: number
@@ -59,13 +59,13 @@ export default function HandoverCaseDialog({
   }
 
   return (
-    <UserDialog
+    <Dialog
       title={`Hand over ${caseReference}`}
       description="Your colleague becomes the owner and finds the case under My cases. The explanation and attention points are shown in the timeline to colleagues, not to the customer."
       busy={saving}
       onClose={onClose}
     >
-      <form className={styles.form} onSubmit={save} noValidate>
+      <DialogForm onSubmit={save} noValidate>
         <DropDown
           id="handover-recipient"
           label="Hand over to"
@@ -85,45 +85,34 @@ export default function HandoverCaseDialog({
           ))}
         </DropDown>
 
-        <label className={styles.textAreaLabel}>
-          Explanation
-          <textarea
-            className={styles.textArea}
-            value={explanation}
-            onChange={event => {
-              setExplanation(event.target.value)
-              setFieldErrors(current => ({ ...current, explanation: undefined }))
-            }}
-            maxLength={maxHandoverTextLength}
-            placeholder="Why you hand it over and how far the work is"
-            disabled={saving}
-            required
-            aria-invalid={fieldErrors.explanation ? true : undefined}
-            aria-describedby={fieldErrors.explanation ? 'handover-explanation-error' : undefined}
-          />
-        </label>
-        {fieldErrors.explanation && (
-          <p id="handover-explanation-error" role="alert" className={styles.fieldError}>{fieldErrors.explanation}</p>
-        )}
+        <TextArea
+          label="Explanation"
+          value={explanation}
+          onChange={event => {
+            setExplanation(event.target.value)
+            setFieldErrors(current => ({ ...current, explanation: undefined }))
+          }}
+          error={fieldErrors.explanation}
+          maxLength={maxHandoverTextLength}
+          placeholder="Why you hand it over and how far the work is"
+          disabled={saving}
+          required
+        />
 
-        <label className={styles.textAreaLabel}>
-          Attention points (optional)
-          <textarea
-            className={styles.textArea}
-            value={attentionPoints}
-            onChange={event => setAttentionPoints(event.target.value)}
-            maxLength={maxHandoverTextLength}
-            placeholder="For example: customer contact responds slowly, host X still needs checking"
-            disabled={saving}
-          />
-        </label>
+        <TextArea
+          label="Attention points (optional)"
+          value={attentionPoints}
+          onChange={event => setAttentionPoints(event.target.value)}
+          maxLength={maxHandoverTextLength}
+          placeholder="For example: customer contact responds slowly, host X still needs checking"
+          disabled={saving}
+        />
 
-        {error && <p role="alert" className={styles.error}>{error}</p>}
-        <div className={styles.formActions}>
+        <DialogActions error={error}>
           <Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button>
           <Button type="submit" loading={saving}>Hand over</Button>
-        </div>
-      </form>
-    </UserDialog>
+        </DialogActions>
+      </DialogForm>
+    </Dialog>
   )
 }

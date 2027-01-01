@@ -1,15 +1,22 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import Badge, { type BadgeTone } from '../../../src/components/ui/Badge'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
 import DropDown from '../../../src/components/ui/DropDown'
+import EmptyText from '../../../src/components/ui/EmptyText'
+import Message from '../../../src/components/ui/Message'
+import Page, { PageHeader } from '../../../src/components/ui/Page'
+import SearchField from '../../../src/components/ui/SearchField'
+import Table from '../../../src/components/ui/Table'
 import TextField from '../../../src/components/ui/TextField'
-import SelectField from '../../../src/components/ui/SelectField'
+import { LinkButton } from '../../../src/components/ui/TextLink'
 import CustomerSlaSettings from '../../../src/components/customers/CustomerSlaSettings'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { createCustomer, getCustomers, updateCustomer } from '../../../src/services/customers'
 import styles from './page.module.css'
+import textStyles from '../../../src/components/ui/Text.module.css'
 import type { Customer, CustomerInput, CustomerStatus } from '../../../src/types/customer'
 
 const emptyCustomer: Customer = {
@@ -27,10 +34,10 @@ const emptyCustomer: Customer = {
 
 const sectors = ['Bank', 'Healthcare', 'Government', 'Logistics', 'Retail', 'Energy', 'Education', 'Insurance']
 
-const statusBadges: Record<CustomerStatus, string> = {
-  Active: styles.activeBadge,
-  Onboarding: styles.warningBadge,
-  Inactive: styles.inactiveBadge,
+const statusTones: Record<CustomerStatus, BadgeTone> = {
+  Active: 'green',
+  Onboarding: 'yellow',
+  Inactive: 'gray',
 }
 
 type FormErrors = {
@@ -203,21 +210,19 @@ export default function CustomersPage() {
   }
 
   return (
-    <main className={styles.main}>
-      <div className={styles.pageHeader}>
-        <div>
-          <h1>Customers</h1>
-          <p>A customer is the boundary for data, permissions and SLA. {customers.length} customers; the list shows {visibleCustomers.length}.</p>
-        </div>
+    <Page>
+      <PageHeader
+        title="Customers"
+        description={`A customer is the boundary for data, permissions and SLA. ${customers.length} customers; the list shows ${visibleCustomers.length}.`}
+      >
         {canCreate && <Button type="button" onClick={addCustomer} disabled={saving}>Add customer</Button>}
-      </div>
+      </PageHeader>
 
       <div className={styles.layout}>
-        <section className={styles.card} aria-label="Customer list">
+        <Card label="Customer list" flush>
           <div className={styles.filters}>
-            <input
-              type="search"
-              className={styles.search}
+            <SearchField
+              containerClassName={styles.search}
               placeholder="Search customers"
               aria-label="Search customers"
               value={search}
@@ -236,54 +241,52 @@ export default function CustomersPage() {
               <option value="Inactive">Inactive</option>
             </DropDown>
           </div>
-          <div className={styles.tableWrapper}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Sector</th>
-                  <th>Status</th>
+          <Table minWidth={480}>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Sector</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleCustomers.map(customer => (
+                <tr role="row"
+                  key={customer.id}
+                  className={[customer.id === form.id && styles.selectedRow, customer.status === 'Inactive' && styles.inactiveRow].filter(Boolean).join(' ')}
+                >
+                  <td role="cell" data-label="Customer">
+                    <LinkButton onClick={() => selectCustomer(customer)}>
+                      {customer.name}
+                    </LinkButton>
+                  </td>
+                  <td role="cell" data-label="Sector">{customer.sector}</td>
+                  <td role="cell" data-label="Status"><Badge tone={statusTones[customer.status]}>{customer.status}</Badge></td>
                 </tr>
-              </thead>
-              <tbody>
-                {visibleCustomers.map(customer => (
-                  <tr
-                    key={customer.id}
-                    className={[customer.id === form.id && styles.selectedRow, customer.status === 'Inactive' && styles.inactiveRow].filter(Boolean).join(' ')}
-                  >
-                    <td>
-                      <button type="button" className={styles.customerName} onClick={() => selectCustomer(customer)}>
-                        {customer.name}
-                      </button>
-                    </td>
-                    <td>{customer.sector}</td>
-                    <td><span className={statusBadges[customer.status]}>{customer.status}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {listError && <p role="alert" className={styles.formError}>{listError}</p>}
+              ))}
+            </tbody>
+          </Table>
+          <Message layout="inset">{listError}</Message>
           {visibleCustomers.length === 0 && (loading || !listError) && (
-            <p className={styles.empty}>{loading ? 'Loading customers…' : 'No customers found.'}</p>
+            <EmptyText>{loading ? 'Loading customers…' : 'No customers found.'}</EmptyText>
           )}
-        </section>
+        </Card>
 
         <Card title={cardTitle} titleId="customer-form-title" subtitle={isNew ? undefined : form.name}>
           {showForm ? (
             <form className={styles.form} onSubmit={saveCustomer} noValidate>
               <TextField id="customer-name" label="Name" maxLength={100} value={form.name} onChange={event => updateField('name', event.target.value)} error={errors.name} disabled={fieldsDisabled} />
-              <SelectField id="customer-sector" label="Sector" value={form.sector} onChange={event => updateField('sector', event.target.value)} disabled={fieldsDisabled}>
+              <DropDown id="customer-sector" label="Sector" value={form.sector} onChange={event => updateField('sector', event.target.value)} disabled={fieldsDisabled}>
                 {sectors.map(item => (
                   <option key={item} value={item}>{item}</option>
                 ))}
-              </SelectField>
-              <SelectField id="customer-retention" label="Default retention period" value={form.retentionDays} onChange={event => updateField('retentionDays', Number(event.target.value))} disabled={fieldsDisabled}>
+              </DropDown>
+              <DropDown id="customer-retention" label="Default retention period" value={form.retentionDays} onChange={event => updateField('retentionDays', Number(event.target.value))} disabled={fieldsDisabled}>
                 <option value={30}>30 days</option>
                 <option value={90}>90 days</option>
-              </SelectField>
+              </DropDown>
               <TextField id="customer-residency" label="Data residency (administrative)" maxLength={50} value={form.dataResidency} onChange={event => updateField('dataResidency', event.target.value)} error={errors.dataResidency} disabled={fieldsDisabled} />
-              <p className={styles.note}>
+              <p className={textStyles.note}>
                 Data residency records the agreement with the customer and does not change where data is stored.
                 All customers share one database; the application only shows users the customers they have access to.
               </p>
@@ -291,14 +294,14 @@ export default function CustomersPage() {
               <TextField id="customer-contact-email" label="Contact email" type="email" maxLength={254} value={form.contactEmail} onChange={event => updateField('contactEmail', event.target.value)} error={errors.contactEmail} disabled={fieldsDisabled} />
               {/* A new customer always starts as Onboarding; an existing one can change status here. */}
               {!isNew && (
-                <SelectField id="customer-status" label="Status" value={form.status} onChange={event => updateField('status', event.target.value)} disabled={fieldsDisabled}>
+                <DropDown id="customer-status" label="Status" value={form.status} onChange={event => updateField('status', event.target.value)} disabled={fieldsDisabled}>
                   <option value="Onboarding">Onboarding</option>
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
-                </SelectField>
+                </DropDown>
               )}
-              {formError && <p role="alert" className={styles.formError}>{formError}</p>}
-              {saved && <p role="status" className={styles.formSaved}>{saved}</p>}
+              <Message>{formError}</Message>
+              <Message tone="success">{saved}</Message>
               {canSave ? (
                 <>
                   <div className={styles.actions}>
@@ -308,14 +311,14 @@ export default function CustomersPage() {
                       <Button type="button" variant="secondary" loading={saving} disabled={saving} onClick={deactivateCustomer}>Deactivate customer</Button>
                     )}
                   </div>
-                  <p className={styles.note}>Changes are recorded in the audit log with name and time.</p>
+                  <p className={textStyles.note}>Changes are recorded in the audit log with name and time.</p>
                 </>
               ) : !form.canModify && (
-                <p className={styles.note}>You have read-only access to this customer.</p>
+                <p className={textStyles.note}>You have read-only access to this customer.</p>
               )}
             </form>
           ) : (
-            <p className={styles.note}>
+            <p className={textStyles.note}>
               {loading ? 'Loading customers…' : listError ? 'No customer selected.' : customers.length === 0 ? 'No customers available.' : 'Select a customer to view details.'}
             </p>
           )}
@@ -324,6 +327,6 @@ export default function CustomersPage() {
 
       {/* SLA settings of a customer, also from the backend. */}
       <CustomerSlaSettings customers={customers} customersLoading={loading} customersError={listError} />
-    </main>
+    </Page>
   )
 }

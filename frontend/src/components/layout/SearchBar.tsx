@@ -6,10 +6,9 @@ import SearchField from '../ui/SearchField'
 import { usePermission } from '../../hooks/usePermission'
 import { search } from '../../services/search'
 import type { SearchResult } from '../../types/search'
+import { caseReference } from '../../utils/cases'
 import { formatShortDateTime } from '../../utils/dates'
 import styles from './SearchBar.module.css'
-
-const caseReference = (id: number) => `CASE-${String(id).padStart(4, '0')}`
 
 export default function SearchBar() {
   const canReadAlerts = usePermission('alert.read')
