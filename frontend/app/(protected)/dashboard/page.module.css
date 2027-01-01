@@ -1,17 +1,12 @@
 .reportOverview,
 .dashboardCharts {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
 .reportOverview {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-}
-
-.dashboardCharts {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .tierChart {
@@ -33,12 +28,10 @@
   color: #647184;
   font-size: 13px;
   line-height: 16px;
-}
 
-.tierLabel strong {
-  color: #202731;
-  font-size: 13px;
-  font-weight: 700;
+  & strong {
+    color: #202731;
+  }
 }
 
 .chartNote {
@@ -61,20 +54,15 @@
   border-radius: 5px;
 }
 
-.stackedBar span {
-  display: block;
-  height: 100%;
-}
-
-.siemBar {
+.siem {
   background: #557adf;
 }
 
-.edrBar {
+.edr {
   background: #0fa5a1;
 }
 
-.ndrBar {
+.ndr {
   background: #725fd1;
 }
 
@@ -91,40 +79,26 @@
   min-height: 18px;
   color: #647184;
   font-size: 13px;
+
+  & strong {
+    color: #202731;
+    text-align: right;
+  }
 }
 
 .sourceName {
   display: flex;
   align-items: center;
   gap: 8px;
-}
 
-.sourceName i {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-}
-
-.siemDot {
-  background: #557adf;
-}
-
-.edrDot {
-  background: #0fa5a1;
-}
-
-.ndrDot {
-  background: #725fd1;
-}
-
-.sourceRow strong {
-  color: #202731;
-  font-size: 13px;
-  text-align: right;
+  & i {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+  }
 }
 
 .sourceCount {
-  color: #647184;
   text-align: right;
 }
 
@@ -142,14 +116,8 @@
 }
 
 @media (max-width: 700px) {
-  .reportOverview,
   .dashboardCharts {
-    grid-template-columns: 1fr;
-  }
-
-  .sourceRow {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .sourceName {

@@ -13,19 +13,6 @@
   min-width: 0;
 }
 
-@media (max-width: 700px) {
-  .shell {
-    grid-template-columns: 64px minmax(0, 1fr);
-  }
-
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 30;
-    background: rgb(14 17 22 / 45%);
-  }
-}
-
 /* Shown instead of a page the signed-in user may not open. */
 .noAccess {
   display: flex;
@@ -55,5 +42,18 @@
   & a {
     color: #4264e8;
     font-size: 14px;
+  }
+}
+
+@media (max-width: 700px) {
+  .shell {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgb(14 17 22 / 45%);
   }
 }

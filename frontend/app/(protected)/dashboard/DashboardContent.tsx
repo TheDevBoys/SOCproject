@@ -21,10 +21,10 @@ import type { AlertStats } from '../../../src/types/stats'
 import type { Ticket } from '../../../src/types/ticket'
 
 // Colours of the known sources; other sources get the NDR colour.
-const sourceStyles: Record<string, { bar: string; dot: string }> = {
-  SIEM: { bar: styles.siemBar, dot: styles.siemDot },
-  EDR: { bar: styles.edrBar, dot: styles.edrDot },
-  NDR: { bar: styles.ndrBar, dot: styles.ndrDot },
+const sourceStyles: Record<string, string> = {
+  SIEM: styles.siem,
+  EDR: styles.edr,
+  NDR: styles.ndr,
 }
 
 // Live SLA status of the timer that matters now (response or resolution).
@@ -232,7 +232,7 @@ export default function DashboardContent() {
                   {sources.map(item => (
                     <span
                       key={item.source}
-                      className={(sourceStyles[item.source] ?? sourceStyles.NDR).bar}
+                      className={sourceStyles[item.source] ?? sourceStyles.NDR}
                       style={{ width: `${percent(item.count)}%` }}
                     />
                   ))}
@@ -241,7 +241,7 @@ export default function DashboardContent() {
                   {sources.length === 0 && <p className={styles.chartNote}>No open alerts.</p>}
                   {sources.map(item => (
                     <div key={item.source} className={styles.sourceRow}>
-                      <span className={styles.sourceName}><i className={(sourceStyles[item.source] ?? sourceStyles.NDR).dot} />{item.source}</span>
+                      <span className={styles.sourceName}><i className={sourceStyles[item.source] ?? sourceStyles.NDR} />{item.source}</span>
                       <strong>{percent(item.count)}%</strong>
                       <span className={styles.sourceCount}>{formatNumber(item.count)} alerts</span>
                     </div>

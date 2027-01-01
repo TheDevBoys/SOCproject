@@ -88,10 +88,6 @@ p.hint {
   grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
   gap: 20px;
   align-items: start;
-
-  @media (max-width: 1000px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .column {
@@ -131,10 +127,36 @@ p.hint {
   }
 }
 
-/* ===== Tasks ===== */
+/* ===== Lists inside the cards ===== */
 
-.progress {
-  margin: 12px 16px;
+.taskList,
+.alertList,
+.chat,
+.evidence,
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    padding: 10px 16px;
+    border-bottom: 1px solid #eef2f7;
+  }
+}
+
+.taskList,
+.alertList,
+.chat,
+.timeline {
+  font-size: 13px;
+}
+
+.alertList,
+.evidence {
+  & p {
+    margin: 0;
+    font-size: 12px;
+  }
 }
 
 /* The rows below look at the width of their card (container query),
@@ -145,6 +167,48 @@ p.hint {
   container-type: inline-size;
 }
 
+/* ===== Forms inside the cards (add task, add observable, chat, upload) ===== */
+
+.inlineForm,
+.observableForm {
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid #eef2f7;
+
+  & button {
+    white-space: nowrap;
+  }
+}
+
+/* One row: text field that fills the space, button on the right. */
+.inlineForm {
+  display: flex;
+}
+
+/* Type, value, verdict, context, button. Wraps on narrow cards. */
+.observableForm {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1.4fr) 120px minmax(0, 1fr) auto;
+}
+
+.formField {
+  flex: 1;
+  width: 100%;
+}
+
+/* ===== Tasks ===== */
+
+.progress {
+  margin: 12px 16px;
+}
+
+.taskList li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 160px 110px;
+  align-items: center;
+  gap: 12px;
+}
+
 .taskCheck {
   display: inline-flex;
   align-items: center;
@@ -153,47 +217,17 @@ p.hint {
   margin: 0 -2px;
 }
 
-.taskList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  & li {
-    display: grid;
-    grid-template-columns: 20px minmax(0, 1fr) 160px 110px;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 16px;
-    border-bottom: 1px solid #eef2f7;
-    font-size: 13px;
-  }
-}
-
 .taskDone span:nth-of-type(1) {
   color: #647184;
 }
 
 /* ===== Linked alerts ===== */
 
-.alertList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  & li {
-    display: grid;
-    grid-template-columns: 90px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 16px;
-    border-bottom: 1px solid #eef2f7;
-    font-size: 13px;
-  }
-
-  & p {
-    margin: 0;
-    font-size: 12px;
-  }
+.alertList li {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
 }
 
 .alertTitle {
@@ -204,19 +238,19 @@ p.hint {
 /* ===== Case chat ===== */
 
 .chat {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
   & li {
     padding: 12px 16px;
-    border-bottom: 1px solid #eef2f7;
-    font-size: 13px;
   }
 
   & p {
     margin: 0 0 4px;
   }
+}
+
+/* Keep line breaks the writer typed. */
+.messageText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .chatForm {
@@ -235,24 +269,11 @@ p.hint {
 
 /* ===== Evidence ===== */
 
-.evidence {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  & li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 16px;
-    border-bottom: 1px solid #eef2f7;
-  }
-
-  & p {
-    margin: 0;
-    font-size: 12px;
-  }
+.evidence li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .fileName {
@@ -260,10 +281,32 @@ p.hint {
   font-family: Consolas, 'Courier New', monospace;
 }
 
+a.fileName {
+  font-size: 12px;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 .evidenceLabels {
   display: flex;
   flex-shrink: 0;
   gap: 6px;
+}
+
+.uploadForm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+
+  & input[type='file'] {
+    max-width: 100%;
+    font-size: 12px;
+  }
 }
 
 .sensitiveOption {
@@ -274,19 +317,10 @@ p.hint {
 
 /* ===== Timeline ===== */
 
-.timeline {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  & li {
-    display: grid;
-    grid-template-columns: 170px minmax(0, 1fr) auto;
-    gap: 12px;
-    padding: 10px 16px;
-    border-bottom: 1px solid #eef2f7;
-    font-size: 13px;
-  }
+.timeline li {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) auto;
+  gap: 12px;
 }
 
 /* Explanation and attention points under a "Handed over to ..." line. Line breaks are kept. */
@@ -311,7 +345,18 @@ p.hint {
     overflow-wrap: anywhere;
   }
 }
+
 /* ===== Smaller screens ===== */
+
+@media (max-width: 1200px) {
+  .observableForm {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+    & button {
+      justify-self: start;
+    }
+  }
+}
 
 /* Tablet: the SLA box moves under the title and actions. */
 @media (max-width: 1100px) {
@@ -324,6 +369,23 @@ p.hint {
     padding-top: 16px;
     border-top: 1px solid #eef2f7;
     text-align: left;
+  }
+}
+
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .uploadForm {
+    width: 100%;
+    min-width: 0;
+  }
+
+  a.fileName {
+    display: inline-block;
   }
 }
 
@@ -373,91 +435,5 @@ p.hint {
   .timeline li {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
-  }
-}
-
-/* ===== Forms inside the cards (add task, add observable, chat, upload) ===== */
-
-/* One row: text field that fills the space, button on the right. */
-.inlineForm {
-  display: flex;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid #eef2f7;
-
-  & button {
-    white-space: nowrap;
-  }
-}
-
-/* Type, value, verdict, context, button. Wraps on narrow cards. */
-.observableForm {
-  display: grid;
-  grid-template-columns: 130px minmax(0, 1.4fr) 120px minmax(0, 1fr) auto;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid #eef2f7;
-
-  & button {
-    white-space: nowrap;
-  }
-
-  @media (max-width: 1200px) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-
-    & button {
-      justify-self: start;
-    }
-  }
-}
-
-.formField {
-  flex: 1;
-  width: 100%;
-}
-
-.uploadForm {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 12px;
-
-  & input[type='file'] {
-    max-width: 100%;
-    font-size: 12px;
-  }
-}
-
-/* Keep line breaks the writer typed. */
-.messageText {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-a.fileName {
-  font-size: 12px;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
-@media (max-width: 700px) {
-  .uploadForm {
-    width: 100%;
-    min-width: 0;
-  }
-}
-
-@media (max-width: 700px) {
-  .taskList input {
-    width: 24px;
-    height: 24px;
-  }
-
-  a.fileName {
-    display: inline-block;
   }
 }
