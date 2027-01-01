@@ -368,7 +368,7 @@ export default function CustomerAccessPage() {
                               <LinkButton disabled={savingAccess} onClick={() => setEditingCustomer(null)}>Cancel</LinkButton>
                             </>
                           ) : (
-                            <LinkButton disabled={savingAccess || loadingAccess || busyRequestId !== null} onClick={() => { setEditingCustomer(customer.id); setEditingLevel(grant?.accessLevel ?? 'ReadOnly') }} aria-label={`Edit access to ${customer.name}`}>Edit</LinkButton>
+                            <Button variant="secondary" size="small" disabled={savingAccess || loadingAccess || busyRequestId !== null} onClick={() => { setEditingCustomer(customer.id); setEditingLevel(grant?.accessLevel ?? 'ReadOnly') }} aria-label={`Edit access to ${customer.name}`}>Edit</Button>
                           )}
                         </td>
                       </tr>
