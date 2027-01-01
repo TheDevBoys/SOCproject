@@ -333,11 +333,11 @@ p.hint {
     font-size: 18px;
   }
 
-  .actions > * {
+  .actions > :not(:has([popover])) {
     flex: 1 1 140px;
   }
 
-  .actions button,
+  .actions > button,
   .statusSelect {
     width: 100%;
   }

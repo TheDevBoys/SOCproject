@@ -3,6 +3,7 @@
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTopbarTitle } from '../../../../src/components/layout/PageTopbar'
+import ActionMenu from '../../../../src/components/ui/ActionMenu'
 import Badge, { type BadgeTone } from '../../../../src/components/ui/Badge'
 import Button from '../../../../src/components/ui/Button'
 import Card from '../../../../src/components/ui/Card'
@@ -391,12 +392,6 @@ export default function CaseDetailPage() {
               {canAssign && canUpdate && ticket.assignedUserId === null && !isFinished(ticket) && (
                 <Button type="button" variant="secondary" loading={busy} onClick={() => pickUp(ticket)}>Assign to me</Button>
               )}
-              {canHandOver && (
-                <Button type="button" variant="secondary" loading={busy} onClick={() => setHandingOver(true)}>Hand over</Button>
-              )}
-              {canAssign && assignedToMe && !isFinished(ticket) && (
-                <Button type="button" variant="secondary" loading={busy} onClick={() => unassign(ticket)}>Unassign</Button>
-              )}
               {canAssign && !isFinished(ticket) && otherAssignees.length > 0 && (
                 <DropDown
                   className={styles.statusSelect}
@@ -427,22 +422,30 @@ export default function CaseDetailPage() {
                   ))}
                 </DropDown>
               )}
-              {canClose && (
-                <Button type="button" variant="secondary" loading={busy} onClick={() => changeStatus(ticket, 'Closed')}>
-                  Close case
-                </Button>
-              )}
               {canReport && (
                 <Button type="button" loading={busy} onClick={() => setReporting(true)}>Create report</Button>
               )}
-              {ticket.hasReport && (
-                <DownloadLink href={incidentReportUrl(ticket.id)}>
-                  Report (PDF)
+              <ActionMenu label={`More actions for ${caseReference(ticket.id)}`} disabled={busy}>
+                {canHandOver && (
+                  <Button type="button" variant="secondary" onClick={() => setHandingOver(true)}>Hand over</Button>
+                )}
+                {canAssign && assignedToMe && !isFinished(ticket) && (
+                  <Button type="button" variant="secondary" onClick={() => unassign(ticket)}>Unassign</Button>
+                )}
+                {canClose && (
+                  <Button type="button" variant="secondary" onClick={() => changeStatus(ticket, 'Closed')}>
+                    Close case
+                  </Button>
+                )}
+                {ticket.hasReport && (
+                  <DownloadLink href={incidentReportUrl(ticket.id)}>
+                    Report (PDF)
+                  </DownloadLink>
+                )}
+                <DownloadLink href={ticketPdfUrl(ticket.id)}>
+                  Export (PDF)
                 </DownloadLink>
-              )}
-              <DownloadLink href={ticketPdfUrl(ticket.id)}>
-                Export (PDF)
-              </DownloadLink>
+              </ActionMenu>
             </div>
 
             {/* Only show the explanation when the escalate button is there. */}
