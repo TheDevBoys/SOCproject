@@ -369,7 +369,6 @@ export default function CaseDetailPage() {
   return (
     <Page>
       {!ticket.canModify && <p>You have read-only access to this case.</p>}
-      {/* Header: badges, title, actions and the SLA countdown */}
       <Card label={caseReference(ticket.id)}>
         <div className={styles.header}>
           <div className={styles.headerMain}>
@@ -448,7 +447,6 @@ export default function CaseDetailPage() {
               </ActionMenu>
             </div>
 
-            {/* Only show the explanation when the escalate button is there. */}
             {canEscalate && (
               <p className={[textStyles.note, styles.hint].join(' ')}>
                 Escalating moves the case to the queue of the next tier. You give a reason, which is logged in the timeline.

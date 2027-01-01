@@ -1,6 +1,3 @@
-/* Only what is specific to the first-time 2FA setup. The card and the code form
-   come from AuthCard and MfaCodeForm. */
-
 .setup {
   margin-bottom: 18px;
   padding: 14px;

@@ -76,7 +76,6 @@
   padding: 24px;
 }
 
-/* Always visible at the bottom of the dialog, also when the form is longer than the screen. */
 .actions {
   position: sticky;
   bottom: 0;

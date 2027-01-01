@@ -58,7 +58,6 @@
   }
 }
 
-/* A legal hold with the "Lift" button on the right. */
 .holdItem {
   display: flex;
   align-items: center;
