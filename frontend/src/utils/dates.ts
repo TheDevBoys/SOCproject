@@ -1,3 +1,6 @@
+// Figures and SLA times change on the server, so open pages reload every minute.
+export const refreshMs = 60_000
+
 // The backend stores times in UTC but sends them without a "Z" (EF does not keep the time zone).
 // Without the Z, the browser would read them as local time. This adds it when it is missing.
 export function parseApiDate(value: string): number {
@@ -23,6 +26,11 @@ export function formatShortDateTime(value: string, now = Date.now()): string {
   }
 
   return `${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${time}`
+}
+
+// "3 Dec 2026, 10:15"
+export function formatFullDateTime(value: string): string {
+  return new Date(parseApiDate(value)).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 // How long ago something happened: "12 min ago", "3 h 12 min ago" or "2 d 5 h ago".

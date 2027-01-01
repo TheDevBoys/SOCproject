@@ -4,30 +4,27 @@ import { useCallback, useEffect, useState } from 'react'
 import DailyAlertsChart from './components/DailyAlertsCharts'
 import CaseTable from './components/CaseTable'
 import Card from '../../../src/components/ui/Card'
+import Message from '../../../src/components/ui/Message'
+import MetricCards, { type Metric } from '../../../src/components/ui/MetricCards'
+import Page, { PageHeader } from '../../../src/components/ui/Page'
+import ProgressBar from '../../../src/components/ui/ProgressBar'
 import { useNow } from '../../../src/hooks/useNow'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { getAlertStats } from '../../../src/services/stats'
 import { getTickets } from '../../../src/services/tickets'
-import { parseApiDate } from '../../../src/utils/dates'
+import { isFinished } from '../../../src/utils/cases'
+import { parseApiDate, refreshMs } from '../../../src/utils/dates'
+import { formatNumber } from '../../../src/utils/numbers'
 import { activeTimer, liveTimer, slaSortKey } from '../../../src/utils/sla'
 import styles from './page.module.css'
 import type { AlertStats } from '../../../src/types/stats'
 import type { Ticket } from '../../../src/types/ticket'
 
-// Figures change all the time, so reload every minute.
-const refreshMs = 60_000
-
 // Colours of the known sources; other sources get the NDR colour.
-const sourceStyles: Record<string, { bar: string; dot: string }> = {
-  SIEM: { bar: styles.siemBar, dot: styles.siemDot },
-  EDR: { bar: styles.edrBar, dot: styles.edrDot },
-  NDR: { bar: styles.ndrBar, dot: styles.ndrDot },
-}
-
-const formatNumber = (value: number) => value.toLocaleString('en-US')
-
-function isFinished(ticket: Ticket) {
-  return ticket.status === 'Resolved' || ticket.status === 'Closed'
+const sourceStyles: Record<string, string> = {
+  SIEM: styles.siem,
+  EDR: styles.edr,
+  NDR: styles.ndr,
 }
 
 // Live SLA status of the timer that matters now (response or resolution).
@@ -155,38 +152,37 @@ export default function DashboardContent() {
         ? 'Unavailable'
         : null
 
+  const metrics: Metric[] = [
+    {
+      label: 'Open Alerts',
+      value: !alertsStatus && alertStats ? formatNumber(alertStats.openCount) : '-',
+      detail: !alertsStatus && alertStats ? `${formatNumber(alertStats.receivedLastHour)} received in the last hour` : (alertsStatus ?? 'Unavailable'),
+    },
+    {
+      label: 'Open Cases',
+      value: !ticketsStatus && tickets ? openCases.length : '-',
+      detail: !ticketsStatus && tickets ? `${waiting} waiting for the customer` : (ticketsStatus ?? 'Unavailable'),
+    },
+    {
+      label: "SLA's at risk",
+      value: !ticketsStatus && tickets ? atRisk + breached : '-',
+      detail: !ticketsStatus && tickets ? `${breached} already breached` : (ticketsStatus ?? 'Unavailable'),
+      tone: 'risk',
+    },
+    {
+      label: 'Average first response',
+      value: !ticketsStatus && tickets && avgResponse !== null ? `${Math.round(avgResponse)} min` : '-',
+      detail: !ticketsStatus && tickets ? 'time until a case was opened; last 24 hours' : (ticketsStatus ?? 'Unavailable'),
+    },
+  ]
+
   return (
-    <main className={`${styles.main} ${styles.dashboardContent}`}>
-      <h1 className={styles.title}>Dashboard</h1>
-      <p className={styles.description}>What needs attention now, sorted by SLA pressure.</p>
+    <Page>
+      <PageHeader title="Dashboard" description="What needs attention now, sorted by SLA pressure." />
 
-      {error && <p role="alert" className={styles.error}>{error}</p>}
+      <Message>{error}</Message>
 
-      <div className={styles.dashboardCards}>
-        <section className={styles.metricCard}>
-          <h2>Open Alerts</h2>
-          <strong>{!alertsStatus && alertStats ? formatNumber(alertStats.openCount) : '-'}</strong>
-          <p>{!alertsStatus && alertStats ? `${formatNumber(alertStats.receivedLastHour)} received in the last hour` : (alertsStatus ?? 'Unavailable')}</p>
-        </section>
-
-        <section className={styles.metricCard}>
-          <h2>Open Cases</h2>
-          <strong>{!ticketsStatus && tickets ? openCases.length : '-'}</strong>
-          <p>{!ticketsStatus && tickets ? `${waiting} waiting for the customer` : (ticketsStatus ?? 'Unavailable')}</p>
-        </section>
-
-        <section className={styles.metricCard}>
-          <h2>SLA&apos;s at risk</h2>
-          <strong className={styles.riskValue}>{!ticketsStatus && tickets ? atRisk + breached : '-'}</strong>
-          <p>{!ticketsStatus && tickets ? `${breached} already breached` : (ticketsStatus ?? 'Unavailable')}</p>
-        </section>
-
-        <section className={styles.metricCard}>
-          <h2>Average first response</h2>
-          <strong>{!ticketsStatus && tickets && avgResponse !== null ? `${Math.round(avgResponse)} min` : '-'}</strong>
-          <p>{!ticketsStatus && tickets ? 'time until a case was opened; last 24 hours' : (ticketsStatus ?? 'Unavailable')}</p>
-        </section>
-      </div>
+      <MetricCards metrics={metrics} />
 
       <div className={styles.reportOverview}>
         {!ticketsStatus && tickets ? (
@@ -206,17 +202,14 @@ export default function DashboardContent() {
       </div>
 
       <div className={styles.dashboardCharts}>
-        <section className={styles.card} aria-labelledby="open-work-tier">
-          <header className={styles.cardHeader}>
-            <h3 id="open-work-tier">Open work per tier</h3>
-          </header>
+        <Card title="Open work per tier" titleId="open-work-tier">
           <div className={styles.tierChart}>
             {!ticketsStatus && tickets ? (
               <>
                 {tiers.map(item => (
                   <div key={item.tier} className={styles.tierRow}>
                     <div className={styles.tierLabel}><span>Tier {item.tier}</span><strong>{item.count} open</strong></div>
-                    <div className={styles.progressTrack}><div className={styles.progressFill} style={{ width: `${(item.count / maxTier) * 100}%` }} /></div>
+                    <ProgressBar percent={(item.count / maxTier) * 100} />
                   </div>
                 ))}
                 <p className={styles.chartNote}>New tickets always start at Tier 1 and move up a level when escalated.</p>
@@ -225,23 +218,21 @@ export default function DashboardContent() {
               <p className={styles.chartNote}>{ticketsStatus ?? 'Unavailable'}</p>
             )}
           </div>
-        </section>
+        </Card>
 
-        <section className={styles.card} aria-labelledby="open-alerts-source">
-          <header className={styles.cardHeader}>
-            <h3 id="open-alerts-source">Open alerts by source</h3>
-          </header>
+        <Card title="Open alerts by source" titleId="open-alerts-source">
           <div className={styles.sourceChart}>
             {!alertsStatus && alertStats ? (
               <>
                 <div
                   className={styles.stackedBar}
+                  role="img"
                   aria-label={`Open alerts: ${sources.map(item => `${item.source} ${percent(item.count)} percent`).join(', ') || 'none'}`}
                 >
                   {sources.map(item => (
                     <span
                       key={item.source}
-                      className={(sourceStyles[item.source] ?? sourceStyles.NDR).bar}
+                      className={sourceStyles[item.source] ?? sourceStyles.NDR}
                       style={{ width: `${percent(item.count)}%` }}
                     />
                   ))}
@@ -250,7 +241,7 @@ export default function DashboardContent() {
                   {sources.length === 0 && <p className={styles.chartNote}>No open alerts.</p>}
                   {sources.map(item => (
                     <div key={item.source} className={styles.sourceRow}>
-                      <span className={styles.sourceName}><i className={(sourceStyles[item.source] ?? sourceStyles.NDR).dot} />{item.source}</span>
+                      <span className={styles.sourceName}><i className={sourceStyles[item.source] ?? sourceStyles.NDR} />{item.source}</span>
                       <strong>{percent(item.count)}%</strong>
                       <span className={styles.sourceCount}>{formatNumber(item.count)} alerts</span>
                     </div>
@@ -261,8 +252,8 @@ export default function DashboardContent() {
               <p className={styles.chartNote}>{alertsStatus ?? 'Unavailable'}</p>
             )}
           </div>
-        </section>
+        </Card>
       </div>
-    </main>
+    </Page>
   )
 }

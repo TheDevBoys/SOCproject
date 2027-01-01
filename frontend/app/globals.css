@@ -1,14 +1,95 @@
+:root {
+  --color-white: #fff;
+  --color-text: #202731;
+  --color-text-soft: #334155;
+  --color-text-secondary: #465365;
+  --color-text-muted: #647184;
+  --color-background: #f4f6fa;
+  --color-surface-subtle: #f8fafc;
+  --color-surface-muted: #eef2f7;
+  --color-surface-selected: #f3f6fe;
+  --color-border: #d7dee8;
+  --color-border-light: #e4e9f0;
+  --color-border-strong: #bdc9d8;
+  --color-border-hover: #8c9bae;
+  --color-border-selected: #c7d2fe;
+  --color-primary: #4264e8;
+  --color-primary-dark: #3353d1;
+  --color-primary-light: #7c96ef;
+  --color-primary-surface: #e0e9ff;
+  --color-success: #1d6b3d;
+  --color-success-surface: #e3f4ea;
+  --color-warning: #92400e;
+  --color-warning-surface: #fef3c7;
+  --color-warning-surface-light: #fffbeb;
+  --color-warning-border: #f3d98b;
+  --color-orange: #9a3412;
+  --color-orange-surface: #ffedd5;
+  --color-danger: #a52a2a;
+  --color-danger-surface: #fde4e4;
+  --color-dark: #0e1116;
+  --color-dark-active: #1c2b4b;
+  --color-dark-text: #c3ccd6;
+  --color-dark-text-muted: #91a1b6;
+  --color-brand: #3347a5;
+  --color-brand-green: #37c65a;
+  --color-brand-green-light: #48e775;
+}
+
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  color: #202731;
+  color: var(--color-text);
   font-family: Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 button, input {
   font-family: inherit;
+}
+
+main {
+  overflow-wrap: break-word;
+}
+
+main :is(h1, h2) {
+  overflow-wrap: anywhere;
+}
+
+main :is(a, summary),
+label:has(> input:is([type='checkbox'], [type='radio'])),
+input[type='file'] {
+  min-height: 24px;
+  align-content: center;
+}
+
+@media screen and (max-width: 700px) {
+  body :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  main :is(a, summary) {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  body input:is([type='checkbox'], [type='radio']) {
+    width: 20px;
+    height: 20px;
+    vertical-align: middle;
+  }
+
+  label:has(> input:is([type='checkbox'], [type='radio'])) {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  input[type='file'],
+  input[type='file']::file-selector-button {
+    min-height: 44px;
+  }
 }

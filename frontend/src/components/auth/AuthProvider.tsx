@@ -4,6 +4,9 @@ import { createContext, useCallback, useEffect, useState, type ReactNode } from 
 import { useRouter } from 'next/navigation'
 import { getCurrentUser, logout as logoutRequest } from '../../services/auth'
 import type { CurrentUser } from '../../types/auth'
+import Button from '../ui/Button'
+import Message from '../ui/Message'
+import Page from '../ui/Page'
 
 export type AuthContextValue = {
   user: CurrentUser | null
@@ -56,10 +59,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   if (failed && !user) {
     return (
-      <main>
-        <p role="alert">Could not verify your session. Try again in a moment.</p>
-        <button type="button" onClick={() => void refresh()}>Try again</button>
-      </main>
+      <Page>
+        <Message>Could not verify your session. Try again in a moment.</Message>
+        <div><Button variant="secondary" onClick={() => void refresh()}>Try again</Button></div>
+      </Page>
     )
   }
 

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, field, button } from './fixtures'
+import { test, expect, field, button, openMenu } from './fixtures'
 
 test.beforeEach(async ({ admin, data }) => {
   await admin.goto('/cases/' + data.active)
@@ -76,13 +76,16 @@ test('A case with more than 50 linked alerts shows all of them in pages', async 
 
 test('Cancel closing keeps the case open', async ({ admin }) => {
   admin.once('dialog', dialog => dialog.dismiss())
+  await openMenu(admin)
   await button(admin, 'Close case').click()
   await admin.reload()
+  await openMenu(admin)
   await expect(button(admin, 'Close case')).toBeEnabled()
 })
 
 test('Confirmed closure permits reporting and disables escalation', async ({ admin }) => {
   admin.once('dialog', dialog => dialog.accept())
+  await openMenu(admin)
   await button(admin, 'Close case').click()
   await expect(button(admin, 'Create report')).toBeVisible()
   await expect(button(admin, /Escalate to Tier/)).toHaveCount(0)

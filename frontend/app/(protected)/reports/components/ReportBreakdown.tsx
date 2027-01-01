@@ -1,4 +1,6 @@
 import Card from '../../../../src/components/ui/Card'
+import ProgressBar from '../../../../src/components/ui/ProgressBar'
+import textStyles from '../../../../src/components/ui/Text.module.css'
 import { formatNumber } from '../format'
 import styles from './ReportBreakdown.module.css'
 
@@ -23,29 +25,25 @@ export default function ReportBreakdown({ title, titleId, subtitle, items, empty
   const hiddenCount = items.length - visibleItems.length
 
   return (
-    <Card title={title} titleId={titleId} subtitle={subtitle} flush>
-      <div className={styles.content}>
-        {maximum === 0 ? (
-          <p className={styles.empty}>{emptyText}</p>
-        ) : (
-          <>
-            <ul className={styles.list}>
-              {visibleItems.map(item => (
-                <li key={item.key} className={styles.row}>
-                  <span className={styles.label}>{item.label}</span>
-                  <span className={styles.track} aria-hidden="true">
-                    <span className={styles.fill} style={{ width: `${(item.count / maximum) * 100}%` }} />
-                  </span>
-                  <strong>{formatNumber(item.count)}</strong>
-                </li>
-              ))}
-            </ul>
-            {hiddenCount > 0 && (
-              <p className={styles.note}>{formatNumber(hiddenCount)} more not shown.</p>
-            )}
-          </>
-        )}
-      </div>
+    <Card title={title} titleId={titleId} subtitle={subtitle}>
+      {maximum === 0 ? (
+        <p className={textStyles.note}>{emptyText}</p>
+      ) : (
+        <>
+          <ul className={styles.list}>
+            {visibleItems.map(item => (
+              <li key={item.key} className={styles.row}>
+                <span className={styles.label}>{item.label}</span>
+                <ProgressBar percent={(item.count / maximum) * 100} />
+                <strong>{formatNumber(item.count)}</strong>
+              </li>
+            ))}
+          </ul>
+          {hiddenCount > 0 && (
+            <p className={[textStyles.note, styles.note].join(' ')}>{formatNumber(hiddenCount)} more not shown.</p>
+          )}
+        </>
+      )}
     </Card>
   )
 }

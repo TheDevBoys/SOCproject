@@ -1,0 +1,29 @@
+.details {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  font-size: 13px;
+
+  & div {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  & dt {
+    color: var(--color-text-muted);
+  }
+
+  & dd {
+    margin: 0;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 500px) {
+  .details div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

@@ -7,13 +7,13 @@
   min-height: 58px;
   padding: 12px 24px;
 
-  border-bottom: 1px solid #dce2eb;
-  background: #fff;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-white);
   font-size: 12px;
 
   & p {
     margin: 0;
-    color: #647184;
+    color: var(--color-text-muted);
   }
 }
 
@@ -25,31 +25,45 @@
 
   & span {
     padding: 7px 10px;
-    border: 1px solid #bdc9d8;
+    border: 1px solid var(--color-border-strong);
     border-radius: 5px;
 
-    color: #202731;
-    font-size: 11px;
+    color: var(--color-text);
+    font-size: 12px;
     white-space: nowrap;
   }
 }
 
 .logout {
   padding: 7px 10px;
-  border: 1px solid #bdc9d8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 5px;
-  background: #fff;
-  color: #4264e8;
-  font-size: 11px;
+  background: var(--color-white);
+  color: var(--color-primary);
+  font-size: 12px;
   cursor: pointer;
 
   &:hover {
-    background: #f3f6fb;
+    background: var(--color-background);
   }
 
   &:focus-visible {
-    outline: 2px solid #4264e8;
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+  }
+}
+
+.signOutError {
+  margin: 0;
+  padding: 10px 24px;
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+  font-size: 13px;
+}
+
+@media (max-width: 1000px) {
+  .topbar {
+    flex-wrap: wrap;
   }
 }
 
@@ -59,7 +73,15 @@
     padding: 12px 16px;
   }
 
+  .logout {
+    min-height: 44px;
+  }
+
   .badges {
     gap: 6px;
+
+    & span {
+      white-space: normal;
+    }
   }
 }

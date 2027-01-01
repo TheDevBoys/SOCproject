@@ -1,12 +1,27 @@
 'use client'
 
-import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTopbarTitle } from '../../../../src/components/layout/PageTopbar'
+import ActionMenu from '../../../../src/components/ui/ActionMenu'
+import Badge, { type BadgeTone } from '../../../../src/components/ui/Badge'
 import Button from '../../../../src/components/ui/Button'
 import Card from '../../../../src/components/ui/Card'
+import DetailList from '../../../../src/components/ui/DetailList'
+import DownloadLink from '../../../../src/components/ui/DownloadLink'
 import DropDown from '../../../../src/components/ui/DropDown'
+import EmptyText from '../../../../src/components/ui/EmptyText'
+import Message from '../../../../src/components/ui/Message'
+import Page from '../../../../src/components/ui/Page'
+import Pagination from '../../../../src/components/ui/Pagination'
+import ProgressBar, { type ProgressTone } from '../../../../src/components/ui/ProgressBar'
+import SeverityBadge from '../../../../src/components/ui/SeverityBadge'
+import Table from '../../../../src/components/ui/Table'
+import Tabs from '../../../../src/components/ui/Tabs'
+import textStyles from '../../../../src/components/ui/Text.module.css'
+import TextArea from '../../../../src/components/ui/TextArea'
+import TextField from '../../../../src/components/ui/TextField'
+import TextLink from '../../../../src/components/ui/TextLink'
 import { useAuth } from '../../../../src/hooks/useAuth'
 import { useNow } from '../../../../src/hooks/useNow'
 import { usePermission } from '../../../../src/hooks/usePermission'
@@ -33,12 +48,13 @@ import {
   ticketPdfUrl,
   updateTicketStatus,
 } from '../../../../src/services/tickets'
-import { formatShortDateTime, parseApiDate } from '../../../../src/utils/dates'
+import { caseReference, confirmStatusChange, isFinished, statusOptionLabels } from '../../../../src/utils/cases'
+import { formatFullDateTime, formatShortDateTime, refreshMs } from '../../../../src/utils/dates'
 import { activeTimer, formatRemaining, liveTimer, slaStatusLabels } from '../../../../src/utils/sla'
+import CaseStatusBadge from '../components/CaseStatusBadge'
 import EscalateCaseDialog from '../components/EscalateCaseDialog'
 import HandoverCaseDialog from '../components/HandoverCaseDialog'
 import IncidentReportDialog from '../components/IncidentReportDialog'
-import listStyles from '../page.module.css'
 import styles from './detail.module.css'
 import type { AlertPage } from '../../../../src/types/alert'
 import {
@@ -51,7 +67,8 @@ import {
   type ObservableType,
   type ObservableVerdict,
 } from '../../../../src/types/caseWork'
-import type { Severity, Ticket, TicketAssignee, TicketHistoryItem, TicketStatus } from '../../../../src/types/ticket'
+import type { SlaStatus } from '../../../../src/types/sla'
+import type { Ticket, TicketAssignee, TicketHistoryItem, TicketStatus } from '../../../../src/types/ticket'
 
 /* =========================
    Types
@@ -63,60 +80,25 @@ type Tab = 'overview' | 'tasks' | 'observables' | 'alerts' | 'evidence' | 'timel
    Labels and colours
 ========================= */
 
-// The same colours as in the case list, so a case looks the same on both pages.
-const severityBadges: Record<Severity, string> = {
-  Critical: listStyles.critical,
-  High: listStyles.high,
-  Medium: listStyles.medium,
-  Low: listStyles.low,
+const slaTones: Record<SlaStatus, ProgressTone> = {
+  OnTrack: 'green',
+  AtRisk: 'orange',
+  Breached: 'red',
+  Paused: 'gray',
+  Met: 'green',
 }
 
-const statusBadges: Record<TicketStatus, string> = {
-  New: listStyles.new,
-  Open: listStyles.investigating,
-  'Waiting on customer': listStyles.waiting,
-  Resolved: listStyles.resolved,
-  Closed: listStyles.closed,
+const verdictTones: Record<Observable['verdict'], BadgeTone> = {
+  Malicious: 'red',
+  Suspicious: 'yellow',
+  Affected: 'gray',
+  Clean: 'green',
+  Unknown: 'outline',
 }
-
-const verdictBadges: Record<Observable['verdict'], string> = {
-  Malicious: listStyles.critical,
-  Suspicious: listStyles.medium,
-  Affected: listStyles.low,
-  Clean: listStyles.resolved,
-  Unknown: listStyles.new,
-}
-
-// Shorter names in the "Change status" dropdown, so it stays narrow.
-// The value sent to the backend stays the full status.
-const statusOptionLabels: Record<TicketStatus, string> = {
-  New: 'New',
-  Open: 'Open',
-  'Waiting on customer': 'Waiting',
-  Resolved: 'Resolved',
-  Closed: 'Closed',
-}
-
-// The SLA timers change on the server, so reload the case every minute.
-const refreshMs = 60_000
-const maxWaitingReasonLength = 500
 
 /* =========================
    Helpers
 ========================= */
-
-function caseReference(id: number) {
-  return `CASE-${String(id).padStart(4, '0')}`
-}
-
-function isFinished(ticket: Ticket) {
-  return ticket.status === 'Resolved' || ticket.status === 'Closed'
-}
-
-// "3 Dec 2026, 10:15"
-function formatFullDateTime(value: string) {
-  return new Date(parseApiDate(value)).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
-}
 
 // "T2" for a tier role, "Customer" for a customer user, otherwise the role key itself.
 function roleShort(roleKey: string | null) {
@@ -343,47 +325,24 @@ export default function CaseDetailPage() {
   }
 
   function changeStatus(current: Ticket, status: TicketStatus) {
-    let reason: string | undefined
-
-    // The SLA requires a reason when a case waits on the customer.
-    if (status === 'Waiting on customer') {
-      const basePrompt =
-        `What are you waiting for from the customer on ${caseReference(current.id)}? The resolution time pauses until the customer responds.`
-      let promptMessage = basePrompt
-      let draft = ''
-
-      while (true) {
-        const answer = window.prompt(promptMessage, draft)
-        if (answer === null) return
-        const trimmed = answer.trim()
-        if (trimmed.length >= 1 && trimmed.length <= maxWaitingReasonLength) {
-          reason = trimmed
-          break
-        }
-        draft = answer
-        promptMessage = `${basePrompt}\n\nEnter a reason of 1–500 characters.`
-      }
-    }
-
-    if (status === 'Closed' && !window.confirm(`Close ${caseReference(current.id)}? A closed case cannot be reopened.`)) {
-      return
-    }
+    const { confirmed, reason } = confirmStatusChange(current.id, status)
+    if (!confirmed) return
 
     void run(() => updateTicketStatus(current.id, status, reason))
   }
 
   if (!validId || !ticket) {
     return (
-      <main className={listStyles.main}>
-        <Link href="/cases" className={listStyles.caseLink}>← Back to cases</Link>
+      <Page>
+        <div className={textStyles.note}><TextLink href="/cases">← Back to cases</TextLink></div>
         {validId && (loading || displayedRouteId !== routeId) ? (
-          <p className={listStyles.muted}>Loading case…</p>
+          <p className={textStyles.muted}>Loading case…</p>
         ) : (
-          <p role="alert" className={listStyles.error}>
+          <Message>
             {validId ? loadError ?? 'Could not load this case.' : 'This is not a valid case number.'}
-          </p>
+          </Message>
         )}
-      </main>
+      </Page>
     )
   }
 
@@ -408,137 +367,127 @@ export default function CaseDetailPage() {
   ]
 
   return (
-    <main className={listStyles.main}>
+    <Page>
       {!ticket.canModify && <p>You have read-only access to this case.</p>}
-      {/* Header: badges, title, actions and the SLA countdown */}
-      <section className={styles.header}>
-        <div className={styles.headerMain}>
-          <div className={styles.badges}>
-            <span className={[listStyles.pill, severityBadges[ticket.severity]].join(' ')}>Severity: {ticket.severity}</span>
-            <span className={[listStyles.pill, severityBadges[ticket.priority]].join(' ')}>Priority: {ticket.priority}</span>
-            <span className={[listStyles.pill, statusBadges[ticket.status]].join(' ')}>{ticket.status}</span>
-            <span className={listStyles.mono}>{caseReference(ticket.id)}</span>
-            <span className={listStyles.muted}>{ticket.customerName}</span>
-          </div>
+      <Card label={caseReference(ticket.id)}>
+        <div className={styles.header}>
+          <div className={styles.headerMain}>
+            <div className={styles.badges}>
+              <SeverityBadge label="Severity" severity={ticket.severity} />
+              <SeverityBadge label="Priority" severity={ticket.priority} />
+              <CaseStatusBadge status={ticket.status} />
+              <span className={textStyles.mono}>{caseReference(ticket.id)}</span>
+              <span className={textStyles.muted}>{ticket.customerName}</span>
+            </div>
 
-          <h1>{ticket.title}</h1>
+            <h1>{ticket.title}</h1>
 
-          <div className={styles.actions}>
+            <div className={styles.actions}>
+              {canEscalate && (
+                <Button type="button" loading={busy} onClick={() => setEscalating(true)}>
+                  Escalate to Tier {ticket.tier + 1}
+                </Button>
+              )}
+              {canAssign && canUpdate && ticket.assignedUserId === null && !isFinished(ticket) && (
+                <Button type="button" variant="secondary" loading={busy} onClick={() => pickUp(ticket)}>Assign to me</Button>
+              )}
+              {canAssign && !isFinished(ticket) && otherAssignees.length > 0 && (
+                <DropDown
+                  className={styles.statusSelect}
+                  aria-label={`Assign ${caseReference(ticket.id)} to a colleague`}
+                  value=""
+                  loading={busy}
+                  onChange={event => assignTo(ticket, event.target.value)}
+                >
+                  <option value="" disabled>Assign to…</option>
+                  {otherAssignees.map(assignee => (
+                    <option key={assignee.id} value={assignee.id}>
+                      {assignee.name} ({assignee.id === user?.id ? 'you' : roleShort(assignee.role)})
+                    </option>
+                  ))}
+                </DropDown>
+              )}
+              {canUpdate && otherStatuses.length > 0 && (
+                <DropDown
+                  className={styles.statusSelect}
+                  aria-label={`Change status of ${caseReference(ticket.id)}`}
+                  value=""
+                  loading={busy}
+                  onChange={event => changeStatus(ticket, event.target.value as TicketStatus)}
+                >
+                  <option value="" disabled>Change status</option>
+                  {otherStatuses.map(status => (
+                    <option key={status} value={status}>{statusOptionLabels[status]}</option>
+                  ))}
+                </DropDown>
+              )}
+              {canReport && (
+                <Button type="button" loading={busy} onClick={() => setReporting(true)}>Create report</Button>
+              )}
+              <ActionMenu label={`More actions for ${caseReference(ticket.id)}`} disabled={busy}>
+                {canHandOver && (
+                  <Button type="button" variant="secondary" onClick={() => setHandingOver(true)}>Hand over</Button>
+                )}
+                {canAssign && assignedToMe && !isFinished(ticket) && (
+                  <Button type="button" variant="secondary" onClick={() => unassign(ticket)}>Unassign</Button>
+                )}
+                {canClose && (
+                  <Button type="button" variant="secondary" onClick={() => changeStatus(ticket, 'Closed')}>
+                    Close case
+                  </Button>
+                )}
+                {ticket.hasReport && (
+                  <DownloadLink href={incidentReportUrl(ticket.id)}>
+                    Report (PDF)
+                  </DownloadLink>
+                )}
+                <DownloadLink href={ticketPdfUrl(ticket.id)}>
+                  Export (PDF)
+                </DownloadLink>
+              </ActionMenu>
+            </div>
+
             {canEscalate && (
-              <Button type="button" loading={busy} onClick={() => setEscalating(true)}>
-                Escalate to Tier {ticket.tier + 1}
-              </Button>
+              <p className={[textStyles.note, styles.hint].join(' ')}>
+                Escalating moves the case to the queue of the next tier. You give a reason, which is logged in the timeline.
+              </p>
             )}
-            {canAssign && canUpdate && ticket.assignedUserId === null && !isFinished(ticket) && (
-              <Button type="button" variant="secondary" loading={busy} onClick={() => pickUp(ticket)}>Assign to me</Button>
+            {escalating && canEscalate && (
+              <EscalateCaseDialog
+                ticket={ticket}
+                caseReference={caseReference(ticket.id)}
+                onClose={() => setEscalating(false)}
+                onEscalated={escalated}
+              />
             )}
-            {canHandOver && (
-              <Button type="button" variant="secondary" loading={busy} onClick={() => setHandingOver(true)}>Hand over</Button>
+            {handingOver && canHandOver && (
+              <HandoverCaseDialog
+                ticketId={ticket.id}
+                caseReference={caseReference(ticket.id)}
+                colleagues={handoverColleagues}
+                roleLabel={role => roleShort(role)}
+                onClose={() => setHandingOver(false)}
+                onHandedOver={handedOver}
+              />
             )}
-            {canAssign && assignedToMe && !isFinished(ticket) && (
-              <Button type="button" variant="secondary" loading={busy} onClick={() => unassign(ticket)}>Unassign</Button>
+            {reporting && canReport && (
+              <IncidentReportDialog
+                ticket={ticket}
+                caseReference={caseReference(ticket.id)}
+                onClose={() => setReporting(false)}
+                onCreated={reported}
+              />
             )}
-            {canAssign && !isFinished(ticket) && otherAssignees.length > 0 && (
-              <DropDown
-                className={styles.statusSelect}
-                aria-label={`Assign ${caseReference(ticket.id)} to a colleague`}
-                value=""
-                loading={busy}
-                onChange={event => assignTo(ticket, event.target.value)}
-              >
-                <option value="" disabled>Assign to…</option>
-                {otherAssignees.map(assignee => (
-                  <option key={assignee.id} value={assignee.id}>
-                    {assignee.name} ({assignee.id === user?.id ? 'you' : roleShort(assignee.role)})
-                  </option>
-                ))}
-              </DropDown>
-            )}
-            {canUpdate && otherStatuses.length > 0 && (
-              <DropDown
-                className={styles.statusSelect}
-                aria-label={`Change status of ${caseReference(ticket.id)}`}
-                value=""
-                loading={busy}
-                onChange={event => changeStatus(ticket, event.target.value as TicketStatus)}
-              >
-                <option value="" disabled>Change status</option>
-                {otherStatuses.map(status => (
-                  <option key={status} value={status}>{statusOptionLabels[status]}</option>
-                ))}
-              </DropDown>
-            )}
-            {canClose && (
-              <Button type="button" variant="secondary" loading={busy} onClick={() => changeStatus(ticket, 'Closed')}>
-                Close case
-              </Button>
-            )}
-            {canReport && (
-              <Button type="button" loading={busy} onClick={() => setReporting(true)}>Create report</Button>
-            )}
-            {ticket.hasReport && (
-              <a className={listStyles.exportLink} href={incidentReportUrl(ticket.id)} download>
-                Report (PDF)
-              </a>
-            )}
-            <a className={listStyles.exportLink} href={ticketPdfUrl(ticket.id)} download>
-              Export (PDF)
-            </a>
           </div>
 
-          {/* Only show the explanation when the escalate button is there. */}
-          {canEscalate && (
-            <p className={styles.hint}>
-              Escalating moves the case to the queue of the next tier. You give a reason, which is logged in the timeline.
-            </p>
-          )}
-          {escalating && canEscalate && (
-            <EscalateCaseDialog
-              ticket={ticket}
-              caseReference={caseReference(ticket.id)}
-              onClose={() => setEscalating(false)}
-              onEscalated={escalated}
-            />
-          )}
-          {handingOver && canHandOver && (
-            <HandoverCaseDialog
-              ticketId={ticket.id}
-              caseReference={caseReference(ticket.id)}
-              colleagues={handoverColleagues}
-              roleLabel={role => roleShort(role)}
-              onClose={() => setHandingOver(false)}
-              onHandedOver={handedOver}
-            />
-          )}
-          {reporting && canReport && (
-            <IncidentReportDialog
-              ticket={ticket}
-              caseReference={caseReference(ticket.id)}
-              onClose={() => setReporting(false)}
-              onCreated={reported}
-            />
-          )}
+          <SlaCountdown ticket={ticket} now={now} />
         </div>
+      </Card>
 
-        <SlaCountdown ticket={ticket} now={now} />
-      </section>
+      <Message>{actionError}</Message>
+      <Message>{loadError}</Message>
 
-      {actionError && <p role="alert" className={listStyles.error}>{actionError}</p>}
-      {loadError && <p role="alert" className={listStyles.error}>{loadError}</p>}
-
-      <nav className={styles.tabs} aria-label="Case sections">
-        {tabs.map(item => (
-          <button
-            key={item.id}
-            type="button"
-            className={item.id === tab ? styles.selectedTab : undefined}
-            aria-pressed={item.id === tab}
-            onClick={() => setTab(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+      <Tabs label="Case sections" items={tabs} selected={tab} onSelect={id => setTab(id)} />
 
       {tab === 'overview' && (
         <div className={styles.layout}>
@@ -617,7 +566,7 @@ export default function CaseDetailPage() {
         />
       )}
       {tab === 'timeline' && <TimelineCard history={history} />}
-    </main>
+    </Page>
   )
 }
 
@@ -647,9 +596,7 @@ function SlaCountdown({ ticket, now }: { ticket: Ticket; now: number }) {
           <span>{live.remainingMinutes < 0 ? 'over' : 'remaining'}</span>
         </p>
       )}
-      <div className={styles.slaBar}>
-        <div className={styles[live.status]} style={{ width: `${usedPercent}%` }} />
-      </div>
+      <ProgressBar percent={usedPercent} tone={slaTones[live.status]} />
     </div>
   )
 }
@@ -661,23 +608,18 @@ function SlaCountdown({ ticket, now }: { ticket: Ticket; now: number }) {
 function PropertiesCard({ ticket, now }: { ticket: Ticket; now: number }) {
   return (
     <Card title="Properties" titleId="properties-heading">
-      <dl className={styles.properties}>
-        <dt>Customer</dt>
-        <dd>{ticket.customerName}</dd>
-        {/* The tier belongs to the case, not to the owner: a superuser can own a Tier 1 case. */}
-        <dt>Owner</dt>
-        <dd>{ticket.assignedUserName ?? `Tier ${ticket.tier} queue`}</dd>
-        <dt>Tier</dt>
-        <dd>Tier {ticket.tier}</dd>
-        <dt>Priority</dt>
-        <dd>{ticket.priority}</dd>
-        <dt>Created</dt>
-        <dd>{formatFullDateTime(ticket.createdAt)}</dd>
-        <dt>Escalated</dt>
-        <dd>{ticket.escalatedByName ? `Tier ${ticket.tier}, by ${ticket.escalatedByName}` : 'No'}</dd>
-        <dt>Last update</dt>
-        <dd>{formatShortDateTime(ticket.lastUpdated, now)}</dd>
-      </dl>
+      <DetailList
+        items={[
+          { label: 'Customer', value: ticket.customerName },
+          // The tier belongs to the case, not to the owner: a superuser can own a Tier 1 case.
+          { label: 'Owner', value: ticket.assignedUserName ?? `Tier ${ticket.tier} queue` },
+          { label: 'Tier', value: `Tier ${ticket.tier}` },
+          { label: 'Priority', value: ticket.priority },
+          { label: 'Created', value: formatFullDateTime(ticket.createdAt) },
+          { label: 'Escalated', value: ticket.escalatedByName ? `Tier ${ticket.tier}, by ${ticket.escalatedByName}` : 'No' },
+          { label: 'Last update', value: formatShortDateTime(ticket.lastUpdated, now) },
+        ]}
+      />
     </Card>
   )
 }
@@ -719,36 +661,38 @@ function TasksCard({ tasks, canEdit, busy, now, onToggle, onAdd }: TasksCardProp
       flush
     >
       <div className={styles.progress}>
-        <div style={{ width: `${tasks.length === 0 ? 0 : (done / tasks.length) * 100}%` }} />
+        <ProgressBar percent={tasks.length === 0 ? 0 : (done / tasks.length) * 100} tone="green" />
       </div>
       {tasks.length === 0 ? (
-        <p className={listStyles.empty}>No tasks yet.</p>
+        <EmptyText>No tasks yet.</EmptyText>
       ) : (
         <ul className={styles.taskList}>
           {tasks.map(task => (
             <li key={task.id} className={task.isDone ? styles.taskDone : undefined}>
-              <input
-                type="checkbox"
-                checked={task.isDone}
-                disabled={!canEdit || busy}
-                onChange={() => void onToggle(task)}
-                aria-label={task.isDone ? `Reopen task: ${task.title}` : `Complete task: ${task.title}`}
-              />
+              <label className={styles.taskCheck}>
+                <input
+                  type="checkbox"
+                  checked={task.isDone}
+                  disabled={!canEdit || busy}
+                  onChange={() => void onToggle(task)}
+                  aria-label={task.isDone ? `Reopen task: ${task.title}` : `Complete task: ${task.title}`}
+                />
+              </label>
               <span>{task.title}</span>
               <span>
                 {task.assignedUserName
                   ? `${task.assignedUserName}${task.assignedUserRole ? ` (${roleShort(task.assignedUserRole)})` : ''}`
                   : 'Unassigned'}
               </span>
-              <span className={listStyles.mono}>{note(task)}</span>
+              <span className={textStyles.mono}>{note(task)}</span>
             </li>
           ))}
         </ul>
       )}
       {canEdit && (
         <form className={styles.inlineForm} onSubmit={submit}>
-          <input
-            className={styles.input}
+          <TextField
+            containerClassName={styles.formField}
             placeholder="New task"
             aria-label="New task"
             maxLength={200}
@@ -789,59 +733,55 @@ function ObservablesCard({ observables, canEdit, busy, onAdd }: ObservablesCardP
       flush
     >
       {observables.length === 0 ? (
-        <p className={listStyles.empty}>No observables yet.</p>
+        <EmptyText>No observables yet.</EmptyText>
       ) : (
-        <div className={styles.tableScroll}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">Type</th>
-                <th scope="col">Value</th>
-                <th scope="col">Verdict</th>
-                <th scope="col">In this case</th>
+        <Table>
+          <thead>
+            <tr>
+              <th scope="col">Type</th>
+              <th scope="col">Value</th>
+              <th scope="col">Verdict</th>
+              <th scope="col">In this case</th>
+            </tr>
+          </thead>
+          <tbody>
+            {observables.map(item => (
+              <tr role="row" key={item.id}>
+                <td role="cell" data-label="Type">{item.type}</td>
+                <td role="cell" data-label="Value" className={textStyles.mono}>{item.value}</td>
+                <td role="cell" data-label="Verdict"><Badge tone={verdictTones[item.verdict]}>{item.verdict}</Badge></td>
+                <td role="cell" data-label="In this case">{item.context}</td>
               </tr>
-            </thead>
-            <tbody>
-              {observables.map(item => (
-                <tr key={item.id}>
-                  <td>{item.type}</td>
-                  <td className={listStyles.mono}>{item.value}</td>
-                  <td><span className={[listStyles.pill, verdictBadges[item.verdict]].join(' ')}>{item.verdict}</span></td>
-                  <td>{item.context}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       )}
       {canEdit && (
         <form className={styles.observableForm} onSubmit={submit}>
-          <select
-            className={styles.input}
+          <DropDown
             aria-label="Observable type"
             value={form.type}
             onChange={event => setForm({ ...form, type: event.target.value as ObservableType })}
           >
             {observableTypes.map(type => <option key={type} value={type}>{type}</option>)}
-          </select>
-          <input
-            className={styles.input}
+          </DropDown>
+          <TextField
+            containerClassName={styles.formField}
             placeholder="Value, for example 203.0.113.58"
             aria-label="Observable value"
             maxLength={500}
             value={form.value}
             onChange={event => setForm({ ...form, value: event.target.value })}
           />
-          <select
-            className={styles.input}
+          <DropDown
             aria-label="Verdict"
             value={form.verdict}
             onChange={event => setForm({ ...form, verdict: event.target.value as ObservableVerdict })}
           >
             {observableVerdicts.map(verdict => <option key={verdict} value={verdict}>{verdict}</option>)}
-          </select>
-          <input
-            className={styles.input}
+          </DropDown>
+          <TextField
+            containerClassName={styles.formField}
             placeholder="What it means in this case"
             aria-label="Context"
             maxLength={300}
@@ -868,29 +808,32 @@ function AlertsCard({ alerts, canRead, now, onPageChange }: {
   return (
     <Card title="Linked alerts" titleId="alerts-heading" flush>
       {!canRead ? (
-        <p className={listStyles.empty}>You do not have permission to see alerts.</p>
+        <EmptyText>You do not have permission to see alerts.</EmptyText>
       ) : totalCount === 0 ? (
-        <p className={listStyles.empty}>No alerts are linked to this case.</p>
+        <EmptyText>No alerts are linked to this case.</EmptyText>
       ) : (
         <>
           <ul className={styles.alertList}>
             {items.map(alert => (
               <li key={alert.id}>
-                <span className={listStyles.mono}>ALR-{alert.id}</span>
+                <span className={textStyles.mono}>ALR-{alert.id}</span>
                 <div>
                   <p className={styles.alertTitle}>{alert.title}</p>
-                  <p className={listStyles.muted}>{alert.source} · {alert.sourceDetail} · {formatShortDateTime(alert.timestamp, now)}</p>
+                  <p className={textStyles.muted}>{alert.source} · {alert.sourceDetail} · {formatShortDateTime(alert.timestamp, now)}</p>
                 </div>
-                <span className={[listStyles.pill, severityBadges[alert.severity]].join(' ')}>{alert.severity}</span>
+                <SeverityBadge severity={alert.severity} />
               </li>
             ))}
           </ul>
           {totalCount > pageSize && (
-            <div className={styles.alertPager}>
-              <span>Showing {firstShown} to {firstShown + items.length - 1} of {totalCount} alerts</span>
-              <Button type="button" variant="secondary" disabled={page === 1} onClick={() => onPageChange(page - 1)}>Previous</Button>
-              <Button type="button" variant="secondary" disabled={page * pageSize >= totalCount} onClick={() => onPageChange(page + 1)}>Next</Button>
-            </div>
+            <Pagination
+              hasPrevious={page > 1}
+              hasNext={page * pageSize < totalCount}
+              onPrevious={() => onPageChange(page - 1)}
+              onNext={() => onPageChange(page + 1)}
+            >
+              Showing {firstShown} to {firstShown + items.length - 1} of {totalCount} alerts
+            </Pagination>
           )}
         </>
       )}
@@ -922,7 +865,7 @@ function ChatCard({ messages, isCustomer, canWrite, busy, now, onSend }: ChatCar
   return (
     <Card title="Case chat" titleId="chat-heading" subtitle="replaces email and phone" flush>
       {messages.length === 0 ? (
-        <p className={listStyles.empty}>No messages yet.</p>
+        <EmptyText>No messages yet.</EmptyText>
       ) : (
         <ul className={styles.chat}>
           {messages.map(message => {
@@ -931,10 +874,10 @@ function ChatCard({ messages, isCustomer, canWrite, busy, now, onSend }: ChatCar
               <li key={message.id}>
                 <p>
                   <strong>{message.userName}</strong>{' '}
-                  <span className={fromCustomer || !message.isInternal ? styles.external : styles.internal}>
+                  <Badge tone={fromCustomer || !message.isInternal ? 'blue' : 'gray'}>
                     {fromCustomer ? 'Customer contact' : roleShort(message.userRole)} · {message.isInternal ? 'internal' : 'visible to customer'}
-                  </span>{' '}
-                  <span className={listStyles.muted}>{formatShortDateTime(message.createdAt, now)}</span>
+                  </Badge>{' '}
+                  <span className={textStyles.muted}>{formatShortDateTime(message.createdAt, now)}</span>
                 </p>
                 <p className={styles.messageText}>{message.message}</p>
               </li>
@@ -944,7 +887,8 @@ function ChatCard({ messages, isCustomer, canWrite, busy, now, onSend }: ChatCar
       )}
       {canWrite && (
         <form className={styles.chatForm} onSubmit={submit}>
-          <textarea
+          <TextArea
+            containerClassName={styles.formField}
             placeholder={isCustomer ? 'Message to the SOC team' : 'Message to the team or the customer'}
             aria-label="Message"
             maxLength={2000}
@@ -1014,7 +958,7 @@ function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUplo
   return (
     <Card title="Evidence" titleId="evidence-heading" badge={<span className={styles.count}>{files.length}</span>} flush>
       {files.length === 0 ? (
-        <p className={listStyles.empty}>No files yet.</p>
+        <EmptyText>No files yet.</EmptyText>
       ) : (
         <ul className={styles.evidence}>
           {files.map(item => (
@@ -1026,13 +970,13 @@ function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUplo
                     {item.fileName}
                   </a>
                 ) : <span className={styles.fileName}>{item.fileName}</span>}
-                <p className={listStyles.muted}>
+                <p className={textStyles.muted}>
                   {formatSize(item.sizeBytes)} · by {item.uploadedByName}, {formatShortDateTime(item.uploadedAt, now)}
                 </p>
               </div>
               <div className={styles.evidenceLabels}>
-                {item.isSensitive && <span className={styles.sensitive}>Sensitive</span>}
-                <span className={styles.retention}>{item.retentionDays} days</span>
+                {item.isSensitive && <Badge tone="red">Sensitive</Badge>}
+                <Badge tone="blue">{item.retentionDays} days</Badge>
               </div>
             </li>
           ))}
@@ -1047,15 +991,14 @@ function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUplo
               aria-label="Evidence file"
               onChange={event => choose(event.target.files?.[0] ?? null)}
             />
-            <select
-              className={styles.input}
+            <DropDown
               aria-label="Retention"
               value={retentionDays}
               onChange={event => setRetentionDays(Number(event.target.value) === 30 ? 30 : 90)}
             >
               <option value={30}>Keep 30 days</option>
               <option value={90}>Keep 90 days</option>
-            </select>
+            </DropDown>
             <label className={styles.sensitiveOption}>
               <input type="checkbox" checked={isSensitive} disabled={busy} onChange={event => setIsSensitive(event.target.checked)} />
               Sensitive
@@ -1063,8 +1006,8 @@ function EvidenceCard({ files, ticketId, canDownload, canEdit, busy, now, onUplo
             <Button type="submit" variant="secondary" loading={busy} disabled={!file || fileError !== null}>Upload file</Button>
           </form>
         )}
-        {fileError && <p role="alert" className={listStyles.error}>{fileError}</p>}
-        <p className={listStyles.muted}>Downloads are logged. Sensitive files can only be opened with an extra permission. The retention label decides when a file is removed automatically.</p>
+        <Message>{fileError}</Message>
+        <p className={textStyles.muted}>Downloads are logged. Sensitive files can only be opened with an extra permission. The retention label decides when a file is removed automatically.</p>
       </div>
     </Card>
   )
@@ -1075,12 +1018,12 @@ function TimelineCard({ history }: { history: TicketHistoryItem[] }) {
   return (
     <Card title="Timeline" titleId="timeline-heading" flush>
       {history.length === 0 ? (
-        <p className={listStyles.empty}>Nothing has happened on this case yet.</p>
+        <EmptyText>Nothing has happened on this case yet.</EmptyText>
       ) : (
         <ol className={styles.timeline}>
           {history.map(item => (
             <li key={item.id}>
-              <span className={[listStyles.mono, listStyles.muted].join(' ')}>{formatFullDateTime(item.timestamp)}</span>
+              <span className={[textStyles.mono, textStyles.muted].join(' ')}>{formatFullDateTime(item.timestamp)}</span>
               <div>
                 <span>{item.action}</span>
                 {/* Only colleagues get the notes of a handover; for customers this is null. */}
@@ -1097,7 +1040,7 @@ function TimelineCard({ history }: { history: TicketHistoryItem[] }) {
                   </dl>
                 )}
               </div>
-              <span className={listStyles.muted}>{item.userName}</span>
+              <span className={textStyles.muted}>{item.userName}</span>
             </li>
           ))}
         </ol>

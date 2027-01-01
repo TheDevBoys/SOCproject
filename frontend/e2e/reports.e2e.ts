@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, button, caseReference, field, row } from './fixtures'
+import { test, expect, button, caseReference, field, openMenu, row } from './fixtures'
 
 test('Customer totals include open and closed cases', async ({ admin }) => {
   await admin.goto('/reports')
@@ -32,6 +32,7 @@ test('CSV export respects the selected case priority', async ({ admin }) => {
 test('Case export downloads a PDF', async ({ admin, data }) => {
   await admin.goto('/cases/' + data.active)
   const download = admin.waitForEvent('download')
+  await openMenu(admin)
   await admin.getByRole('link', { name: 'Export (PDF)' }).click()
   const pdf = await readFile(await (await download).path())
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
@@ -42,8 +43,10 @@ test('A closed case gets a single downloadable report', async ({ admin, data }) 
   await button(admin, 'Create report').click()
   await admin.getByRole('textbox', { name: 'Summary' }).fill('Incident contained and verified.')
   await admin.getByRole('dialog').getByRole('button', { name: 'Create report' }).click()
+  await openMenu(admin)
   await expect(admin.getByRole('link', { name: 'Report (PDF)' })).toBeVisible()
   await admin.reload()
+  await openMenu(admin)
   await expect(admin.getByRole('link', { name: 'Report (PDF)' })).toBeVisible()
   await expect(button(admin, 'Create report')).toHaveCount(0)
 })
@@ -81,14 +84,17 @@ test('A report without a summary is not created', async ({ admin, data }) => {
 test('A customer downloads the report of their own closed case', async ({ admin, login, data }) => {
   await admin.goto('/cases/' + data.other)
   admin.once('dialog', dialog => dialog.accept())
+  await openMenu(admin)
   await button(admin, 'Close case').click()
   await button(admin, 'Create report').click()
   await admin.getByRole('textbox', { name: 'Summary' }).fill('Incident contained and verified.')
   await admin.getByRole('dialog').getByRole('button', { name: 'Create report' }).click()
+  await openMenu(admin)
   await expect(admin.getByRole('link', { name: 'Report (PDF)' })).toBeVisible()
   await login('Mesto')
   await admin.goto('/cases/' + data.other)
   const download = admin.waitForEvent('download')
+  await openMenu(admin)
   await admin.getByRole('link', { name: 'Report (PDF)' }).click()
   const file = await download
   expect(file.suggestedFilename()).toBe(caseReference(data.other) + '-report.pdf')

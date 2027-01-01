@@ -111,10 +111,14 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 }
 
 export async function logout(): Promise<void> {
-  await fetch('/api/auth/logout', { 
+  const response = await fetch('/api/auth/logout', {
     method: 'POST',
     credentials: 'include'
   })
+
+  if (!response.ok) {
+    throw new Error(`Could not sign out: ${response.status} ${response.statusText}`)
+  }
 }
 
 export type ResetTokenState = 'Valid' | 'Invalid' | 'Expired'
@@ -157,6 +161,10 @@ export async function validateResetToken(token: string): Promise<ResetTokenState
 
   if (response.status === 429) {
     throw new Error('Too many attempts. Wait a few minutes and try again.')
+  }
+
+  if (response.status >= 500) {
+    throw new Error('Could not check the reset link. Please try again later.')
   }
 
   if (!response.ok) {

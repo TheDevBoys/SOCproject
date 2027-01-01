@@ -5,8 +5,7 @@ import Button from '../../../../src/components/ui/Button'
 import { roleRequest } from '../../../../src/services/roles'
 import { roleLabel } from '../../../../src/types/roleLabels'
 import type { RoleAccess } from '../../../../src/types/role'
-import UserDialog from './UserDialog'
-import styles from '../page.module.css'
+import Dialog, { DialogActions, DialogForm } from '../../../../src/components/ui/Dialog'
 
 type DeleteRoleDialogProps = {
   role: RoleAccess
@@ -40,16 +39,15 @@ export default function DeleteRoleDialog({ role, onClose, onDeleted }: DeleteRol
   }
 
   return (
-    <UserDialog title={`Delete ${roleLabel(role.name, role.displayName)}?`}
+    <Dialog title={`Delete ${roleLabel(role.name, role.displayName)}?`}
       busy={deleting} onClose={close}>
-      <form className={styles.inviteForm} onSubmit={deleteRole}>
+      <DialogForm onSubmit={deleteRole}>
         <p>This permanently removes the role and its permissions. No users have this role.</p>
-        <div className={styles.inviteActions}>
-          {error && <p role="alert" className={styles.inviteError}>{error}</p>}
-          <Button variant="secondary" autoFocus disabled={deleting} onClick={close}>Cancel</Button>
-          <Button type="submit" loading={deleting} className={styles.dangerButton}>Delete role</Button>
-        </div>
-      </form>
-    </UserDialog>
+        <DialogActions error={error}>
+          <Button variant="secondary" data-autofocus disabled={deleting} onClick={close}>Cancel</Button>
+          <Button type="submit" loading={deleting} variant="danger">Delete role</Button>
+        </DialogActions>
+      </DialogForm>
+    </Dialog>
   )
 }

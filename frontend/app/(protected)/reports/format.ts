@@ -1,4 +1,5 @@
-const numberFormat = new Intl.NumberFormat('en-US')
+export { formatNumber } from '../../../src/utils/numbers'
+
 const compactFormat = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const shortDateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -14,10 +15,6 @@ const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
 const dayInMilliseconds = 24 * 60 * 60 * 1000
 
 export const unavailableLabel = 'Not available'
-
-export function formatNumber(value: number) {
-  return numberFormat.format(value)
-}
 
 export function formatCompact(value: number) {
   return compactFormat.format(value)

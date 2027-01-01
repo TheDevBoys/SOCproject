@@ -1,9 +1,19 @@
 'use client'
 
-import Link from 'next/link'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import Badge, { type BadgeTone } from '../../../src/components/ui/Badge'
 import Button from '../../../src/components/ui/Button'
 import Card from '../../../src/components/ui/Card'
+import CaseLink from '../../../src/components/ui/CaseLink'
+import DetailList from '../../../src/components/ui/DetailList'
+import EmptyText from '../../../src/components/ui/EmptyText'
+import Message from '../../../src/components/ui/Message'
+import Page, { PageHeader } from '../../../src/components/ui/Page'
+import ProgressBar from '../../../src/components/ui/ProgressBar'
+import Table from '../../../src/components/ui/Table'
+import textStyles from '../../../src/components/ui/Text.module.css'
+import TextField from '../../../src/components/ui/TextField'
+import TextLink from '../../../src/components/ui/TextLink'
 import { usePermission } from '../../../src/hooks/usePermission'
 import { getCustomers } from '../../../src/services/customers'
 import {
@@ -14,12 +24,12 @@ import {
   runRetentionDryRun,
   setLegalHold,
 } from '../../../src/services/retention'
-import { parseApiDate } from '../../../src/utils/dates'
+import { caseReference } from '../../../src/utils/cases'
+import { formatFullDateTime, parseApiDate } from '../../../src/utils/dates'
+import { formatNumber } from '../../../src/utils/numbers'
 import styles from './page.module.css'
 import type { Customer } from '../../../src/types/customer'
 import type { ExpiryAction, LegalHold, RetentionDryRun, RetentionPolicy, RetentionStatus } from '../../../src/types/retention'
-
-type RetentionTone = 'short' | 'long' | 'mixed' | 'neutral'
 
 // The default retention period of a customer. Other values are shown as an override.
 const defaultCustomerDays = 90
@@ -31,14 +41,8 @@ const expiryLabels: Record<ExpiryAction, string> = {
   Keep: 'Never deleted',
 }
 
-const formatNumber = (value: number) => value.toLocaleString('en-US')
-
 function formatDate(value: string) {
   return new Date(parseApiDate(value)).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
-}
-
-function formatDateTime(value: string) {
-  return new Date(parseApiDate(value)).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 // "30 days" or the note, for example "Follows the case".
@@ -47,15 +51,11 @@ function retentionText(policy: RetentionPolicy) {
 }
 
 // Colour of the retention pill: short (30 days), long (90 days), mixed (a choice) or neutral.
-function retentionTone(policy: RetentionPolicy): RetentionTone {
+function retentionTone(policy: RetentionPolicy): BadgeTone {
   if (policy.retentionPeriodInDays !== null) {
-    return policy.retentionPeriodInDays <= 30 ? 'short' : 'long'
+    return policy.retentionPeriodInDays <= 30 ? 'blue' : 'purple'
   }
-  return policy.retentionNote?.includes(' or ') ? 'mixed' : 'neutral'
-}
-
-function caseReference(id: number) {
-  return `CASE-${String(id).padStart(4, '0')}`
+  return policy.retentionNote?.includes(' or ') ? 'outline' : 'gray'
 }
 
 export default function RetentionPolicyPage() {
@@ -165,72 +165,74 @@ export default function RetentionPolicyPage() {
   const expiringTotal = dryRun ? dryRun.label30Within7Days + dryRun.label90Within7Days : 0
   const expiring = dryRun
     ? [
-        { label: 'Label 30 days', count: dryRun.label30Within7Days, tone: 'short' as const },
-        { label: 'Label 90 days', count: dryRun.label90Within7Days, tone: 'long' as const },
+        { label: 'Label 30 days', count: dryRun.label30Within7Days, tone: 'blue' as const },
+        { label: 'Label 90 days', count: dryRun.label90Within7Days, tone: 'purple' as const },
       ]
     : []
 
   return (
-    <main className={styles.main}>
-      <div className={styles.pageHeader}>
-        <h1>Retention policy</h1>
-        <p>
-          How long data is kept.{' '}
-          {status === null
-            ? ''
-            : status.automaticCleanupEnabled
-              ? 'Expired data with a 30 or 90 day retention period is deleted automatically and permanently.'
-              : 'Automatic deletion is turned off: expired data is not deleted until it is enabled.'}
-        </p>
-      </div>
+    <Page>
+      <PageHeader
+        title="Retention policy"
+        description={(
+          <>
+            How long data is kept.{' '}
+            {status === null
+              ? ''
+              : status.automaticCleanupEnabled
+                ? 'Expired data with a 30 or 90 day retention period is deleted automatically and permanently.'
+                : 'Automatic deletion is turned off: expired data is not deleted until it is enabled.'}
+          </>
+        )}
+      />
 
-      {error && <p role="alert" className={styles.error}>{error}</p>}
+      <Message>{error}</Message>
 
       <Card title="Default policy per data type" titleId="default-policy-title" flush>
-        <div className={styles.tableScroll} role="region" aria-label="Default policy per data type table" tabIndex={0}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">Data type</th>
-                <th scope="col">Retention</th>
-                <th scope="col">Counted from</th>
-                <th scope="col">Per-customer override</th>
-                <th scope="col">When expired</th>
+        <Table label="Default policy per data type table">
+          <thead>
+            <tr>
+              <th scope="col">Data type</th>
+              <th scope="col">Retention</th>
+              <th scope="col">Counted from</th>
+              <th scope="col">Per-customer override</th>
+              <th scope="col">When expired</th>
+            </tr>
+          </thead>
+          <tbody>
+            {policies.map(policy => (
+              <tr role="row" key={policy.id}>
+                <th role="rowheader" data-label="Data type" scope="row">{policy.dataType}</th>
+                <td role="cell" data-label="Retention"><Badge tone={retentionTone(policy)}>{retentionText(policy)}</Badge></td>
+                <td role="cell" data-label="Counted from">{policy.countedFrom}</td>
+                <td role="cell" data-label="Per-customer override">{policy.canOverride ? 'Yes' : 'No'}</td>
+                <td role="cell" data-label="When expired">{expiryLabels[policy.whenExpired]}</td>
               </tr>
-            </thead>
-            <tbody>
-              {policies.map(policy => (
-                <tr key={policy.id}>
-                  <th scope="row">{policy.dataType}</th>
-                  <td><span className={[styles.pill, styles[retentionTone(policy)]].join(' ')}>{retentionText(policy)}</span></td>
-                  <td>{policy.countedFrom}</td>
-                  <td>{policy.canOverride ? 'Yes' : 'No'}</td>
-                  <td>{expiryLabels[policy.whenExpired]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {loading && <p className={styles.cardNote}>Loading…</p>}
+            ))}
+          </tbody>
+        </Table>
+        {loading && <EmptyText>Loading…</EmptyText>}
       </Card>
 
       <div className={styles.columns}>
         <Card
           title="Deletion run"
           titleId="deletion-run-title"
-          badge={dryRun ? <span className={styles.successBadge}>Dry run {formatDateTime(dryRun.checkedAt)}</span> : undefined}
+          badge={dryRun ? <Badge tone="green">Dry run {formatFullDateTime(dryRun.checkedAt)}</Badge> : undefined}
         >
-          {dryRun ? (
-            <>
-              <dl className={styles.details}>
-                <div><dt>Expired now</dt><dd><strong className={styles.number}>{formatNumber(dryRun.expiredNow)}</strong> records</dd></div>
-                <div><dt>Within 7 days</dt><dd><strong className={styles.number}>{formatNumber(expiringTotal)}</strong> records expire</dd></div>
-                <div><dt>Legal hold</dt><dd>{formatNumber(dryRun.skippedLegalHold)} records skipped</dd></div>
-                <div><dt>Unknown closure date</dt><dd>{formatNumber(dryRun.unknownClosureDate)} records need manual review</dd></div>
-              </dl>
-              {dryRun.categories.length > 0 && (
-                <div className={styles.tableScroll} role="region" aria-label="Dry run per data type" tabIndex={0}>
-                  <table className={styles.table}>
+          <div className={styles.run}>
+            {dryRun ? (
+              <>
+                <DetailList
+                  items={[
+                    { label: 'Expired now', value: <><strong className={textStyles.mono}>{formatNumber(dryRun.expiredNow)}</strong> records</> },
+                    { label: 'Within 7 days', value: <><strong className={textStyles.mono}>{formatNumber(expiringTotal)}</strong> records expire</> },
+                    { label: 'Legal hold', value: `${formatNumber(dryRun.skippedLegalHold)} records skipped` },
+                    { label: 'Unknown closure date', value: `${formatNumber(dryRun.unknownClosureDate)} records need manual review` },
+                  ]}
+                />
+                {dryRun.categories.length > 0 && (
+                  <Table label="Dry run per data type" className={styles.dryRunTable}>
                     <thead>
                       <tr>
                         <th scope="col">Data type</th>
@@ -242,81 +244,76 @@ export default function RetentionPolicyPage() {
                     </thead>
                     <tbody>
                       {dryRun.categories.map(category => (
-                        <tr key={category.dataType}>
-                          <th scope="row">{category.dataType}</th>
-                          <td className={styles.number}>{formatNumber(category.expiredNow)}</td>
-                          <td className={styles.number}>{formatNumber(category.expiringSoon)}</td>
-                          <td className={styles.number}>{formatNumber(category.unknownClosureDate)}</td>
-                          <td className={styles.number}>{formatNumber(category.skippedLegalHold)}</td>
+                        <tr role="row" key={category.dataType}>
+                          <th role="rowheader" data-label="Data type" scope="row">{category.dataType}</th>
+                          <td role="cell" data-label="Expired" className={textStyles.mono}>{formatNumber(category.expiredNow)}</td>
+                          <td role="cell" data-label={`Within ${dryRun.lookAheadDays} days`} className={textStyles.mono}>{formatNumber(category.expiringSoon)}</td>
+                          <td role="cell" data-label="Unknown date" className={textStyles.mono}>{formatNumber(category.unknownClosureDate)}</td>
+                          <td role="cell" data-label="Legal hold" className={textStyles.mono}>{formatNumber(category.skippedLegalHold)}</td>
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </Table>
+                )}
+                {dryRun.missingPolicies.length > 0 && (
+                  <p className={textStyles.note}>No usable policy for: {dryRun.missingPolicies.join(', ')}. These are never deleted automatically.</p>
+                )}
+                <div className={styles.bars}>
+                  {expiring.map(item => (
+                    <div key={item.label} className={styles.bar}>
+                      <div className={styles.barLabel}>
+                        <span>{item.label}</span>
+                        <strong className={textStyles.mono}>{formatNumber(item.count)}</strong>
+                      </div>
+                      <ProgressBar percent={expiringTotal === 0 ? 0 : (item.count / expiringTotal) * 100} tone={item.tone} />
+                    </div>
+                  ))}
                 </div>
-              )}
-              {dryRun.missingPolicies.length > 0 && (
-                <p className={styles.holdMeta}>No usable policy for: {dryRun.missingPolicies.join(', ')}. These are never deleted automatically.</p>
-              )}
-              <div className={styles.bars}>
-                {expiring.map(item => (
-                  <div key={item.label} className={styles.bar}>
-                    <div className={styles.barLabel}>
-                      <span>{item.label}</span>
-                      <strong className={styles.number}>{formatNumber(item.count)}</strong>
-                    </div>
-                    <div className={styles.track} aria-hidden="true">
-                      <div
-                        className={[styles.fill, styles[item.tone]].join(' ')}
-                        style={{ width: `${expiringTotal === 0 ? 0 : (item.count / expiringTotal) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className={styles.holdMeta}>Run a dry run to see what the deletion run would remove.</p>
-          )}
-          <div className={styles.runActions}>
-            <Button variant="primary" type="button" loading={running} onClick={startDryRun}>Run dry run</Button>
-            <p>Shows what would be removed without deleting anything.</p>
+              </>
+            ) : (
+              <p className={textStyles.note}>Run a dry run to see what the deletion run would remove.</p>
+            )}
+            <div className={styles.runActions}>
+              <Button variant="primary" type="button" loading={running} onClick={startDryRun}>Run dry run</Button>
+              <p className={textStyles.note}>Shows what would be removed without deleting anything.</p>
+            </div>
+            {status && (
+              <DetailList
+                items={[
+                  {
+                    label: 'Automatic cleanup',
+                    value: status.automaticCleanupEnabled ? `On, every ${formatNumber(status.intervalMinutes)} minutes` : 'Off',
+                  },
+                  {
+                    label: 'Last run',
+                    value: status.lastCleanupAt
+                      ? `${formatFullDateTime(status.lastCleanupAt)} · ${status.lastCleanupSucceeded === false ? 'failed' : 'completed'}`
+                      : 'No cleanup has run yet',
+                  },
+                  ...(status.lastCleanupDetails ? [{ label: 'Result', value: status.lastCleanupDetails }] : []),
+                ]}
+              />
+            )}
           </div>
-          {status && (
-            <dl className={styles.details}>
-              <div>
-                <dt>Automatic cleanup</dt>
-                <dd>{status.automaticCleanupEnabled ? `On, every ${formatNumber(status.intervalMinutes)} minutes` : 'Off'}</dd>
-              </div>
-              <div>
-                <dt>Last run</dt>
-                <dd>
-                  {status.lastCleanupAt
-                    ? `${formatDateTime(status.lastCleanupAt)} · ${status.lastCleanupSucceeded === false ? 'failed' : 'completed'}`
-                    : 'No cleanup has run yet'}
-                </dd>
-              </div>
-              {status.lastCleanupDetails && <div><dt>Result</dt><dd>{status.lastCleanupDetails}</dd></div>}
-            </dl>
-          )}
         </Card>
 
         <Card
           title="Legal hold"
           titleId="legal-hold-title"
-          badge={<span className={styles.warningBadge}>{holds.length} {holds.length === 1 ? 'case' : 'cases'}</span>}
+          badge={<Badge tone="yellow">{holds.length} {holds.length === 1 ? 'case' : 'cases'}</Badge>}
           flush
         >
           {holds.length === 0 ? (
-            <p className={styles.holdFooter}>{loading ? 'Loading…' : 'No cases under legal hold.'}</p>
+            <EmptyText>{loading ? 'Loading…' : 'No cases under legal hold.'}</EmptyText>
           ) : (
             <ul className={styles.holdList}>
               {holds.map(hold => (
                 <li key={hold.ticketId} className={styles.holdItem}>
                   <div>
                     <p className={styles.holdTitle}>
-                      <Link href={`/cases/${hold.ticketId}`} className={styles.caseLink}>{caseReference(hold.ticketId)}</Link> {hold.customerName}
+                      <CaseLink id={hold.ticketId} /> {hold.customerName}
                     </p>
-                    <p className={styles.holdMeta}>{hold.reason} · since {formatDate(hold.since)}</p>
+                    <p className={textStyles.note}>{hold.reason} · since {formatDate(hold.since)}</p>
                   </div>
                   {hasManagePermission && hold.canModify && (
                     <Button
@@ -333,18 +330,18 @@ export default function RetentionPolicyPage() {
             </ul>
           )}
           <div className={styles.holdFooter}>
-            <p>Cases under legal hold are excluded from deletion until a superuser lifts the hold.</p>
+            <p className={textStyles.note}>Cases under legal hold are excluded from deletion until a superuser lifts the hold.</p>
             {canAddHold && (
               <form className={styles.holdForm} onSubmit={addHold}>
-                <input
-                  className={styles.input}
+                <TextField
+                  containerClassName={styles.holdField}
                   placeholder="Case, e.g. CASE-0012"
                   aria-label="Case number"
                   value={holdCase}
                   onChange={event => setHoldCase(event.target.value)}
                 />
-                <input
-                  className={styles.input}
+                <TextField
+                  containerClassName={styles.holdField}
                   placeholder="Reason"
                   aria-label="Reason"
                   maxLength={300}
@@ -362,36 +359,34 @@ export default function RetentionPolicyPage() {
         title="Customer overrides"
         titleId="customer-overrides-title"
         subtitle={`customers with a retention period other than ${defaultCustomerDays} days`}
-        badge={canChangeCustomers ? <Link href="/customers" className={styles.caseLink}>Change on the Customers page</Link> : undefined}
+        badge={canChangeCustomers ? <TextLink href="/customers">Change on the Customers page</TextLink> : undefined}
         flush
       >
         {overrides.length === 0 ? (
-          <p className={styles.cardNote}>{loading ? 'Loading…' : 'Every customer uses the default retention period.'}</p>
+          <EmptyText>{loading ? 'Loading…' : 'Every customer uses the default retention period.'}</EmptyText>
         ) : (
-          <div className={styles.tableScroll} role="region" aria-label="Customer overrides table" tabIndex={0}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Customer</th>
-                  <th scope="col">Cases</th>
-                  <th scope="col">Evidence (default label)</th>
-                  <th scope="col">Status</th>
+          <Table label="Customer overrides table">
+            <thead>
+              <tr>
+                <th scope="col">Customer</th>
+                <th scope="col">Cases</th>
+                <th scope="col">Evidence (default label)</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {overrides.map(customer => (
+                <tr role="row" key={customer.id}>
+                  <th role="rowheader" data-label="Customer" scope="row">{customer.name}</th>
+                  <td role="cell" data-label="Cases" className={textStyles.mono}>{customer.retentionDays} days</td>
+                  <td role="cell" data-label="Evidence (default label)" className={textStyles.mono}>{customer.retentionDays <= 30 ? 30 : 90} days</td>
+                  <td role="cell" data-label="Status">{customer.status}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {overrides.map(customer => (
-                  <tr key={customer.id}>
-                    <th scope="row">{customer.name}</th>
-                    <td className={styles.number}>{customer.retentionDays} days</td>
-                    <td className={styles.number}>{customer.retentionDays <= 30 ? 30 : 90} days</td>
-                    <td>{customer.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </Table>
         )}
       </Card>
-    </main>
+    </Page>
   )
 }

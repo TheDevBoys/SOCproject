@@ -1,17 +1,14 @@
-/* Only what is specific to the first-time 2FA setup. The card, the code boxes
-   and the error text come from AuthCard, CodeInput and FormError. */
-
 .setup {
   margin-bottom: 18px;
   padding: 14px;
-  border: 1px solid #d7dee8;
+  border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: #f7f9fc;
+  background: var(--color-surface-subtle);
 }
 
 .setupText {
   margin: 0 0 10px;
-  color: #647184;
+  color: var(--color-text-muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -24,7 +21,7 @@
 .setupToggle {
   display: block;
   margin-top: 10px;
-  color: #4264e8;
+  color: var(--color-primary);
   font-size: 12px;
   line-height: 1.5;
   text-align: center;
@@ -38,7 +35,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid #4264e8;
+    outline: 2px solid var(--color-primary);
     outline-offset: 3px;
   }
 }
@@ -50,10 +47,10 @@
 .secret {
   display: block;
   padding: 10px;
-  border: 1px dashed #bdc9d8;
+  border: 1px dashed var(--color-border-strong);
   border-radius: 5px;
-  background: #fff;
-  color: #202731;
+  background: var(--color-white);
+  color: var(--color-text);
   font-size: 15px;
   letter-spacing: 1px;
   text-align: center;
@@ -64,33 +61,13 @@
 .setupLink {
   display: inline-block;
   margin-top: 10px;
-  color: #4264e8;
+  color: var(--color-primary);
   font-size: 12px;
 }
 
 .instructions {
   margin: 0 0 18px;
-  color: #647184;
+  color: var(--color-text-muted);
   font-size: 12px;
   line-height: 1.6;
-}
-
-.submit {
-  width: 100%;
-  margin-top: 18px;
-}
-
-.backLink {
-  display: inline-block;
-  margin-top: 20px;
-  color: #4264e8;
-  font-size: 12px;
-  line-height: 1.5;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-
-  &:focus-visible {
-    outline: 2px solid #4264e8;
-    outline-offset: 3px;
-  }
 }

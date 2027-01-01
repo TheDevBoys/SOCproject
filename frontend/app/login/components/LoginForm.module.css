@@ -1,30 +1,3 @@
-/* Only what is specific to the sign-in form. The card comes from AuthCard. */
-
-.fields {
-  display: grid;
-  gap: 16px;
-}
-
-.submit {
-  width: 100%;
-  margin-top: 15px;
-}
-
 .forgot {
-  display: block;
-  width: fit-content;
-  margin: 16px auto 0;
-  padding: 2px;
-  border: 0;
-  background: transparent;
-  color: #4264e8;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  font-size: 12px;
-  cursor: pointer;
-
-  &:focus-visible {
-    outline: 2px solid #4264e8;
-    outline-offset: 4px;
-  }
+  text-align: center;
 }

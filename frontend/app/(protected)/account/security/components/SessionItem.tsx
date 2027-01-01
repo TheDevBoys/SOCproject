@@ -1,6 +1,9 @@
+import Badge from '../../../../../src/components/ui/Badge'
 import Icon, { type IconName } from '../../../../../src/components/ui/Icon'
 import type { UserSession } from '../../../../../src/types/session'
 import { countryName } from '../../../../../src/utils/countries'
+import textStyles from '../../../../../src/components/ui/Text.module.css'
+import { LinkButton } from '../../../../../src/components/ui/TextLink'
 import styles from './SessionItem.module.css'
 
 const icons: Record<UserSession['deviceType'], IconName> = {
@@ -51,18 +54,18 @@ export default function SessionItem({ session, now, disabled, revoking, onRevoke
       <div className={styles.details}>
         <p className={styles.device}>
           {label}
-          {session.isCurrent && <span className={styles.current}>This session</span>}
+          {session.isCurrent && <Badge tone="green">This session</Badge>}
         </p>
-        <p className={styles.meta}>
+        <p className={textStyles.note}>
           {countryName(session.country)} · {lastActive(session, now)}
         </p>
-        <p className={styles.meta}>Signed in {signInDate.format(new Date(session.createdAt))}</p>
+        <p className={textStyles.note}>Signed in {signInDate.format(new Date(session.createdAt))}</p>
       </div>
       {!session.isCurrent && (
-        <button type="button" className={styles.signOut} disabled={disabled} aria-busy={revoking}
+        <LinkButton className={styles.signOut} disabled={disabled} aria-busy={revoking}
           aria-label={`Sign out ${label}`} onClick={() => onRevoke(session)}>
           {revoking ? 'Signing out…' : 'Sign out'}
-        </button>
+        </LinkButton>
       )}
     </li>
   )
