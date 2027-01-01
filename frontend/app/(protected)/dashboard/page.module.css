@@ -25,18 +25,18 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: #647184;
+  color: var(--color-text-muted);
   font-size: 13px;
   line-height: 16px;
 
   & strong {
-    color: #202731;
+    color: var(--color-text);
   }
 }
 
 .chartNote {
   margin: 2px 0 0;
-  color: #647184;
+  color: var(--color-text-muted);
   font-size: 13px;
   line-height: 18px;
 }
@@ -77,11 +77,11 @@
   grid-template-columns: minmax(90px, 1fr) 54px 106px;
   align-items: center;
   min-height: 18px;
-  color: #647184;
+  color: var(--color-text-muted);
   font-size: 13px;
 
   & strong {
-    color: #202731;
+    color: var(--color-text);
     text-align: right;
   }
 }

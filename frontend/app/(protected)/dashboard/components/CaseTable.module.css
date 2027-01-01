@@ -11,7 +11,7 @@
 .caseTitle {
   display: block;
   margin-top: 3px;
-  color: #647184;
+  color: var(--color-text-muted);
   font-size: 12px;
   line-height: 1.25;
 }
@@ -24,8 +24,8 @@
   min-height: 30px;
   padding: 4px 6px;
   border-radius: 6px;
-  background: #f1f4f8;
-  color: #202731;
+  background: var(--color-background);
+  color: var(--color-text);
   font-family: Consolas, 'Courier New', monospace;
   font-size: 12px;
   font-weight: 700;

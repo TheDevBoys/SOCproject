@@ -6,10 +6,10 @@
   overflow-y: auto;
   /* Keeps a focused field above the fixed buttons. */
   scroll-padding-bottom: 90px;
-  border: 1px solid #d7dee8;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #fff;
-  color: #202731;
+  background: var(--color-white);
+  color: var(--color-text);
   box-shadow: 0 20px 60px rgb(32 39 49 / 18%);
 
   &::backdrop {
@@ -23,19 +23,19 @@
   justify-content: space-between;
   gap: 16px;
   padding: 20px 24px;
-  border-bottom: 1px solid #dce2eb;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .title {
   margin: 0 0 6px;
-  color: #202731;
+  color: var(--color-text);
   font-size: 17px;
   font-weight: 700;
 }
 
 .description {
   margin: 0;
-  color: #647184;
+  color: var(--color-text-muted);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -46,20 +46,20 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border: 1px solid #d7dee8;
+  border: 1px solid var(--color-border);
   border-radius: 5px;
-  background: #fff;
-  color: #647184;
+  background: var(--color-white);
+  color: var(--color-text-muted);
   font-size: 20px;
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    background: #f8fafc;
-    color: #202731;
+    background: var(--color-surface-subtle);
+    color: var(--color-text);
   }
 
   &:focus-visible {
-    outline: 2px solid #647184;
+    outline: 2px solid var(--color-text-muted);
     outline-offset: 2px;
   }
 
@@ -86,8 +86,8 @@
   justify-content: flex-end;
   gap: 10px;
   padding: 16px 24px;
-  border-top: 1px solid #e8edf3;
-  background: #fff;
+  border-top: 1px solid var(--color-border-light);
+  background: var(--color-white);
 }
 
 /* The negative margins cover the padding of .body. */

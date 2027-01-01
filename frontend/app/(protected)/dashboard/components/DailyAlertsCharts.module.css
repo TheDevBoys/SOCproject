@@ -25,29 +25,29 @@
 .bar {
   flex: 1;
   min-width: 0;
-  background-color: #7c96ef;
+  background-color: var(--color-primary-light);
   border-radius: 2px 2px 0 0;
 }
 
 .highlight {
-  background-color: #4264e8;
+  background-color: var(--color-primary);
 }
 
 .xAxis {
   display: flex;
   justify-content: space-between;
   margin: 10px 0 0;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 12px;
 }
 
 .description {
   margin: 18px 0 0;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 13px;
   line-height: 1.5;
 }
 
 .description strong {
-  color: #1f2937;
+  color: var(--color-text);
 }

@@ -1,7 +1,7 @@
 .skeleton {
   display: block;
   border-radius: 6px;
-  background: linear-gradient(90deg, #eef2f7 25%, #f7f9fb 50%, #eef2f7 75%);
+  background: linear-gradient(90deg, var(--color-surface-muted) 25%, var(--color-surface-subtle) 50%, var(--color-surface-muted) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.2s ease-in-out infinite;
 }

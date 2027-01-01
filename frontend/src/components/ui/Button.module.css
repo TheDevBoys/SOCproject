@@ -9,7 +9,7 @@
   transition: background 150ms, border-color 150ms;
 
   &:focus-visible {
-    outline: 2px solid #4264e8;
+    outline: 2px solid var(--color-primary);
     outline-offset: 4px;
   }
 
@@ -24,30 +24,30 @@
 }
 
 .primary {
-  background: #4264e8;
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-white);
 
   &:hover:not(:disabled):not([aria-disabled='true']) {
-    background: #3353d1;
+    background: var(--color-primary-dark);
   }
 }
 
 .secondary {
-  border-color: #bdc9d8;
-  background: #fff;
-  color: #202731;
+  border-color: var(--color-border-strong);
+  background: var(--color-white);
+  color: var(--color-text);
   font-weight: 400;
 
   &:hover:not(:disabled):not([aria-disabled='true']) {
-    border-color: #8c9bae;
-    background: #f4f6fa;
+    border-color: var(--color-border-hover);
+    background: var(--color-background);
   }
 }
 
 .danger {
-  border-color: #a52222;
-  background: #a52222;
-  color: #fff;
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-white);
 
   &:hover:not(:disabled):not([aria-disabled='true']) {
     border-color: #8a1c1c;
@@ -56,14 +56,14 @@
 }
 
 .dangerOutline {
-  border-color: #bdc9d8;
-  background: #fff;
-  color: #a52222;
+  border-color: var(--color-border-strong);
+  background: var(--color-white);
+  color: var(--color-danger);
   font-weight: 400;
 
   &:hover:not(:disabled):not([aria-disabled='true']) {
-    border-color: #8c9bae;
-    background: #f4f6fa;
+    border-color: var(--color-border-hover);
+    background: var(--color-background);
   }
 }
 
@@ -80,13 +80,13 @@
 
 .warningOutline {
   border-color: #fcd34d;
-  background: #fffbeb;
-  color: #92400e;
+  background: var(--color-warning-surface-light);
+  color: var(--color-warning);
   font-weight: 400;
 
   &:hover:not(:disabled):not([aria-disabled='true']) {
     border-color: #f59e0b;
-    background: #fef3c7;
+    background: var(--color-warning-surface);
   }
 }
 

@@ -14,8 +14,8 @@
   justify-content: space-between;
   gap: 64px;
   padding: 54px;
-  background: #0e1116;
-  color: #f9fafc;
+  background: var(--color-dark);
+  color: var(--color-white);
 }
 
 .brand {
@@ -27,7 +27,7 @@
 }
 
 .brandAccent {
-  color: #37c65a;
+  color: var(--color-brand-green);
 }
 
 .brandIcon {
@@ -36,8 +36,8 @@
   width: 33px;
   height: 33px;
   border-radius: 9px;
-  background: #3347a5;
-  color: #48e775;
+  background: var(--color-brand);
+  color: var(--color-brand-green-light);
   font-family: monospace;
   font-size: 17px;
 }
@@ -59,14 +59,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  color: #b6c1ce;
+  color: var(--color-dark-text);
   font-size: 13px;
   line-height: 1.4;
 }
 
 .footer {
   margin: 0;
-  color: #91a1b6;
+  color: var(--color-dark-text-muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -74,7 +74,7 @@
 .description {
   max-width: 450px;
   margin: 0;
-  color: #b6c1ce;
+  color: var(--color-dark-text);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -84,7 +84,7 @@
   align-items: center;
   justify-content: center;
   padding: 48px 32px;
-  background: #f4f6fa;
+  background: var(--color-background);
 }
 
 @media (max-width: 900px) {

@@ -20,7 +20,7 @@
   font-size: 13px;
 
   & + & {
-    border-top: 1px solid #f3d98b;
+    border-top: 1px solid var(--color-warning-border);
   }
 }
 
@@ -30,7 +30,7 @@
 
   & p {
     margin: 0;
-    color: #202731;
+    color: var(--color-text);
   }
 
   & p + p {
@@ -60,7 +60,7 @@
   max-width: 260px;
   margin-top: 2px;
   white-space: normal;
-  color: #647184;
+  color: var(--color-text-muted);
   font-size: 12px;
 }
 

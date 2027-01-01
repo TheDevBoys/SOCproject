@@ -1,5 +1,5 @@
 .muted.muted {
-  color: #647184;
+  color: var(--color-text-muted);
 }
 
 .mono {
@@ -8,7 +8,7 @@
 
 .note {
   margin: 0;
-  color: #647184;
+  color: var(--color-text-muted);
   font-size: 12px;
   line-height: 1.5;
 }

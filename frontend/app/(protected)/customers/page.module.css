@@ -19,24 +19,24 @@
 
 tr.selectedRow,
 tr.selectedRow:hover {
-  background: #eef3ff;
+  background: var(--color-surface-selected);
 
   & button {
-    color: #3353d1;
+    color: var(--color-primary-dark);
   }
 }
 
 tr.inactiveRow {
   & td,
   & button {
-    color: #647184;
+    color: var(--color-text-muted);
   }
 }
 
 tr.selectedRow.inactiveRow {
   & td,
   & button {
-    color: #465365;
+    color: var(--color-text-secondary);
   }
 }
 

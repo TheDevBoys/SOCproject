@@ -17,39 +17,39 @@
 }
 
 .gray {
-  background: #eef2f7;
-  color: #465365;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
 }
 
 .outline {
-  background: #fff;
-  box-shadow: inset 0 0 0 1px #bdc9d8;
-  color: #334155;
+  background: var(--color-white);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  color: var(--color-text-soft);
 }
 
 .green {
-  background: #e3f4ea;
-  color: #1d6b3d;
+  background: var(--color-success-surface);
+  color: var(--color-success);
 }
 
 .yellow {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
 }
 
 .orange {
-  background: #ffedd5;
-  color: #9a3412;
+  background: var(--color-orange-surface);
+  color: var(--color-orange);
 }
 
 .red {
-  background: #fde4e4;
-  color: #a52a2a;
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
 }
 
 .blue {
-  background: #e0e9ff;
-  color: #3353d1;
+  background: var(--color-primary-surface);
+  color: var(--color-primary-dark);
 }
 
 .purple {

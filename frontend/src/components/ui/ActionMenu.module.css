@@ -3,9 +3,9 @@
   inset: auto;
   margin: 0;
   padding: 6px;
-  border: 1px solid #d7dee8;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--color-white);
   box-shadow: 0 8px 24px rgb(32 39 49 / 16%);
 
   &:popover-open {

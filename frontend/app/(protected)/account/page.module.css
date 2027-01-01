@@ -17,7 +17,7 @@
 
   & p {
     margin: 0 0 12px;
-    color: #647184;
+    color: var(--color-text-muted);
     font-size: 13px;
     overflow-wrap: anywhere;
   }
@@ -36,8 +36,8 @@
   width: 104px;
   height: 104px;
   border-radius: 50%;
-  background: #1c2b4b;
-  color: #fff;
+  background: var(--color-dark-active);
+  color: var(--color-white);
   font-size: 36px;
   font-weight: 600;
 }
@@ -49,8 +49,8 @@
 }
 
 input.readOnly {
-  background: #f4f6fa;
-  color: #536071;
+  background: var(--color-background);
+  color: var(--color-text-secondary);
 }
 
 p.help {

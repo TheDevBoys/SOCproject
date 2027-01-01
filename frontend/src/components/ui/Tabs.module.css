@@ -2,7 +2,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  border-bottom: 1px solid #dce2eb;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .tab {
@@ -10,20 +10,20 @@
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: #334155;
+  color: var(--color-text-soft);
   font-size: 13px;
   text-decoration: none;
   cursor: pointer;
 
   &:focus-visible {
-    outline: 2px solid #4264e8;
+    outline: 2px solid var(--color-primary);
     outline-offset: 3px;
   }
 }
 
 .selected {
-  border-bottom-color: #4264e8;
-  color: #4264e8;
+  border-bottom-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 @media (max-width: 700px) {

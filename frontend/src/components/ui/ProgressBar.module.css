@@ -2,7 +2,7 @@
   height: 8px;
   overflow: hidden;
   border-radius: 8px;
-  background: #e4e9f0;
+  background: var(--color-border-light);
 }
 
 .fill {
@@ -10,10 +10,10 @@
   border-radius: inherit;
 }
 
-.blue { background: #4264e8; }
-.green { background: #1d6b3d; }
+.blue { background: var(--color-primary); }
+.green { background: var(--color-success); }
 .yellow { background: #eab308; }
 .orange { background: #ea7a2e; }
-.red { background: #a52a2a; }
-.gray { background: #94a3b8; }
+.red { background: var(--color-danger); }
+.gray { background: var(--color-border-hover); }
 .purple { background: #6a4fbf; }

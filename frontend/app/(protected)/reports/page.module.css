@@ -17,11 +17,11 @@
   flex-wrap: wrap;
   gap: 6px 16px;
   margin: 0;
-  color: #647184;
+  color: var(--color-text-muted);
   font-size: 12px;
 
   & strong {
-    color: #202731;
+    color: var(--color-text);
     font-size: 13px;
   }
 }
@@ -59,7 +59,7 @@
 
   :global(div):has(> * > .page) {
     display: block;
-    background: #fff;
+    background: var(--color-white);
   }
 
   main.page {
